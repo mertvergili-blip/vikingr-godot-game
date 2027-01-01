@@ -15,6 +15,20 @@ const VILLAGE := {
 	"Ragnhild": {"at": Vector3(-12.5, -17.5, 0.55), "build": "log", "into": "Ragnhild'in evine gir"},
 	"Sigrid": {"at": Vector3(23.5, 1.5, -1.9), "build": "daub", "into": "Sigrid'in evine gir"},
 }
+## Across the water, in world places. They stand on ground levelled for them.
+const ACROSS := {
+	"Arnkel": {"at": Vector3(48, 180, PI), "level": 1.75, "build": "", "into": "Arnkel'in salonuna gir"},
+	"Yrsa": {"at": Vector3(33.6, 169, PI * 0.5), "level": 1.7, "build": "reed", "into": "Yrsa'nın evine gir"},
+	"Ketil": {"at": Vector3(62.4, 169.5, -PI * 0.5), "level": 1.75, "build": "daub", "into": "Ketil'in evine gir"},
+	"Orm": {"at": Vector3(35.1, 157.6, PI * 0.42), "level": 1.6, "build": "log", "into": "Orm'un evine gir"},
+	"Davud": {"at": Vector3(60.6, 179.6, -PI * 0.75), "level": 1.85, "build": "reed", "into": "Davud'un evine gir"},
+	"Gro": {"at": Vector3(-70.5, 109.4, PI * 0.85), "level": 2.0, "build": "log", "into": "Gro'nun evine gir"},
+	"Kark": {"at": Vector3(-78.8, 92.2, PI * 0.28), "level": 2.1, "build": "log", "into": "Kark'ın evine gir"},
+}
+## The hall of Silfrvik is longer than a house.
+const LODGE := {"half": Vector2(3.4, 5.4), "out": Vector2(3.75, 5.75), "gap": Vector2(1.25, 2.05), "ridge": 4.6, "double": false, "top": 3.4}
+## Where someone stands who is at home: behind the fire, facing the door.
+const AT_HOME := Vector3(0.1, 0, -1.75)
 ## Colour of the boards, of the furs and of the cloth.
 const LOOK := {
 	"Torstein": [Color(0.80, 0.80, 0.78), Color(0.55, 0.52, 0.48), Color(0.30, 0.42, 0.50)],
@@ -23,6 +37,13 @@ const LOOK := {
 	"Ragnhild": [Color(0.96, 0.84, 0.70), Color(0.74, 0.66, 0.54), Color(0.58, 0.24, 0.36)],
 	"Sigrid": [Color(1.0, 0.88, 0.70), Color(0.60, 0.44, 0.28), Color(0.74, 0.56, 0.22)],
 	"Toke": [Color(1.25, 1.08, 0.82), Color(0.66, 0.56, 0.44), Color(0.34, 0.50, 0.36)],
+	"Arnkel": [Color(0.86, 0.66, 0.50), Color(0.26, 0.20, 0.16), Color(0.15, 0.26, 0.46)],
+	"Yrsa": [Color(0.90, 0.74, 0.60), Color(0.62, 0.40, 0.22), Color(0.52, 0.14, 0.11)],
+	"Ketil": [Color(1.0, 0.86, 0.66), Color(0.56, 0.46, 0.34), Color(0.66, 0.44, 0.14)],
+	"Orm": [Color(0.70, 0.64, 0.60), Color(0.36, 0.33, 0.30), Color(0.16, 0.26, 0.38)],
+	"Davud": [Color(0.96, 0.78, 0.60), Color(0.50, 0.38, 0.28), Color(0.16, 0.38, 0.30)],
+	"Gro": [Color(0.84, 0.84, 0.82), Color(0.78, 0.75, 0.70), Color(0.30, 0.36, 0.46)],
+	"Kark": [Color(0.76, 0.74, 0.70), Color(0.50, 0.46, 0.40), Color(0.34, 0.42, 0.34)],
 }
 ## Something worth a closer look: words, where in the room, what it says.
 const SIGHTS := {
@@ -32,6 +53,13 @@ const SIGHTS := {
 	"Ragnhild": ["Tezgâha bak", Vector3(-1.5, 0, 0.5), "Yarım bir kumaş. Kenarına küçük kurtlar işlemiş."],
 	"Sigrid": ["El değirmenine bak", Vector3(-1.45, 0, 1.3), "Taşı hâlâ ılık. Az önce un çekilmiş."],
 	"Toke": ["Beşiğe bak", Vector3(-1.2, 0, 0.9), "Yarım bir beşik. Kimseye bir şey söylememişler."],
+	"Arnkel": ["Duvardaki yaya bak", Vector3(-2.1, 0, 2.6), "Yirmi yıldır gerilmemiş. Ama her sabah tozu alınıyor."],
+	"Yrsa": ["Gergideki posta bak", Vector3(-1.5, 0, 0.6), "Ortasında eski bir ok deliği. Dikmiş ama satmamış."],
+	"Ketil": ["Rafa bak", Vector3(1.4, 0, -1.3), "On iki baharat. Yarısının adını o da bilmiyormuş."],
+	"Orm": ["Uzun küreğe bak", Vector3(-1.5, 0, 0.9), "Üstüne 'Björn' kazınmış. Yıllardır teslim edilmemiş."],
+	"Davud": ["Halıya bak", Vector3(0.0, 0, 1.9), "Kenarında yazı var. Okuyamıyorsun ama üstüne basmak istemiyorsun."],
+	"Gro": ["Boş yataklara bak", Vector3(0.9, 0, -2.2), "İki oğlunun yatağı. Battaniyeler bu sabah yeniden serilmiş."],
+	"Kark": ["Ağa bak", Vector3(-1.6, 0, 0.3), "Yarısı onarılmış. Kalanı rüzgâr kesilince."],
 }
 
 
@@ -39,10 +67,12 @@ const SIGHTS := {
 ## on the ground; `floor_y` is the height of the floor.
 static func raise(who: String, build: String, into: String) -> Node3D:
 	var root := Node3D.new()
-	var shell := Structures.longhouse(ROOM.out.y * 2.0, ROOM.out.x * 2.0, false, build, ROOM)
+	var size := room(who)
+	var shell := Structures.longhouse(size.out.y * 2.0, size.out.x * 2.0, size == LODGE, build, size)
 	shell.position.y = -Dwelling.SILL
 	root.add_child(shell)
-	var d := Dwelling.create(ROOM, inside(who), into, "Dışarı çık")
+	# Rooms across the water are furnished when someone comes near.
+	var d := Dwelling.create(size, Node3D.new() if ACROSS.has(who) else inside(who), into, "Dışarı çık")
 	root.add_child(d)
 	var s: Array = SIGHTS[who]
 	var p := InteractPoint.create(s[0], 0.8, func() -> void: pass)
@@ -58,20 +88,24 @@ static func raise(who: String, build: String, into: String) -> Node3D:
 
 
 ## Highest ground under such a house: its floor must clear it.
-static func floor_over(terrain: Node, at: Vector3) -> float:
+static func floor_over(terrain: Node, at: Vector3, out: Vector2 = ROOM.out) -> float:
 	var turn := Basis(Vector3.UP, at.z)
 	var top := -INF
 	for i in range(-3, 4):
 		for k in range(-4, 5):
-			var p := turn * Vector3(i * 1.05, 0, k * 1.09)
+			var p := turn * Vector3(i * out.x / 3.0, 0, k * out.y / 4.0)
 			top = maxf(top, terrain.get_height(at.x + p.x, at.y + p.z))
 	return top + 0.06
+
+
+static func room(who: String) -> Dictionary:
+	return LODGE if who == "Arnkel" else ROOM
 
 
 static func inside(who: String) -> Node3D:
 	var root := Node3D.new()
 	var kit := MeshKit.new()
-	_frame(kit, LOOK[who][0])
+	_frame(kit, LOOK[who][0], room(who))
 	_hearth(root, kit)
 	match who:
 		"Torstein": _fisher(root, kit)
@@ -80,16 +114,23 @@ static func inside(who: String) -> Node3D:
 		"Ragnhild": _weaver(root, kit)
 		"Sigrid": _farmer(root, kit)
 		"Toke": _builder(root, kit)
+		"Arnkel": _lord(root, kit)
+		"Yrsa": _furrier(root, kit)
+		"Ketil": _cook(root, kit)
+		"Orm": _armourer(root, kit)
+		"Davud": _easterner(root, kit)
+		"Gro": _elder(root, kit)
+		"Kark": _netter(root, kit)
 	root.add_child(Mats.instance(kit.commit()))
 	return root
 
 
 # --- What every house has -----------------------------------------------
 
-static func _frame(kit: MeshKit, tone: Color) -> void:
-	var w: float = ROOM.half.x
-	var l: float = ROOM.half.y
-	var ridge: float = ROOM.ridge
+static func _frame(kit: MeshKit, tone: Color, size: Dictionary) -> void:
+	var w: float = size.half.x
+	var l: float = size.half.y
+	var ridge: float = size.ridge
 	var wood := Mats.textured("planks", tone)
 	var dark := _dark()
 	var thatch := Mats.textured("thatch", Color(0.6, 0.55, 0.48))
@@ -108,7 +149,7 @@ static func _frame(kit: MeshKit, tone: Color) -> void:
 		kit.beam(dark, Vector3(-w, WALL, z), Vector3(w, WALL, z), 0.15)
 	kit.beam(dark, Vector3(0, ridge - 0.12, -l), Vector3(0, ridge - 0.12, l), 0.18)
 	kit.box(wood, Transform3D(Basis(), Vector3(0, ridge * 0.5, -l - 0.1)), Vector3(w * 2 + 0.4, ridge, 0.2))
-	Interior._front(kit, wood, ROOM)
+	Interior._front(kit, wood, size)
 	kit.box(dark, Transform3D(Basis(), Vector3(0, 2.05, l - 0.06)), Vector3(1.55, 0.18, 0.16), 0)
 
 
@@ -227,6 +268,32 @@ static func _put(root: Node3D, n: Node3D, at: Vector3, yaw := 0.0) -> void:
 	root.add_child(n)
 
 
+## A net over the left wall, with floats along its upper edge.
+static func _net(kit: MeshKit) -> Material:
+	var twine := Mats.textured("bark", Color(1.5, 1.3, 1.0))
+	var pale := Mats.textured("planks", Color(1.3, 1.1, 0.85))
+	for i in 12:
+		var z := -1.15 + i * 0.22
+		for k in 6:
+			var y0 := 2.02 - k * 0.2
+			var bow := 0.10 * sin(PI * i / 11.0)
+			kit.beam(twine, Vector3(-2.66 + k * 0.01, y0 - bow, z), Vector3(-2.65 + k * 0.01, y0 - 0.2 - bow, z + (0.11 if k % 2 == 0 else -0.11)), 0.012)
+			if i < 11:
+				kit.beam(twine, Vector3(-2.66 + k * 0.01, y0 - bow, z), Vector3(-2.65 + k * 0.01, y0 - 0.2 - bow, z + (0.11 if k % 2 == 0 else 0.33)), 0.012)
+		if i % 2 == 0:
+			kit.tube(pale, [Vector3(-2.62, 1.99, z), Vector3(-2.62, 2.07, z)], [0.05, 0.05], 7)
+	return twine
+
+
+## Fish drying on a line along the right wall.
+static func _fishes(kit: MeshKit, twine: Material, from: float, count: int) -> void:
+	kit.beam(twine, Vector3(2.35, 2.05, from - 0.25), Vector3(2.35, 2.05, from + count * 0.36), 0.014)
+	var fish := Mats.flat(Color(0.50, 0.50, 0.47), 0.45, 0.25)
+	for i in count:
+		var z := from + i * 0.36
+		kit.tube(fish, [Vector3(2.35, 2.04, z), Vector3(2.35, 1.98, z), Vector3(2.35, 1.84, z), Vector3(2.35, 1.68, z), Vector3(2.35, 1.63, z)], [0.055, 0.012, 0.05, 0.045, 0.01], 6)
+
+
 static func _light(root: Node3D, at: Vector3) -> void:
 	# Firelight thrown back by wood and cloth: paler than the fire, steady.
 	var fill := OmniLight3D.new()
@@ -254,18 +321,7 @@ static func _fisher(root: Node3D, kit: MeshKit) -> void:
 	kit.tube(pale, [Vector3(-0.5, 1.46, -3.82), Vector3(-0.36, 1.32, -3.82), Vector3(-0.1, 1.29, -3.82), Vector3(0.14, 1.29, -3.82), Vector3(0.38, 1.32, -3.82), Vector3(0.52, 1.46, -3.82)], [0.01, 0.06, 0.1, 0.1, 0.06, 0.01], 8)
 	kit.beam(pale, Vector3(0, 1.3, -3.82), Vector3(0, 1.95, -3.82), 0.022)
 	kit.box(_cloth(Color(0.86, 0.80, 0.66)), Transform3D(Basis(Vector3.UP, 0.1), Vector3(0, 1.72, -3.80)), Vector3(0.5, 0.36, 0.012))
-	# Net over the left wall, with floats along its upper edge.
-	var twine := Mats.textured("bark", Color(1.5, 1.3, 1.0))
-	for i in 12:
-		var z := -1.15 + i * 0.22
-		for k in 6:
-			var y0 := 2.02 - k * 0.2
-			var bow := 0.10 * sin(PI * i / 11.0)
-			kit.beam(twine, Vector3(-2.66 + k * 0.01, y0 - bow, z), Vector3(-2.65 + k * 0.01, y0 - 0.2 - bow, z + (0.11 if k % 2 == 0 else -0.11)), 0.012)
-			if i < 11:
-				kit.beam(twine, Vector3(-2.66 + k * 0.01, y0 - bow, z), Vector3(-2.65 + k * 0.01, y0 - 0.2 - bow, z + (0.11 if k % 2 == 0 else 0.33)), 0.012)
-		if i % 2 == 0:
-			kit.tube(pale, [Vector3(-2.62, 1.99, z), Vector3(-2.62, 2.07, z)], [0.05, 0.05], 7)
+	var twine := _net(kit)
 	# Coiled rope, baskets and a keg below it.
 	for k in 3:
 		var ring: Array = []
@@ -282,11 +338,7 @@ static func _fisher(root: Node3D, kit: MeshKit) -> void:
 	_bowl(kit, Vector3(2.15, 0.76, 0.4))
 	_jug(kit, Vector3(2.35, 0.76, 1.15))
 	_stool(kit, Vector3(1.4, 0, 1.15))
-	kit.beam(twine, Vector3(2.35, 2.05, -1.0), Vector3(2.35, 2.05, 2.0), 0.014)
-	var fish := Mats.flat(Color(0.50, 0.50, 0.47), 0.45, 0.25)
-	for i in 8:
-		var z := -0.75 + i * 0.36
-		kit.tube(fish, [Vector3(2.35, 2.04, z), Vector3(2.35, 1.98, z), Vector3(2.35, 1.84, z), Vector3(2.35, 1.68, z), Vector3(2.35, 1.63, z)], [0.055, 0.012, 0.05, 0.045, 0.01], 6)
+	_fishes(kit, twine, -0.75, 8)
 	for i in 2:
 		var x := 2.66 - i * 0.14
 		kit.beam(pale, Vector3(x - 0.15, 0, 3.0 + i * 0.16), Vector3(x, 1.75, 3.55 + i * 0.1), 0.045)
@@ -501,3 +553,289 @@ static func _builder(root: Node3D, kit: MeshKit) -> void:
 	_put(root, Structures.barrel(), Vector3(-2.3, 0, 3.2))
 	_stool(kit, Vector3(1.35, 0, 0.3))
 	_rug(kit, Vector3(-0.3, 0, -2.6), Vector2(1.3, 1.7), Mats.textured("fur", LOOK["Toke"][1]))
+
+
+# --- Silfrvik and Hrafney -----------------------------------------------
+
+static func _chest(root: Node3D, kit: MeshKit, at: Vector3, tone := Color(0.5, 0.45, 0.42)) -> void:
+	var box := Mats.textured("planks", tone)
+	kit.box(box, Transform3D(Basis(), at + Vector3(0, 0.24, 0)), Vector3(0.6, 0.48, 1.0), 2)
+	kit.tube(box, [at + Vector3(0, 0.46, -0.5), at + Vector3(0, 0.46, 0.5)], [0.29, 0.29], 10)
+	for z: float in [-0.34, 0.34]:
+		kit.box(_iron(), Transform3D(Basis(), at + Vector3(0, 0.25, z)), Vector3(0.625, 0.5, 0.05))
+	Structures._solid(root, Vector3(0.64, 0.9, 1.04), at + Vector3(0, 0.3, 0))
+
+
+## A hide laced into a square frame of poles, leaning on the left wall.
+static func _stretched(kit: MeshKit, z: float, tone: Color) -> void:
+	var pole := Mats.textured("bark", Color(1.2, 1.05, 0.85))
+	var twine := Mats.textured("bark", Color(1.6, 1.4, 1.1))
+	var lean := Transform3D(Basis(Vector3.BACK, -0.2), Vector3(-2.2, 0, z))
+	for s: float in [-1.0, 1.0]:
+		kit.beam(pole, lean * Vector3(0, 0, s * 0.62), lean * Vector3(0, 1.95, s * 0.62), 0.055)
+		kit.beam(pole, lean * Vector3(0, 1.0 + s * 0.78, -0.75), lean * Vector3(0, 1.0 + s * 0.78, 0.75), 0.05)
+	kit.box(Mats.textured("fur", tone), lean * Transform3D(Basis(), Vector3(0.0, 1.0, 0)), Vector3(0.025, 1.24, 0.86))
+	for i in 5:
+		for s: float in [-1.0, 1.0]:
+			var y := 0.5 + i * 0.25
+			kit.beam(twine, lean * Vector3(0, y, s * 0.42), lean * Vector3(0, y + 0.06, s * 0.62), 0.012)
+
+
+## Arnkel: silver, a great bed and the bow he can no longer hunt with.
+static func _lord(root: Node3D, kit: MeshKit) -> void:
+	_bed(root, kit, "Arnkel", Vector3(0, 0, -4.1), Vector2(2.0, 2.3))
+	_light(root, Vector3(0.3, 2.2, -1.9))
+	_light(root, Vector3(0.0, 2.2, 2.9))
+	var blue := _cloth(LOOK["Arnkel"][2])
+	var gold := _cloth(Color(0.80, 0.62, 0.24))
+	for s: float in [-1.0, 1.0]:
+		for i in 5:
+			kit.box(blue if i % 2 == 0 else gold, Transform3D(Basis(), Vector3(s * (1.35 + i * 0.36), 1.4, -5.36)), Vector3(0.36 if i % 2 == 0 else 0.18, 1.7, 0.03))
+		kit.tube(_dark(), [Vector3(s * 1.14, 0, -2.95), Vector3(s * 1.14, 1.5, -2.95), Vector3(s * 1.18, 1.8, -2.87), Vector3(s * 1.1, 1.9, -2.7)], [0.08, 0.07, 0.06, 0.02], 7)
+		_chest(root, kit, Vector3(s * 2.8, 0, -3.4))
+	Structures.shield(kit, Transform3D(Basis(), Vector3(0, 2.2, -5.34)), Color(0.4, 0.7, 1.1), 0.56)
+	# The long table: scales, silver in little heaps, cups.
+	_table(root, kit, "Arnkel", Vector3(2.55, 0, 1.0), Vector2(1.0, 3.2))
+	var silver := Mats.flat(Color(0.78, 0.77, 0.73), 0.3, 0.9)
+	kit.tube(silver, [Vector3(2.55, 0.76, 1.0), Vector3(2.55, 0.78, 1.0), Vector3(2.55, 1.24, 1.0)], [0.09, 0.02, 0.015], 9)
+	kit.beam(silver, Vector3(2.55, 1.2, 0.72), Vector3(2.55, 1.24, 1.28), 0.018)
+	for s: float in [-1.0, 1.0]:
+		var pan := Vector3(2.55, 0.97 + s * 0.02, 1.0 + s * 0.27)
+		kit.tube(silver, [pan, pan + Vector3.UP * 0.03], [0.05, 0.11], 10)
+		for k in 3:
+			var a := TAU * k / 3.0
+			kit.beam(silver, pan + Vector3(cos(a) * 0.1, 0.03, sin(a) * 0.1), Vector3(2.55, 1.22 + s * 0.02, 1.0 + s * 0.27), 0.006)
+	for i in 16:
+		var a := i * 2.4
+		kit.tube(silver, [Vector3(2.45 + cos(a) * 0.02 * i * 0.5, 0.76 + (i % 3) * 0.012, 0.25 + sin(a) * 0.014 * i), Vector3(2.45 + cos(a) * 0.02 * i * 0.5, 0.772 + (i % 3) * 0.012, 0.25 + sin(a) * 0.014 * i)], [0.032, 0.032], 8)
+	for i in 4:
+		_cup(kit, Vector3(2.3 + (i % 2) * 0.5, 0.76, 1.6 + i * 0.22), silver)
+	_jug(kit, Vector3(2.6, 0.76, 1.9), 1.2)
+	for i in 3:
+		_stool(kit, Vector3(1.75, 0, -0.1 + i * 1.0))
+	# The unstrung bow over a bear skin, antlers of old hunts beside it.
+	kit.box(Mats.textured("fur", Color(0.30, 0.20, 0.13)), Transform3D(Basis(Vector3.RIGHT, 0.05), Vector3(-3.32, 1.45, 2.6)), Vector3(0.04, 1.5, 1.5))
+	kit.tube(Mats.textured("planks", Color(1.0, 0.7, 0.42)), [Vector3(-3.26, 1.75, 1.8), Vector3(-3.24, 1.62, 2.2), Vector3(-3.24, 1.58, 2.6), Vector3(-3.24, 1.62, 3.0), Vector3(-3.26, 1.75, 3.4)], [0.012, 0.022, 0.028, 0.022, 0.012], 7)
+	var horn := Mats.flat(Color(0.72, 0.64, 0.50), 0.7)
+	for z: float in [0.7, 4.4]:
+		kit.box(_dark(), Transform3D(Basis(), Vector3(-3.35, 1.7, z)), Vector3(0.06, 0.36, 0.28))
+		for s: float in [-1.0, 1.0]:
+			kit.tube(horn, [Vector3(-3.3, 1.8, z + s * 0.05), Vector3(-3.15, 1.95, z + s * 0.26), Vector3(-3.12, 2.15, z + s * 0.36)], [0.032, 0.026, 0.006], 6)
+	_rug(kit, Vector3(0.0, 0, 2.7), Vector2(1.9, 2.4), _cloth(Color(0.42, 0.12, 0.10)))
+	_rug(kit, Vector3(0.0, 0.006, 2.7), Vector2(1.5, 2.0), blue)
+	_put(root, Structures.barrel(), Vector3(-2.95, 0, -0.6))
+	_put(root, Structures.barrel(), Vector3(-2.95, 0, 0.1), 0.8)
+
+
+## Yrsa: hides on their frames, furs in piles, a scraper on the block.
+static func _furrier(root: Node3D, kit: MeshKit) -> void:
+	_bed(root, kit, "Yrsa", Vector3(1.95, 0, -2.75), Vector2(1.5, 2.2))
+	_light(root, Vector3(0.0, 2.0, -0.9))
+	_stretched(kit, 0.6, Color(0.66, 0.46, 0.28))
+	_stretched(kit, 2.2, Color(0.50, 0.47, 0.43))
+	Structures._solid(root, Vector3(0.7, 1.6, 3.1), Vector3(-2.4, 0.7, 1.4))
+	var tones := [Color(0.34, 0.24, 0.16), Color(0.62, 0.58, 0.52), Color(0.60, 0.36, 0.18), Color(0.82, 0.78, 0.70), Color(0.28, 0.26, 0.25)]
+	_table(root, kit, "Yrsa", Vector3(2.2, 0, 0.7), Vector2(0.95, 2.1))
+	for i in 5:
+		kit.box(Mats.textured("fur", tones[i]), Transform3D(Basis(Vector3.UP, 0.06 * (i % 3 - 1)), Vector3(2.2, 0.80 + i * 0.075, 0.25)), Vector3(0.74, 0.08, 0.84))
+	kit.beam(_steel(), Vector3(2.05, 0.78, 1.2), Vector3(2.4, 0.78, 1.3), 0.03)
+	_jug(kit, Vector3(2.35, 0.76, 1.55), 0.8)
+	# Pelts over a pole by the far wall.
+	kit.beam(Mats.textured("bark"), Vector3(-2.7, 1.9, -3.7), Vector3(0.6, 1.9, -3.7), 0.06)
+	for i in 5:
+		kit.box(Mats.textured("fur", tones[(i + 2) % 5]), Transform3D(Basis(Vector3.RIGHT, 0.04), Vector3(-2.4 + i * 0.62, 1.38 + 0.06 * (i % 2), -3.68)), Vector3(0.5, 1.0 - 0.12 * (i % 2), 0.05))
+	_chest(root, kit, Vector3(-2.35, 0, -2.3))
+	_rug(kit, Vector3(0.0, 0, 2.2), Vector2(1.6, 1.7), Mats.textured("fur", Color(0.56, 0.52, 0.47)))
+	_stool(kit, Vector3(1.35, 0, 0.9))
+	_basket(kit, Vector3(2.35, 0, 2.6), 0.3, 0.34)
+
+
+## Ketil: sausages, onions, a wall of jars and more pots than he needs.
+static func _cook(root: Node3D, kit: MeshKit) -> void:
+	_bed(root, kit, "Ketil", Vector3(-1.95, 0, -2.75), Vector2(1.5, 2.2))
+	_light(root, Vector3(0.5, 2.0, -0.9))
+	for y: float in [1.1, 1.5, 1.9]:
+		_shelf(kit, Vector3(2.62, y, -1.9), Vector3(0.3, 0.05, 2.6))
+	var glaze := [Color(0.45, 0.27, 0.17), Color(0.30, 0.34, 0.30), Color(0.62, 0.48, 0.26)]
+	for i in 12:
+		var at := Vector3(2.6, 1.125 + (i / 4) * 0.4, -2.95 + (i % 4) * 0.68)
+		kit.tube(Mats.flat(glaze[i * 7 % 3], 0.7), [at, at + Vector3.UP * 0.1, at + Vector3.UP * 0.2, at + Vector3.UP * 0.25], [0.07, 0.10, 0.055, 0.065], 9)
+	_table(root, kit, "Ketil", Vector3(2.15, 0, 1.0), Vector2(1.0, 2.2))
+	kit.box(_dark(), Transform3D(Basis(Vector3.UP, 0.2), Vector3(2.1, 0.785, 0.5)), Vector3(0.4, 0.05, 0.6), 2)
+	var meat := Mats.flat(Color(0.48, 0.16, 0.12), 0.6)
+	kit.tube(meat, [Vector3(2.1, 0.86, 0.3), Vector3(2.1, 0.88, 0.45), Vector3(2.12, 0.87, 0.65), Vector3(2.14, 0.85, 0.8)], [0.05, 0.11, 0.08, 0.03], 9)
+	kit.box(_steel(), Transform3D(Basis(Vector3.UP, 0.5), Vector3(2.4, 0.775, 0.62)), Vector3(0.05, 0.012, 0.3))
+	for i in 3:
+		_bowl(kit, Vector3(2.0 + (i % 2) * 0.3, 0.76, 1.25 + i * 0.28))
+	# Sausages and onions from the beams.
+	var twine := Mats.textured("bark", Color(1.5, 1.3, 1.0))
+	kit.beam(twine, Vector3(-2.35, 2.1, -0.9), Vector3(-2.35, 2.1, 2.6), 0.02)
+	for i in 8:
+		var z := -0.7 + i * 0.44
+		if i % 2 == 0:
+			kit.tube(meat, [Vector3(-2.35, 2.08, z - 0.12), Vector3(-2.34, 1.86, z - 0.1), Vector3(-2.33, 1.78, z), Vector3(-2.34, 1.86, z + 0.1), Vector3(-2.35, 2.08, z + 0.12)], [0.012, 0.035, 0.038, 0.035, 0.012], 7)
+		else:
+			for k in 4:
+				var y := 2.02 - k * 0.1
+				kit.tube(Mats.flat(Color(0.74, 0.46, 0.22), 0.6), [Vector3(-2.35, y + 0.05, z), Vector3(-2.33, y, z), Vector3(-2.35, y - 0.05, z)], [0.01, 0.055, 0.01], 7)
+	for i in 3:
+		var at := Vector3(-2.3 + (i % 2) * 0.12, 0, -0.2 + i * 0.72)
+		kit.tube(_iron(), [at, at + Vector3.UP * 0.1, at + Vector3.UP * 0.3, at + Vector3.UP * 0.4], [0.12, 0.26, 0.28, 0.23], 12)
+	_sack(kit, Vector3(-2.3, 0, 2.5))
+	_sack(kit, Vector3(-2.35, 0, 3.15), 0.85)
+	_put(root, Structures.barrel(), Vector3(2.35, 0, 3.1))
+	_stool(kit, Vector3(1.3, 0, 1.3))
+
+
+## Orm: oars, iron bars and blades that wait for buyers.
+static func _armourer(root: Node3D, kit: MeshKit) -> void:
+	_bed(root, kit, "Orm", Vector3(1.95, 0, -2.75), Vector2(1.5, 2.2))
+	_light(root, Vector3(-0.2, 2.0, -0.9))
+	var ash := Mats.textured("planks", Color(1.35, 1.12, 0.84))
+	# One long oar on pegs, others standing in the corner.
+	kit.beam(ash, Vector3(-2.66, 1.62, -0.9), Vector3(-2.66, 1.62, 2.0), 0.05)
+	kit.box(ash, Transform3D(Basis(), Vector3(-2.66, 1.62, 2.4)), Vector3(0.03, 0.17, 0.9), 2)
+	for z: float in [-0.5, 1.6]:
+		kit.box(_dark(), Transform3D(Basis(), Vector3(-2.66, 1.54, z)), Vector3(0.2, 0.05, 0.05))
+	for i in 4:
+		var x := -2.6 + i * 0.22
+		kit.beam(ash, Vector3(x, 0, -3.45), Vector3(x, 1.5, -3.8), 0.045)
+		kit.box(ash, Transform3D(Basis(Vector3.RIGHT, -0.22), Vector3(x, 1.8, -3.87)), Vector3(0.15, 0.62, 0.03))
+	_table(root, kit, "Orm", Vector3(2.2, 0, 0.7), Vector2(0.95, 2.3))
+	kit.beam(_dark(), Vector3(2.68, 1.95, -0.6), Vector3(2.68, 1.95, 2.0), 0.08)
+	for i in 5:
+		var z := -0.3 + i * 0.5
+		if i % 2 == 0:
+			kit.box(_steel(), Transform3D(Basis(), Vector3(2.64, 1.38, z)), Vector3(0.014, 0.82, 0.055))
+			kit.box(_iron(), Transform3D(Basis(), Vector3(2.64, 1.81, z)), Vector3(0.03, 0.035, 0.2))
+			kit.beam(Mats.textured("bark"), Vector3(2.64, 1.81, z), Vector3(2.64, 1.95, z), 0.035)
+		else:
+			_axe(kit, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(2.62, 1.1, z)), 0.78)
+	for i in 6:
+		kit.box(_iron(), Transform3D(Basis(Vector3.UP, 0.04 * (i % 3)), Vector3(2.05 + i % 3 * 0.1, 0.785 + i / 3 * 0.05, 0.3)), Vector3(0.06, 0.045, 0.5))
+	for i in 2:
+		kit.tube(_steel(), [Vector3(2.2, 0.76, 1.1 + i * 0.4), Vector3(2.2, 0.88, 1.1 + i * 0.4), Vector3(2.2, 0.97, 1.1 + i * 0.4), Vector3(2.2, 1.03, 1.1 + i * 0.4)], [0.135, 0.135, 0.09, 0.01], 12)
+	for i in 2:
+		Structures.shield(kit, Transform3D(Basis(), Vector3(-0.9 + i * 1.3, 1.7, -3.94)), [Color(0.4, 0.7, 1.1), Color(1.4, 1.2, 0.7)][i], 0.44)
+	_chest(root, kit, Vector3(-2.35, 0, 0.3))
+	_chest(root, kit, Vector3(-2.35, 0, 1.6))
+	_put(root, Structures.barrel(), Vector3(-2.35, 0, 3.0))
+	_stool(kit, Vector3(1.35, 0, 0.9))
+
+
+## Davud: a house of this coast with another country inside it.
+static func _easterner(root: Node3D, kit: MeshKit) -> void:
+	_light(root, Vector3(0.0, 2.0, -1.2))
+	_light(root, Vector3(0.0, 2.0, 2.0))
+	var red := Color(0.50, 0.11, 0.10)
+	var gold := Color(0.82, 0.60, 0.20)
+	var green := Color(0.14, 0.36, 0.30)
+	# Carpets: border, field and a row of diamonds.
+	for r: Array in [[Vector3(0, 0, 2.2), Vector2(1.9, 2.5), red, green], [Vector3(-1.95, 0, -2.6), Vector2(1.5, 2.3), green, red]]:
+		_rug(kit, r[0], r[1], _cloth(r[2]))
+		_rug(kit, r[0] + Vector3.UP * 0.005, r[1] - Vector2(0.2, 0.2), _cloth(gold))
+		_rug(kit, r[0] + Vector3.UP * 0.01, r[1] - Vector2(0.28, 0.28), _cloth(r[3]))
+		for i in 3:
+			for k: Array in [[0.44, gold], [0.3, r[2]]]:
+				kit.box(_cloth(k[1]), Transform3D(Basis(Vector3.UP, PI * 0.25), r[0] + Vector3(0, 0.027 + (0.004 if k[0] < 0.4 else 0.0), -0.66 + i * 0.66)), Vector3(k[0], 0.02, k[0]), 2)
+	# A low couch of cushions instead of a bed.
+	kit.box(_cloth(red), Transform3D(Basis(), Vector3(1.95, 0.16, -2.7)), Vector3(1.5, 0.32, 2.3))
+	kit.box(_cloth(green), Transform3D(Basis(), Vector3(1.95, 0.35, -2.5)), Vector3(1.52, 0.07, 1.6))
+	for i in 3:
+		kit.box(_cloth([gold, green, red][i]), Transform3D(Basis.from_euler(Vector3(-0.5, 0.2 * (i - 1), 0)), Vector3(1.48 + i * 0.47, 0.5, -3.6)), Vector3(0.44, 0.4, 0.15))
+	Structures._solid(root, Vector3(1.5, 0.9, 2.3), Vector3(1.95, 0.2, -2.7))
+	# Hangings on the walls.
+	for i in 4:
+		kit.box(_cloth([green, red, gold, red][i]), Transform3D(Basis(), Vector3(-2.72, 1.4, -0.9 + i * 0.95)), Vector3(0.025, 1.5, 0.8))
+		kit.box(_cloth([gold, gold, red, gold][i]), Transform3D(Basis(Vector3.RIGHT, PI * 0.25), Vector3(-2.70, 1.5, -0.9 + i * 0.95)), Vector3(0.025, 0.36, 0.36))
+	# Brass lamps on chains.
+	var brass := Mats.flat(Color(0.80, 0.58, 0.24), 0.35, 0.85)
+	var glow := Mats.flat(Color(1.0, 0.75, 0.35), 0.5)
+	for at: Vector3 in [Vector3(1.5, 1.75, 1.6), Vector3(-1.5, 1.75, 1.6), Vector3(-1.5, 1.75, -1.5)]:
+		kit.beam(brass, at, at + Vector3.UP * 0.55, 0.01)
+		kit.tube(brass, [at, at - Vector3.UP * 0.05, at - Vector3.UP * 0.16, at - Vector3.UP * 0.22], [0.02, 0.08, 0.11, 0.03], 10)
+		kit.tube(glow, [at - Vector3.UP * 0.08, at - Vector3.UP * 0.13], [0.114, 0.116], 10)
+	# A brass tray with cups, scrolls, little jars of spice.
+	kit.tube(_dark(), [Vector3(2.05, 0, 0.9), Vector3(2.05, 0.42, 0.9)], [0.3, 0.34], 8)
+	kit.tube(brass, [Vector3(2.05, 0.43, 0.9), Vector3(2.05, 0.46, 0.9), Vector3(2.05, 0.445, 0.9)], [0.48, 0.5, 0.02], 18)
+	Structures._solid(root, Vector3(0.95, 0.9, 0.95), Vector3(2.05, 0.3, 0.9))
+	kit.tube(brass, [Vector3(2.15, 0.46, 0.8), Vector3(2.15, 0.56, 0.8), Vector3(2.15, 0.68, 0.8), Vector3(2.15, 0.78, 0.8)], [0.08, 0.11, 0.04, 0.05], 10)
+	for i in 3:
+		_cup(kit, Vector3(1.8 + i * 0.1, 0.455, 0.95 + (i % 2) * 0.16), brass)
+	for i in 3:
+		_put_sack(kit, Vector3(2.35, 0, 2.1 + i * 0.55), [Color(0.72, 0.34, 0.10), Color(0.84, 0.66, 0.16), Color(0.40, 0.12, 0.08)][i])
+	_chest(root, kit, Vector3(-2.3, 0, 0.6), Color(0.9, 0.5, 0.36))
+	var page := Mats.flat(Color(0.88, 0.80, 0.62), 0.9)
+	for i in 4:
+		kit.tube(page, [Vector3(-2.42 + i * 0.09, 0.79, 0.35), Vector3(-2.42 + i * 0.09, 0.79, 0.85)], [0.035, 0.035], 8)
+
+
+## An open sack of spice.
+static func _put_sack(kit: MeshKit, at: Vector3, tone: Color) -> void:
+	kit.tube(_cloth(Color(0.80, 0.70, 0.52)), [at, at + Vector3.UP * 0.06, at + Vector3.UP * 0.3, at + Vector3.UP * 0.42], [0.14, 0.21, 0.22, 0.2], 10)
+	kit.tube(Mats.flat(tone, 1.0), [at + Vector3.UP * 0.38, at + Vector3.UP * 0.5], [0.19, 0.02], 10)
+
+
+## Gro and Inga. Two beds nobody sleeps in, made every morning.
+static func _elder(root: Node3D, kit: MeshKit) -> void:
+	_bed(root, kit, "Gro", Vector3(-1.95, 0, -2.75), Vector2(1.5, 2.2))
+	_bed(root, kit, "Gro", Vector3(1.35, 0, -2.95), Vector2(0.95, 1.9))
+	_bed(root, kit, "Gro", Vector3(2.32, 0, -2.95), Vector2(0.9, 1.9))
+	_light(root, Vector3(-0.2, 2.0, -0.9))
+	# Both brothers' oars crossed above, a wreath of dry heather between.
+	var grey := Mats.textured("planks", Color(0.95, 0.92, 0.86))
+	for s: float in [-1.0, 1.0]:
+		kit.beam(grey, Vector3(1.83 - s * 0.7, 1.25, -3.93), Vector3(1.83 + s * 0.62, 2.25, -3.93), 0.045)
+		kit.box(grey, Transform3D(Basis(Vector3.BACK, s * -0.9), Vector3(1.83 - s * 0.82, 1.17, -3.93)), Vector3(0.15, 0.42, 0.03))
+	var ring: Array = []
+	var thick: Array = []
+	for i in 13:
+		ring.append(Vector3(1.83 + sin(TAU * i / 12.0) * 0.16, 1.75 + cos(TAU * i / 12.0) * 0.16, -3.88))
+		thick.append(0.035 + 0.012 * (i % 2))
+	kit.tube(Mats.flat(Color(0.46, 0.30, 0.42), 1.0), ring, thick, 6)
+	# Driftwood shelf with raven feathers and whale bone.
+	_shelf(kit, Vector3(-2.64, 1.35, 0.6), Vector3(0.3, 0.06, 2.2))
+	var bone := Mats.flat(Color(0.86, 0.83, 0.74), 0.8)
+	kit.tube(bone, [Vector3(-2.62, 1.45, -0.2), Vector3(-2.62, 1.55, 0.0), Vector3(-2.62, 1.55, 0.3), Vector3(-2.62, 1.45, 0.5)], [0.03, 0.06, 0.06, 0.03], 7)
+	_jug(kit, Vector3(-2.62, 1.38, 1.1), 0.8)
+	var black := Mats.flat(Color(0.05, 0.05, 0.08), 0.35)
+	for i in 5:
+		kit.beam(black, Vector3(-2.62, 1.6, 1.1), Vector3(-2.60 + 0.02 * i, 1.98, 0.92 + i * 0.09), 0.035, 0.008)
+	_table(root, kit, "Gro", Vector3(2.2, 0, 0.9), Vector2(0.9, 1.6))
+	_bowl(kit, Vector3(2.1, 0.76, 0.6))
+	_bowl(kit, Vector3(2.1, 0.76, 1.15))
+	_stool(kit, Vector3(1.4, 0, 0.6))
+	_stool(kit, Vector3(1.4, 0, 1.25))
+	# The wood that has to last: seven sticks, counted.
+	for i in 7:
+		kit.tube(Mats.textured("bark"), [Vector3(-2.35 + (i % 4) * 0.13 + i / 4 * 0.06, 0.06 + i / 4 * 0.11, 1.9), Vector3(-2.35 + (i % 4) * 0.13 + i / 4 * 0.06, 0.06 + i / 4 * 0.11, 2.5)], [0.055, 0.05], 7)
+	_rug(kit, Vector3(0.0, 0, 2.2), Vector2(1.5, 1.6), Mats.textured("fur", Color(0.84, 0.82, 0.76)))
+	_basket(kit, Vector3(2.35, 0, 2.6), 0.28, 0.3)
+	kit.tube(_cloth(Color(0.90, 0.87, 0.80)), [Vector3(2.35, 0.24, 2.6), Vector3(2.35, 0.38, 2.6), Vector3(2.35, 0.46, 2.6)], [0.25, 0.2, 0.05], 10)
+
+
+## Kark: everything he owns has held fish.
+static func _netter(root: Node3D, kit: MeshKit) -> void:
+	_bed(root, kit, "Kark", Vector3(1.95, 0, -2.75), Vector2(1.4, 2.1))
+	_light(root, Vector3(0.0, 2.0, -0.9))
+	var twine := _net(kit)
+	_fishes(kit, twine, -0.9, 11)
+	for i in 3:
+		_basket(kit, Vector3(2.3, 0, 0.1 + i * 0.7), 0.3, 0.36)
+		for k in 4:
+			var a := k * 1.57 + i
+			MarketKit._fish(kit, Vector3(2.3 + cos(a) * 0.1, 0.38, 0.1 + i * 0.7 + sin(a) * 0.1), Vector3(cos(a + 0.6), 0.1, sin(a + 0.6)), 0.3)
+	_put(root, Structures.barrel(), Vector3(-2.35, 0, -2.0))
+	_put(root, Structures.barrel(), Vector3(-2.35, 0, -2.75), 0.4)
+	_put(root, Structures.crate(0.6), Vector3(-1.5, 0, -3.3), 0.15)
+	kit.tube(_steel(), [Vector3(-2.2, 1.0, 2.9), Vector3(-2.2, 1.2, 2.9), Vector3(-2.2, 1.28, 2.95)], [0.01, 0.01, 0.005], 5)
+	kit.beam(Mats.textured("planks", Color(0.8, 0.66, 0.5)), Vector3(-2.4, 0, 3.1), Vector3(-2.62, 2.0, 3.3), 0.04)
+	for k in 3:
+		var ring: Array = []
+		var thick: Array = []
+		for i in 13:
+			var a := TAU * i / 12.0
+			ring.append(Vector3(-2.2 + cos(a) * (0.27 - k * 0.02), 0.05 + k * 0.08, 1.9 + sin(a) * (0.27 - k * 0.02)))
+			thick.append(0.042)
+		kit.tube(twine, ring, thick, 6)
+	_stool(kit, Vector3(-1.4, 0, 1.1))

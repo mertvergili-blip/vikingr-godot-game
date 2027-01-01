@@ -35,7 +35,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_said -= delta
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
-	if hero == null or actor.clip.begins_with("Sitting"):
+	if hero == null or not is_visible_in_tree() or actor.clip.begins_with("Sitting"):
 		return
 	var to := (hero.global_position - global_position) * Vector3(1, 0, 1)
 	var near := to.length() < 6.0

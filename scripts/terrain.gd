@@ -27,6 +27,10 @@ const SITES := [
 	[Vector2(-72, 100), 15.0, 20.0, 1.6, [Vector2(-9, 5), 4.2, 9.0]],
 ]
 
+## Level ground under every house across the water, in metres beyond its walls.
+const YARD := 2.7
+const BANK := 4.5
+
 var _noise := FastNoiseLite.new()
 var _ridge := FastNoiseLite.new()
 var _path_image: Image
@@ -84,6 +88,12 @@ func _raw(x: float, z: float) -> float:
 				if not site[4].is_empty():
 					level += site[4][1] * exp(-(off - site[4][0]).length_squared() / (site[4][2] * site[4][2]))
 				y = lerpf(level, y, smoothstep(site[1], site[1] + site[2], far))
+		for who: String in Homes.ACROSS:
+			var h: Dictionary = Homes.ACROSS[who]
+			var to := Vector2(x - h.at.x, z - h.at.y)
+			if absf(to.x) + absf(to.y) < 24.0:
+				var q := to.rotated(h.at.z).abs() - (Homes.room(who).out as Vector2)
+				y = lerpf(h.level, y, smoothstep(YARD, YARD + BANK, maxf(q.x, q.y)))
 	return y
 
 

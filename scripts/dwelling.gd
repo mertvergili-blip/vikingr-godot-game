@@ -44,6 +44,23 @@ static func create(what: Dictionary, inner: Node3D, into: String, out: String) -
 	return d
 
 
+## Puts the things of a room in place once they are needed.
+func furnish(things: Node3D) -> void:
+	for l: OmniLight3D in things.find_children("*", "OmniLight3D", true, false):
+		l.light_cull_mask &= ~2
+	_inner.add_child(things)
+	_inner.remove_meta("set")
+
+
+## Someone who is at home.
+func take_in(who: Node3D) -> void:
+	_inner.add_child(who)
+
+
+func is_bare() -> bool:
+	return _inner.get_child_count() == 0
+
+
 func _enter_tree() -> void:
 	Indoors.rooms.append(self)
 

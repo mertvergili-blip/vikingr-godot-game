@@ -19,6 +19,14 @@ const BUYS := {
 ## What the isle sells, and how many a day.
 const CATCH := {"fish": 2, "wool": 3, "egg": 2}
 const STOCK := 10
+## What the traders say by their own fire once the stalls are shut.
+const NIGHT := {
+	"Yrsa": ["Tezgâh sabah açılır. Ama ateş herkese yanar, otur.", "Gündüz post satarım. Gece onları onarırım."],
+	"Ketil": ["Kokuya geldin, değil mi? Herkes kokuya gelir.", "Bu saatte satış yok. Çorba var."],
+	"Orm": ["Gece demir satmam. Gece satılan demir kan kokar.", "Björn'e selam söyle. Küreğini hâlâ saklıyorum."],
+	"Davud": ["Evimde alışveriş yapmam. Evimde misafir ağırlarım.", "Lambayı annem verdi. Dört bin fersah taşıdım."],
+	"Kark": ["Rüzgâr kesilmiş. Yarın erken çıkarım.", "Ayakkabını çıkarma. Yer balık."],
+}
 const PURSE := 70
 
 var _terrain: Terrain
@@ -30,6 +38,10 @@ var _look_in := 0.0
 var _fire: Node3D
 var _beacon: InteractPoint
 var _docks: Array[Node3D] = []
+## Who sleeps where; filled with things once the hero comes near.
+var _homes := {}
+var _near := [false, false]
+var _night := [false, false]
 
 
 func _ready() -> void:
@@ -66,14 +78,25 @@ func _dock(mid: Vector2, dir: Vector2, length: float) -> void:
 	_docks.append(d)
 
 
+## For phones: stalls, houses and barrels drawn in a few large pieces.
+func join_up() -> void:
+	Joinery.join(self, get_children().filter(func(n: Node) -> bool: return n is Node3D and not _fine.has(n) and not n is InteractPoint and n.get_script() == null))
+	for near in _fine:
+		var was := near.visible
+		near.visible = true
+		Joinery.join(near, near.get_children().filter(func(n: Node) -> bool: return n.get_script() == null and not n is MultiMeshInstance3D))
+		near.visible = was
+
+
 func _build_market() -> void:
 	var m := MARKET
-	_put(Structures.longhouse(11.0, 6.4, true), m, 0, 12.5, PI)
-	var house := Structures.longhouse(8.0, 4.6)
-	_put(house, m, -14.0, 3.0, PI * 0.5)
-	_put(Structures.longhouse(8.0, 4.6, false, "daub"), m, 14.0, 3.5, -PI * 0.5)
-	_put(Structures.longhouse(8.0, 4.6, false, "log"), m, -12.5, -7.5, PI * 0.42)
-	_put(house.duplicate(), m, 11.5, 12.5, -PI * 0.75)
+	for who: String in Homes.ACROSS:
+		var h: Dictionary = Homes.ACROSS[who]
+		var n := Homes.raise(who, h.build, h.into)
+		n.position = Vector3(h.at.x, Homes.floor_over(_terrain, h.at, Homes.room(who).out), h.at.y)
+		n.rotation.y = h.at.z
+		add_child(n)
+		_homes[who] = n.find_children("*", "Dwelling", false, false)[0]
 	_dock(m, Vector2(0, -1), 12.0)
 	var near := _fine[0]
 	_put(MarketKit.stall("fur", Color(0.50, 0.12, 0.10)), m, -5.2, -5.2, PI * 0.5)
@@ -86,7 +109,7 @@ func _build_market() -> void:
 	var ship := Structures.longship()
 	_put(ship, m, 15.5, -10.5, 0.55, self, 0.55)
 	_put(Structures.campfire(), m, 0, 2.8, 0.0, near)
-	_put(Structures.bench(), m, 0, 5.2, 0.0, near)
+	_put(Structures.bench(), m, 0, 4.9, 0.0, near)
 	for p: Array in [[-3.4, -7.9, 0.0], [-3.1, 2.9, 0.4], [3.5, -8.1, 1.0], [7.6, -2.3, 0.0], [-7.4, -2.5, 0.3], [-8.0, -2.0, 0.9]]:
 		_put(Structures.barrel(), m, p[0], p[1], p[2], near)
 	for p: Array in [[3.9, -8.9, 0.4, 0.8], [8.3, -2.6, 0.2, 0.7], [-3.9, -8.9, 0.7, 0.65], [1.9, -13.2, 0.3, 0.7]]:
@@ -107,9 +130,6 @@ func _build_market() -> void:
 
 func _build_isle() -> void:
 	var m := ISLE
-	var house := Structures.longhouse(7.0, 4.4, false, "log")
-	_put(house, m, 1.5, 9.0, PI * 0.85)
-	_put(house.duplicate(), m, -6.5, -7.5, PI * 0.28)
 	_dock(m, Vector2(0.62, -0.78).normalized(), 9.0)
 	var near := _fine[1]
 	_put(Structures.campfire(), m, 2.0, 0.5, 0.0, near)
@@ -162,9 +182,13 @@ func _grow(into: Node3D, mid: Vector2, radius: float, count: int) -> void:
 # --- coming and going --------------------------------------------------------
 
 func _process(delta: float) -> void:
-	# One person a frame, so arriving never stutters.
+	# One house or person a frame, so arriving never stutters.
 	if not _queue.is_empty():
 		_settle(_queue.pop_front())
+	var eye := get_viewport().get_camera_3d()
+	var shut := eye != null and Indoors.sealed(eye.global_position)
+	for i in 2:
+		_fine[i].visible = _near[i] and not shut
 	_look_in -= delta
 	if _look_in > 0.0:
 		return
@@ -175,26 +199,60 @@ func _process(delta: float) -> void:
 	var at := Vector2(hero.global_position.x, hero.global_position.z)
 	for i in 2:
 		var far := at.distance_to([MARKET, ISLE][i])
-		if Indoors.holds(hero.global_position):
-			far = 999.0
-		if not _fine[i].visible and far < NEAR:
-			_fine[i].visible = true
-			for who: Array in _people[i]:
-				_queue.append([i, who])
-		elif _fine[i].visible and far > FAR:
-			_fine[i].visible = false
+		if not _near[i] and far < NEAR:
+			_near[i] = true
+			_gather(i)
+		elif _near[i] and far > FAR:
+			_near[i] = false
 			_queue.clear()
-			for f: Node in _fine[i].get_children():
-				if f is Foreigner:
-					f.queue_free()
+			_send_off(i)
+		elif _near[i] and _queue.is_empty() and _night[i] != (GameClock.get_period() == "night") and (far > 30.0 or _alone(hero.global_position)):
+			# Out to the stalls in the morning, home to the fire at dusk,
+			# while nobody is looking.
+			_send_off(i)
+			_gather(i)
 		if far < 20.0 and not Hero.has(["seen_market", "seen_isle"][i]) and hero.get("enabled"):
 			_arrive(i)
 
 
+func _gather(i: int) -> void:
+	_night[i] = GameClock.get_period() == "night"
+	for who: String in _homes:
+		if (_homes[who] as Dwelling).is_bare() and (Homes.ACROSS[who].at.x > 0.0) == (i == 0):
+			_queue.append([i, who])
+	for who: Array in _people[i]:
+		_queue.append([i, who])
+
+
+func _send_off(i: int) -> void:
+	for f: Node in get_tree().get_nodes_in_group("across%d" % i):
+		f.queue_free()
+
+
+## Behind a shut door with nobody else in the room.
+func _alone(at: Vector3) -> bool:
+	var r := Indoors.room(at)
+	return r != null and r.is_shut() and not get_tree().get_nodes_in_group("across").any(func(f: Node3D) -> bool: return r.holds(f.global_position))
+
+
 func _settle(job: Array) -> void:
+	if job[1] is String:
+		(_homes[job[1]] as Dwelling).furnish(Homes.inside(job[1]))
+		return
 	var w: Array = job[1]
 	var said: Array = w[4].map(func(l: String) -> String: return l.replace("{wanted}", "Bugün pazarda en çok %s aranıyor." % _name(wanted()).to_lower()))
 	var f := Foreigner.create(w[0], w[1], w[2], w[3], said, w[7], w[8] if w.size() > 8 else Vector3.ONE)
+	f.add_to_group("across")
+	f.add_to_group("across%d" % job[0])
+	var host: String = "Gro" if w[0] == "Inga" else w[0]
+	if _night[job[0]] and _homes.has(host):
+		if NIGHT.has(host):
+			f.deals = Callable()
+			f.lines = NIGHT[host]
+		f.position = Homes.AT_HOME if host == w[0] else Vector3(-0.6, 0, 1.7)
+		f.rotation.y = PI if host == w[0] else 0.9
+		(_homes[host] as Dwelling).take_in(f)
+		return
 	_put(f, [MARKET, ISLE][job[0]], w[5].x, w[5].y, w[6], _fine[job[0]])
 
 
@@ -421,10 +479,9 @@ func _call(who: String) -> void:
 	var hud := Interactable.hud(self)
 	hud.close_panel()
 	var at: Foreigner = null
-	for i in 2:
-		for f: Node in _fine[i].get_children():
-			if f is Foreigner and f.npc_name == who:
-				at = f
+	for f: Foreigner in get_tree().get_nodes_in_group("across"):
+		if f.npc_name == who:
+			at = f
 	hud.converse("ally:%s:call" % who, who, Allies.LIST[who]["role"], at, func() -> void:
 		if Allies.called(who):
 			Sound.play("quest", -8.0)

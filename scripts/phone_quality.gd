@@ -55,6 +55,7 @@ func _lighten() -> void:
 	var cabin := scene.get_node_or_null("Cabin") as Node3D
 	if cabin:
 		Joinery.join(cabin, [cabin])
+	get_tree().call_group("neighbours", "join_up")
 	# Every other tuft of grass, and only near the hero.
 	var green := scene.get_node_or_null("Vegetation")
 	if green:
