@@ -126,7 +126,7 @@ cooldown_time = 20.0
 
 [node name="Halvard" parent="." instance=ExtResource("npc")]
 script = ExtResource("halvard")
-seat = Vector3(2.268, 2.113, 0.821)
+seat = Vector3(1.946, 1.813, 0.821)
 terrain_path = NodePath("../Terrain")
 npc_name = "Reis Halvard"
 npc_title = "Köyün reisi"
@@ -137,7 +137,7 @@ outfit = {"cast": "halvard", "tunic": Color(0.42, 0.10, 0.08, 1), "trim": Color(
 
 [node name="Bjorn" parent="." instance=ExtResource("npc")]
 script = ExtResource("bjorn")
-seat = Vector3(-2.111, 2.270, -0.749)
+seat = Vector3(-1.811, 1.948, -0.749)
 terrain_path = NodePath("../Terrain")
 npc_name = "Björn"
 npc_title = "Demirci ve tüccar"
@@ -169,7 +169,7 @@ outfit = {"cast": "steinar", "tunic": Color(0.13, 0.14, 0.15, 1), "trim": Color(
 
 [node name="Freydis" parent="." instance=ExtResource("npc")]
 script = ExtResource("freydis")
-seat = Vector3(-2.272, -2.109, -2.319)
+seat = Vector3(-1.950, -1.810, -2.319)
 terrain_path = NodePath("../Terrain")
 npc_name = "Freydis"
 build = Vector3(0.86, 0.94, 0.88)

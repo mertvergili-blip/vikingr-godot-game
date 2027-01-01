@@ -544,6 +544,9 @@ func _hop(way: String, to: Vector3) -> void:
 
 
 func _tick_passage(delta: float) -> void:
+	if _passage.begins_with("sit"):
+		_tick_sitting(delta)
+		return
 	if _passage == "down":
 		_yaw = lerp_angle(_yaw, _hull.rotation.y, 1.0 - exp(-5.0 * delta))
 	if _passage == "down" or _passage == "up":
@@ -873,6 +876,73 @@ func sit(at: Vector3, yaw: float) -> void:
 	rig.global_rotation.y = yaw
 
 
+## Walks there, turns his back to it and sits. False when it came to nothing.
+func sit_down(at: Vector3, yaw: float, way: Array) -> bool:
+	_await_release = true
+	await lead(way, 0.0, true, false)
+	if _gave_up or not enabled or mount or boat or _fallen or _reel > 0.0 or (at - global_position).slide(Vector3.UP).length() > 2.6:
+		return false
+	_cancel_work()
+	if armed:
+		_arm(false)
+	_passage = "sit_go"
+	_passage_k = 0.0
+	_passage_from = global_position
+	_passage_to = at
+	_passage_yaw = yaw
+	velocity = Vector3.ZERO
+	while _passage != "" and is_inside_tree():
+		await get_tree().physics_frame
+	return seated
+
+
+## Up from a seat; `to` is where he steps down to, if it is a raised one.
+func get_up(to: Variant = null) -> void:
+	if not seated or _passage != "":
+		return
+	stand()
+	_passage = "sit_up"
+	_passage_k = 0.0
+	_passage_from = global_position
+	_passage_to = global_position if to == null else to
+	rig.replay("Sitting_Exit", 1.6)
+
+
+func _tick_sitting(delta: float) -> void:
+	_passage_k += delta
+	var walk := (_passage_to - _passage_from).slide(Vector3.UP).length()
+	match _passage:
+		"sit_go", "sit_off":
+			var k := clampf(_passage_k * 1.7 / maxf(walk, 0.01), 0.0, 1.0)
+			global_position = _passage_from.lerp(_passage_to, k)
+			global_position.y = lerpf(_passage_from.y, _passage_to.y, smoothstep(0.25, 0.75, k))
+			if k < 1.0:
+				var d := _passage_to - _passage_from
+				rig.rotation.y = lerp_angle(rig.rotation.y, atan2(-d.x, -d.z), 1.0 - exp(-10.0 * delta))
+				rig.grounded = true
+				rig.travel("Walk", 1.7)
+				return
+			_passage_k = 0.0
+			_passage = "sit_turn" if _passage == "sit_go" else ""
+			rig.play("Idle")
+		"sit_turn":
+			rig.travel("Walk", 0.8)
+			rig.rotation.y = rotate_toward(rig.rotation.y, _passage_yaw, delta * 6.5)
+			if absf(angle_difference(rig.rotation.y, _passage_yaw)) < 0.01:
+				_passage = "sit_in"
+				_passage_k = 0.0
+				rig.replay("Sitting_Enter", 1.35)
+		"sit_in":
+			if _passage_k >= 1.3 / 1.35:
+				_passage = ""
+				sit(_passage_to, _passage_yaw)
+		"sit_up":
+			if _passage_k >= 1.03 / 1.6:
+				_passage_k = 0.0
+				_passage = "sit_off" if walk > 0.3 else ""
+				rig.play("Idle")
+
+
 func stand() -> void:
 	if seated:
 		seated = false
@@ -1062,8 +1132,9 @@ func place(at: Vector3, yaw: float) -> void:
 	_led.clear()
 	_gave_up = true
 	if _passage != "":
+		var aboard := not _passage.begins_with("sit")
 		_passage = ""
-		if boat == null:
+		if boat == null and aboard:
 			come_ashore(null)
 		_hull = null
 	if boat:
@@ -1549,9 +1620,9 @@ func _update_camera(delta: float) -> void:
 	Interactable.hud(self).set_aim(_aim if _pull >= 0.0 else 0.0, _strength(), Hero.arrows)
 	# Over the right shoulder while aiming.
 	arm.position.x = lerpf(arm.position.x, 0.52 * _aim, 1.0 - exp(-12.0 * delta))
-	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (1.25 if boat or _passage == "down" else lerpf(1.6, 2.45, clampf(_vault_k, 0.0, 1.0)) if _vault else 2.45 if mount else 0.95 if _swimming else (1.1 if sneaking or seated else 1.6)), 1.0 - exp(-16.0 * delta))
+	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (1.25 if boat or _passage == "down" else lerpf(1.6, 2.45, clampf(_vault_k, 0.0, 1.0)) if _vault else 2.45 if mount else 0.95 if _swimming else (1.1 if sneaking or seated or _passage == "sit_in" else 1.6)), 1.0 - exp(-16.0 * delta))
 	pivot.rotation = Vector3(_pitch, _yaw, 0)
-	var back := minf(_zoom, 2.3) if Indoors.holds(global_position) else lerpf(_zoom + (2.2 if boat or _passage != "" else 0.5 if mount else 0.0), 1.75, _aim)
+	var back := minf(_zoom, 2.3) if Indoors.holds(global_position) else lerpf(_zoom + (2.2 if boat or _hull != null else 0.5 if mount else 0.0), 1.75, _aim)
 	# Close behind in a doorway, so that the wall never cuts the view short.
 	back = minf(back, lerpf(back, 1.5, Indoors.tightness(global_position)))
 	arm.spring_length = lerpf(arm.spring_length, back, 1.0 - exp(-9.0 * delta))
@@ -1595,7 +1666,7 @@ func _physics_process(delta: float) -> void:
 		input = Vector2.ZERO
 	if seated:
 		if input.length() > 0.4:
-			stand()
+			get_up()
 		else:
 			rig.play("Sitting_Idle")
 			rig.position.y = 0.0

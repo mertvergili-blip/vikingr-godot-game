@@ -384,7 +384,7 @@ func _fill_hall(kept: Array = []) -> void:
 
 
 static func _bench(i: int) -> Vector3:
-	return Vector3(-3.62 if i % 2 == 0 else 3.62, 0, -3.3 + (i / 2) * 1.75)
+	return Vector3(-3.30 if i % 2 == 0 else 3.30, 0, -3.3 + (i / 2) * 1.75)
 
 
 func _clear_party() -> void:

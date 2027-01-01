@@ -54,7 +54,17 @@ func _point(text: String, at: Vector3, radius: float, action: Callable, time := 
 func _build_points() -> void:
 	var a := 0.75 + 3 * 1.57
 	var seat := Vector2(cos(a), sin(a)) * 3.1
-	_point("Ateşin başına otur", _ground(seat), 0.8, func() -> void: _hero.sit(_ground(seat) + Vector3.UP * 0.02, atan2(seat.x, seat.y)))
+	# The log itself carries him: his feet stand before it, his hips above.
+	var feet := seat.normalized() * 2.66
+	_point("Ateşin başına otur", _ground(seat), 1.0, func() -> void:
+		var along := seat.normalized().orthogonal()
+		var hero := Vector2(_hero.global_position.x, _hero.global_position.z)
+		var way: Array = [_ground(feet)]
+		if hero.length() > 2.9:
+			# Round the nearer end of the log.
+			var end := along * (1.65 if (hero - seat).dot(along) > 0.0 else -1.65)
+			way = [_ground(seat + end), _ground(feet + end * 0.8), _ground(feet)]
+		_hero.sit_down(_ground(feet) + Vector3.UP * 0.02, atan2(seat.x, seat.y), way))
 	var s: float = _terrain.shore_z(3.0)
 	var ship := _point("Yelken aç", Vector3(4.0, 0.62, s + 4.6), 0.9, _ask_sail)
 	ship.available = func() -> bool: return not GameClock.is_winter() and (Hero.raids > 0 or (QuestManager.is_active() and QuestManager.current_quest().has("manual")))

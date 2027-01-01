@@ -21,6 +21,8 @@ var _listener: Node3D
 var _rig := CharacterRig.new()
 ## Evening place at the fire as (x, z, yaw); unset for loners.
 @export var seat := Vector3.ZERO
+## How long they have been sitting.
+var _sat := 0.0
 var _bark_wait := 2.0
 ## While set, stands still and watches this spot (x, z).
 var watching := Vector2.INF
@@ -119,6 +121,11 @@ func _process(delta: float) -> void:
 		return
 	if seat != Vector3.ZERO and evening():
 		_go_sit(delta)
+		return
+	if _sat > 0.0:
+		# Up from the log before walking off.
+		_sat = minf(_sat, 0.7) - delta
+		_rig.play("Sitting_Exit", 1.5)
 		return
 	var to_target := _target - Vector2(position.x, position.z)
 	if _rest > 0.0:
@@ -231,11 +238,19 @@ static func evening() -> bool:
 func _go_sit(delta: float) -> void:
 	var to := Vector2(seat.x, seat.y) - Vector2(position.x, position.z)
 	if to.length() > 0.12:
+		_sat = 0.0
 		var d := _stride(Vector2(seat.x, seat.y), minf(walk_speed * 1.3 * delta, to.length()))
 		_turn(d, delta)
 		_rig.travel("Walk", walk_speed * 1.3)
 		return
-	rotation.y = lerp_angle(rotation.y, seat.z, 1.0 - exp(-5.0 * delta))
+	rotation.y = rotate_toward(rotation.y, seat.z, 4.0 * delta)
+	if absf(angle_difference(rotation.y, seat.z)) > 0.05 and _sat <= 0.0:
+		_rig.travel("Walk", 0.7)
+		return
+	_sat += delta
+	if _sat < 1.2:
+		_rig.play("Sitting_Enter", 1.1)
+		return
 	_rig.play("Sitting_Talking" if fmod(Time.get_ticks_msec() * 0.001 + seat.x * 3.0, 11.0) < 5.0 else "Sitting_Idle")
 	_target = Vector2(position.x, position.z)
 	_rest = 0.5

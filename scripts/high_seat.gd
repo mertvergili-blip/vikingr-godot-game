@@ -132,7 +132,13 @@ func _name_share(kind: String) -> void:
 func sit_down() -> void:
 	if _busy:
 		return
-	_take_seat()
+	var hero := _hero()
+	if await hero.sit_down(global_position + SEAT, PI, [global_position + FRONT]):
+		hero.leave_pose = rise
+	elif not hero.enabled or hero.seated or hero.global_position.distance_to(global_position + SEAT) > 3.5:
+		return
+	else:
+		_take_seat()
 	npc_title = temper_word()
 	Interactable.hud(self).open_panel(self)
 
@@ -147,8 +153,7 @@ func _take_seat() -> void:
 func rise() -> void:
 	var hero := _hero()
 	hero.leave_pose = Callable()
-	hero.stand()
-	hero.place(global_position + FRONT, hero.get_yaw())
+	hero.get_up(global_position + FRONT)
 
 
 func panel_text() -> String:
@@ -326,7 +331,7 @@ func _fill(c: Dictionary) -> void:
 	var others: Array = Folk.everyone().filter(func(w: String) -> bool: return not _sides.has(w) and not Folk.is_ill(w))
 	for i in mini(others.size(), 5):
 		var s := -1.0 if i % 2 == 0 else 1.0
-		_put(others[i], Vector3(s * 3.62, 0, -3.3 + i / 2 * 1.5), s * PI * 0.5, "Sitting_Idle")
+		_put(others[i], Vector3(s * 3.30, 0, -3.3 + i / 2 * 1.5), s * PI * 0.5, "Sitting_Idle")
 
 
 func _clear() -> void:

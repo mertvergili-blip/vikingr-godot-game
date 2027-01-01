@@ -6,8 +6,8 @@ extends Node3D
 
 signal _talked()
 
-const SPOTS := {"right": Vector3(-1.42, 0.24, -6.75), "fire": Vector3(-3.62, 0, 0.2), "door": Vector3(3.62, 0, 3.7)}
-const SECOND := {"fire": Vector3(3.62, 0, 0.2), "door": Vector3(-3.62, 0, 3.7)}
+const SPOTS := {"right": Vector3(-1.42, 0.24, -6.75), "fire": Vector3(-3.30, 0, 0.2), "door": Vector3(3.30, 0, 3.7)}
+const SECOND := {"fire": Vector3(3.30, 0, 0.2), "door": Vector3(-3.30, 0, 3.7)}
 
 var _busy := false
 var _rites: Node3D
