@@ -15,6 +15,8 @@ var big := false
 var goals: Array = []
 var _sheet := ColorRect.new()
 var _marks := Control.new()
+## Rim and letter of the small map: one picture.
+var _rim := TextureRect.new()
 var _mat := ShaderMaterial.new()
 var _hero: Node3D
 var _font: Font = load("res://assets/fonts/AlegreyaSans-Bold.ttf")
@@ -30,6 +32,12 @@ func _ready() -> void:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(c)
 	_marks.draw.connect(_draw_marks)
+	_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_rim.size = Vector2(SMALL, SMALL)
+	_rim.material = Stamp.glass()
+	_rim.texture = Stamp.of(self, "rim", _rim.size, _draw_rim)
+	add_child(_rim)
 	_lay_out()
 	get_viewport().size_changed.connect(_lay_out)
 
@@ -49,6 +57,7 @@ func _lay_out() -> void:
 	for c: Control in [_sheet, _marks]:
 		c.position = Vector2.ZERO
 		c.size = size
+	_rim.visible = not big
 	_mat.set_shader_parameter("rounded", 0.0 if big else 1.0)
 
 
@@ -144,17 +153,20 @@ func _draw_marks() -> void:
 		_marks.draw_rect(frame, Color(0.10, 0.07, 0.04), false, 6.0)
 		_marks.draw_rect(frame.grow(-4.0), UI.GOLD, false, 1.5)
 		_word(Vector2(size.x * 0.5, size.y - 14), "Kapatmak için dokun" if UI.touch() else "M ile kapat", 17)
-	else:
-		var c := size * 0.5
-		_marks.draw_arc(c, c.x - 1.0, 0, TAU, 64, Color(0.10, 0.07, 0.04), 5.0, true)
-		_marks.draw_arc(c, c.x - 1.5, 0, TAU, 64, UI.GOLD, 1.6, true)
-	_word(Vector2(size.x * 0.5, 17 if not big else 28), "K", 15 if not big else 22)
+		_word(Vector2(size.x * 0.5, 28), "K", 22)
 
 
-func _word(at: Vector2, text: String, points: int) -> void:
+func _draw_rim(sheet: Control) -> void:
+	var c := sheet.size * 0.5
+	sheet.draw_arc(c, c.x - 2.5, 0, TAU, 96, Color(0.10, 0.07, 0.04), 5.0, true)
+	sheet.draw_arc(c, c.x - 2.0, 0, TAU, 96, UI.GOLD, 1.6, true)
+	_word(Vector2(c.x, 17), "K", 15, sheet)
+
+
+func _word(at: Vector2, text: String, points: int, on: Control = _marks) -> void:
 	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x
-	_marks.draw_string_outline(_font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, 6, Color(0.05, 0.04, 0.03, 0.85))
-	_marks.draw_string(_font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, UI.TEXT)
+	on.draw_string_outline(_font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, 6, Color(0.05, 0.04, 0.03, 0.85))
+	on.draw_string(_font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, UI.TEXT)
 
 
 ## Points along -Z turned by yaw; `slim` for a boat.

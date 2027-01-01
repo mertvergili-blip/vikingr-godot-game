@@ -143,9 +143,19 @@ func setup(outfit: Dictionary) -> void:
 	_hip_clean = _skeleton.get_bone_pose_position(_bones["pelvis"])
 	_hip_mine = _hip_clean
 	anim.mixer_applied.connect(_pose)
+	add_to_group("rigs")
 	# Never seen in the arms-out rest pose, not even for a frame.
 	play("Idle")
 	anim.advance(0.0)
+
+
+func shade(on: bool) -> void:
+	var how := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _skin == null or _skin.cast_shadow == how:
+		return
+	# Body, cloak, and whatever the hands hold.
+	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		m.cast_shadow = how
 
 
 ## Clip names have no "_Loop" suffix: Godot's importer strips it.

@@ -43,9 +43,9 @@ var _speaker: Label
 var _role: Label
 var _line: Label
 var _toasts: VBoxContainer
-var _marker: VBoxContainer
-var _whisper: VBoxContainer
-var _sides: Array[VBoxContainer] = []
+var _marker: Still
+var _whisper: Still
+var _sides: Array[Still] = []
 var _last_title := ""
 var _last_fame := 0
 var _panel := ServicePanel.new()
@@ -65,6 +65,7 @@ var _after_talk: Callable
 
 
 var _hold: VBoxContainer
+var _prompt_pic: Still
 var _count: VBoxContainer
 var _caption: VBoxContainer
 var _struggle: VBoxContainer
@@ -111,6 +112,7 @@ func _ready() -> void:
 	_toasts.custom_minimum_size.x = 600
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_toasts)
+	add_child(preload("res://scripts/gauge.gd").new())
 	_panel.closed.connect(_release_pointer)
 	_book.closed.connect(_release_pointer)
 	_talk.finished.connect(_on_talk_finished)
@@ -222,7 +224,7 @@ func _build_purse() -> void:
 	var pic := Still.of(col)
 	_place(pic, Control.PRESET_TOP_RIGHT)
 	pic.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	pic.rightward = true
+	pic.side = 1.0
 
 
 ## Centers a panel horizontally, its lower edge this far above the bottom.
@@ -251,7 +253,10 @@ func _build_prompt() -> void:
 	_work = UI.bar(UI.GOLD, 150, 5)
 	v.add_child(_work)
 	_prompt.add_child(v)
-	_dock_bottom(_prompt, 92)
+	_prompt_pic = Still.of(_prompt)
+	_prompt_pic.side = 0.5
+	_prompt_pic.pace = 0.05
+	_dock_bottom(_prompt_pic, 92)
 	_prompt.visible = false
 	_work.visible = false
 
@@ -278,16 +283,20 @@ func _build_dialogue() -> void:
 	_dialogue.visible = false
 
 
-func _build_marker(color: Color) -> VBoxContainer:
+func _build_marker(color: Color) -> Still:
 	var m := VBoxContainer.new()
 	m.add_theme_constant_override("separation", -4)
 	for text: String in ["", "◆"]:
 		var l := UI.label(text, 17, color)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_outline(l)
 		m.add_child(l)
-	_root.add_child(m)
-	_root.move_child(m, 0)
-	return m
+	var pic := Still.of(m)
+	pic.side = 0.5
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(pic)
+	_root.move_child(pic, 0)
+	return pic
 
 
 func _process(delta: float) -> void:
@@ -474,7 +483,7 @@ func _objective(player: Node3D) -> Array:
 	return [best, SOURCE_HINT[missing]] if best else []
 
 
-func _update_marker(m: VBoxContainer, goal: Array, player: Node3D) -> void:
+func _update_marker(m: Still, goal: Array, player: Node3D) -> void:
 	var cam := get_viewport().get_camera_3d()
 	m.visible = false
 	if player == null or cam == null or goal.is_empty() or not is_instance_valid(goal[0]):
@@ -485,7 +494,8 @@ func _update_marker(m: VBoxContainer, goal: Array, player: Node3D) -> void:
 	if dist < 3.5 or dist > (150.0 if m in _sides else 190.0):
 		return
 	m.visible = true
-	m.get_child(0).text = "%s  %d m" % [goal[1], int(dist)]
+	# Far off, every fifth metre is enough.
+	m._what.get_child(0).text = "%s  %d m" % [goal[1], int(dist) if dist < 20.0 else int(dist / 5.0) * 5]
 	var size := _root.size
 	var local := cam.global_transform.affine_inverse() * at
 	var p: Vector2
@@ -500,7 +510,7 @@ func _update_marker(m: VBoxContainer, goal: Array, player: Node3D) -> void:
 	m.position = p - Vector2(m.size.x * 0.5, m.size.y)
 	# The second marker gives way when both point the same way.
 	# Names never sit on top of one another.
-	for o: VBoxContainer in [_marker, _whisper] + _sides:
+	for o: Still in [_marker, _whisper] + _sides:
 		if o == m:
 			break
 		if o.visible and m.get_rect().grow(4.0).intersects(o.get_rect()):
@@ -739,13 +749,17 @@ func toast(text: String) -> void:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := UI.label(text, 21, UI.GOLD)
 	p.add_child(l)
-	_toasts.add_child(p)
-	p.modulate.a = 0.0
-	var tw := p.create_tween()
-	tw.tween_property(p, "modulate:a", 1.0, 0.2)
+	var pic := Still.of(p)
+	pic.side = 0.5
+	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_toasts.add_child(pic)
+	# Its picture is mixed with its own clearness, so all four fade together.
+	pic.modulate = Color.TRANSPARENT
+	var tw := pic.create_tween()
+	tw.tween_property(pic, "modulate", Color.WHITE, 0.2)
 	tw.tween_interval(2.4)
-	tw.tween_property(p, "modulate:a", 0.0, 0.5)
-	tw.tween_callback(p.queue_free)
+	tw.tween_property(pic, "modulate", Color(0, 0, 0, 0), 0.5)
+	tw.tween_callback(pic.queue_free)
 
 
 func pop_gain(res: String, amount: int, at: Vector3) -> void:

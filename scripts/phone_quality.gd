@@ -5,14 +5,23 @@ extends Node
 
 const MIN_FPS := 40.0
 const LOWEST := 0.5
+## Well above this there is strength left for a sharper picture.
+const EASY := 56.0
+const SHARPEST := 1.0
 
 var _time := 0.0
 var _frames := 0
+## Easy spells in a row, and whether sharpening has once been too much.
+var _calm := 0
+var _ceiling := SHARPEST
+var _check := 0.0
 
 
 func _ready() -> void:
 	var view := get_viewport()
 	view.msaa_3d = Viewport.MSAA_DISABLED
+	# People and animals lose detail a little sooner with distance.
+	view.mesh_lod_threshold = 3.0
 	view.scaling_3d_scale = clampf(640.0 / maxf(get_window().size.y, 1.0), LOWEST, 1.0)
 	RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
@@ -32,11 +41,20 @@ func _lighten() -> void:
 		world.environment.glow_enabled = false
 	# Pots, stools and fence rails need no shadow of their own.
 	for m: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
-		if m.skin == null and m.mesh and m.get_aabb().get_longest_axis_size() * m.global_basis.get_scale().x < 1.3:
+		if m.skin == null and m.mesh and m.get_aabb().get_longest_axis_size() * m.global_basis.get_scale().x < 2.6:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ground := scene.get_node_or_null("Terrain/MeshInstance3D") as MeshInstance3D
+	if ground:
+		# No hill throws its shadow within the thirty metres that have any.
+		ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if ground and ground.material_override is ShaderMaterial:
 		(ground.material_override as ShaderMaterial).set_shader_parameter("bumps", false)
+	var village := scene.get_node_or_null("Village")
+	if village and village.has_method("fixed"):
+		Joinery.join(village, village.fixed())
+	var cabin := scene.get_node_or_null("Cabin") as Node3D
+	if cabin:
+		Joinery.join(cabin, [cabin])
 	# Every other tuft of grass, and only near the hero.
 	var green := scene.get_node_or_null("Vegetation")
 	if green:
@@ -54,12 +72,23 @@ func _process(delta: float) -> void:
 		_frames = 0
 		return
 	_time += delta
+	_check -= delta
+	if _check <= 0.0:
+		_check = 0.4
+		_trim_shadows()
 	_frames += 1
 	if _time < 2.0:
 		return
 	var view := get_viewport()
 	if _frames / _time < MIN_FPS and view.scaling_3d_scale > LOWEST:
 		view.scaling_3d_scale = maxf(view.scaling_3d_scale - 0.1, LOWEST)
+		_ceiling = view.scaling_3d_scale
+		_calm = 0
+	elif _frames / _time > EASY and view.scaling_3d_scale < _ceiling - 0.05:
+		_calm += 1
+		if _calm >= 3:
+			_calm = 0
+			view.scaling_3d_scale = minf(view.scaling_3d_scale + 0.1, _ceiling)
 	elif _frames / _time < MIN_FPS * 0.75:
 		# Then the shadows cast by the sun, and sharpness once more.
 		var sun := get_tree().current_scene.get_node_or_null("Sun") as DirectionalLight3D
@@ -69,3 +98,12 @@ func _process(delta: float) -> void:
 			view.scaling_3d_scale = 0.4
 	_time = 0.0
 	_frames = 0
+
+
+## Only people close by throw a shadow worth drawing.
+func _trim_shadows() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	for r: CharacterRig in get_tree().get_nodes_in_group("rigs"):
+		r.shade(r.global_position.distance_to(cam.global_position) < 15.0)

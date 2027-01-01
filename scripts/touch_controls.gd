@@ -28,6 +28,7 @@ func _ready() -> void:
 	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(_draw_controls)
+	_canvas.material = Stamp.glass()
 	add_child(_canvas)
 	if UI.touch():
 		get_window().content_scale_factor = BIGGER
@@ -143,16 +144,26 @@ func _press(action: String, down: bool) -> void:
 
 func _draw_controls() -> void:
 	var c := _origin if _move_id >= 0 else Vector2(122, _canvas.size.y - 122)
-	_canvas.draw_circle(c, R, Color(0, 0, 0, 0.28))
-	_canvas.draw_arc(c, R, 0, TAU, 40, Color(UI.GOLD, 0.5), 2.0, true)
-	_canvas.draw_circle(c + _stick * R, 30, Color(UI.TEXT, 0.55))
-	var font: Font = load("res://assets/fonts/AlegreyaSans-Bold.ttf")
-	for a: String in _spots():
+	_button(c, R, "", Color(0, 0, 0, 0.28), 0.5)
+	_button(c + _stick * R, 30.0, "", Color(UI.TEXT, 0.55), 0.0)
+	var spots := _spots()
+	for a: String in spots:
 		if a == "map":
 			continue
-		var s: Array = _spots()[a]
-		var held: bool = a in _buttons.values()
-		_canvas.draw_circle(s[0], s[1], Color(0.45, 0.13, 0.09, 0.8) if held else Color(0, 0, 0, 0.4))
-		_canvas.draw_arc(s[0], s[1], 0, TAU, 36, Color(UI.GOLD, 0.6), 2.0, true)
-		var w := font.get_string_size(s[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-		_canvas.draw_string(font, s[0] + Vector2(-w * 0.5, 7), s[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, UI.TEXT)
+		var s: Array = spots[a]
+		_button(s[0], s[1], s[2], Color(0.45, 0.13, 0.09, 0.8) if a in _buttons.values() else Color(0, 0, 0, 0.4), 0.6)
+
+
+## Every button is one picture, made the first time it is needed.
+func _button(at: Vector2, r: float, word: String, fill: Color, rim: float) -> void:
+	# Room for a word that is wider than its button.
+	var half := Vector2(maxf(r, 48.0) if word != "" else r, r) + Vector2(3, 3)
+	var pic := Stamp.of(self, "button%s%.1f%s" % [word, r, fill], half * 2.0, func(sheet: Control) -> void:
+		sheet.draw_circle(half, r, fill)
+		if rim > 0.0:
+			sheet.draw_arc(half, r, 0, TAU, 48, Color(UI.GOLD, rim), 2.0, true)
+		if word != "":
+			var font: Font = load("res://assets/fonts/AlegreyaSans-Bold.ttf")
+			var w := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+			sheet.draw_string(font, half + Vector2(-w * 0.5, 7), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, UI.TEXT))
+	_canvas.draw_texture_rect(pic, Rect2(at - half, half * 2.0), false)

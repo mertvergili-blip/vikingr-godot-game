@@ -17,6 +17,7 @@ var _maker: HeroMaker
 var _touch := false
 var _sensitivity := 1.0
 var _invert := false
+var _gauge := false
 var _music := 0.8
 var _effects := 0.9
 
@@ -29,6 +30,7 @@ func _ready() -> void:
 	if cfg.load(SETTINGS) == OK:
 		_sensitivity = cfg.get_value("controls", "sensitivity", 1.0)
 		_invert = cfg.get_value("controls", "invert_y", false)
+		_gauge = cfg.get_value("controls", "gauge", false)
 		_music = cfg.get_value("audio", "music", 0.8)
 		_effects = cfg.get_value("audio", "effects", 0.9)
 	Sound.set_volume("Music", _music)
@@ -114,6 +116,8 @@ func _apply_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("controls", "sensitivity", _sensitivity)
 	cfg.set_value("controls", "invert_y", _invert)
+	cfg.set_value("controls", "gauge", _gauge)
+	get_tree().call_group("gauge", "show_speed", _gauge)
 	cfg.set_value("audio", "music", _music)
 	cfg.set_value("audio", "effects", _effects)
 	cfg.save(SETTINGS)
@@ -275,6 +279,13 @@ func _controls_card(title: bool) -> Control:
 			_invert = not _invert
 			inv.text = "Ters" if _invert else "Normal")
 		r.add_child(inv)
+		var speed := UI.button("Hız göstergesi: " + ("Açık" if _gauge else "Kapalı"))
+		speed.custom_minimum_size = Vector2(210, 34)
+		speed.add_theme_font_size_override("font_size", 15)
+		speed.pressed.connect(func() -> void:
+			_gauge = not _gauge
+			speed.text = "Hız göstergesi: " + ("Açık" if _gauge else "Kapalı"))
+		r.add_child(speed)
 		v.add_child(r)
 	return card
 

@@ -99,7 +99,7 @@ func _process(delta: float) -> void:
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
 	var far := global_position.distance_to(hero.global_position)
 	# Nobody sees it out there; it waits.
-	visible = far < 130.0
+	visible = far < (80.0 if Mats.plain else 130.0)
 	if far > 110.0 and state != State.FLEE:
 		return
 	if state != State.FLEE:

@@ -14,6 +14,9 @@ var _tree: MeshInstance3D
 var _stump: MeshInstance3D
 var _chips: CPUParticles3D
 var _trunk: CollisionShape3D
+## Standing still it is one of many in a shared drawing; see stand_in().
+var _grove: MultiMesh
+var _place := 0
 
 
 func _ready() -> void:
@@ -63,11 +66,31 @@ func _ready() -> void:
 	add_child(_chips)
 
 
+## From now on `grove` draws this tree, until somebody takes an axe to it.
+func stand_in(grove: MultiMesh, place: int) -> void:
+	_grove = grove
+	_place = place
+	_tree.hide()
+
+
+func _step_out() -> void:
+	if _grove:
+		_grove.set_instance_transform(_place, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), position - Vector3(0, 5, 0)))
+		_tree.show()
+
+
+func _step_back() -> void:
+	if _grove and not _felled and _hits == 0:
+		_grove.set_instance_transform(_place, transform * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO))
+		_tree.hide()
+
+
 func can_interact() -> bool:
 	return not _felled
 
 
 func interact(player: Node) -> void:
+	_step_out()
 	_hits += 1
 	Sound.play_any("chop", 3, -3.0)
 	var away: Vector3 = (global_position - player.global_position) * Vector3(1, 0, 1)
@@ -105,4 +128,6 @@ func _regrow() -> void:
 	_tree.basis = Basis()
 	_tree.scale = Vector3.ONE * 0.1
 	_tree.visible = true
-	create_tween().tween_property(_tree, "scale", Vector3.ONE * size, 2.5).set_ease(Tween.EASE_OUT)
+	var tw := create_tween()
+	tw.tween_property(_tree, "scale", Vector3.ONE * size, 2.5).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(_step_back)

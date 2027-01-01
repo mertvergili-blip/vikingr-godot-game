@@ -9,8 +9,10 @@ extends Control
 var _view := SubViewport.new()
 var _pic := TextureRect.new()
 var _what: Control
-## Keeps to the right edge of its picture.
-var rightward := false
+## Where the words sit in their picture: 0 left, 0.5 middle, 1 right.
+var side := 0.0
+## Seconds between two looks at what has changed.
+var pace := 0.12
 var _seen := 0
 var _next := 0.0
 ## Draws still owed: pictures inside need a few frames to be ready.
@@ -47,13 +49,16 @@ func _process(delta: float) -> void:
 	_next -= delta
 	if _next > 0.0:
 		return
-	_next = 0.12
+	_next = pace
 	_pic.visible = _what.visible
+	if not _what.visible:
+		_seen = 0
+		return
 	var now := _mark(_what, 17)
 	var sharp: float = get_viewport().get_screen_transform().get_scale().x
 	var need := _what.get_combined_minimum_size().ceil()
 	# Grows in steps, so a longer word does not mean a new picture each time.
-	need = (need / 64.0).ceil() * 64.0
+	need = (need / Vector2(64, 16)).ceil() * Vector2(64, 16)
 	now = hash([now, sharp, need])
 	if now == _seen and _owed <= 0:
 		return
@@ -65,10 +70,20 @@ func _process(delta: float) -> void:
 	_view.size = Vector2i((need * sharp).ceil())
 	_what.size = _what.get_combined_minimum_size()
 	_pic.size = need
-	if rightward:
-		_what.position.x = need.x - _what.size.x
+	_what.position = Vector2((need.x - _what.size.x) * side, need.y - _what.size.y if side == 0.5 else 0.0)
 	custom_minimum_size = need
+	if not get_parent() is Container:
+		size = need
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Hides at once, and shows only when its picture is ready.
+func show_words(on: bool) -> void:
+	if on != _what.visible:
+		_what.visible = on
+		_next = 0.0
+	if not on:
+		_pic.visible = false
 
 
 ## For things that change without a word changing.

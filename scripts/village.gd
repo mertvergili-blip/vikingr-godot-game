@@ -14,6 +14,11 @@ var old_boat := Structures.boat()
 var _terrain: Node
 
 
+## All that stands still for good.
+func fixed() -> Array:
+	return get_children().filter(func(n: Node) -> bool: return n is Node3D and n != east_fence and n != old_boat and n.get_script() == null)
+
+
 func _ready() -> void:
 	_terrain = get_node(terrain_path)
 	_put(Structures.longhouse(15.0, 7.4, true), 0, -17, 0.0)

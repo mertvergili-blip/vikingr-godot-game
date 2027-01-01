@@ -70,6 +70,27 @@ static func birch() -> ArrayMesh:
 	return _meshes["birch"]
 
 
+## A tree for the distance, all in one material: the trunk is a dark card.
+static func far_tree(is_birch: bool) -> ArrayMesh:
+	var key := "far%s" % is_birch
+	if _meshes.has(key):
+		return _meshes[key]
+	var src := birch() if is_birch else conifer(0, true)
+	var kit := MeshKit.new()
+	var leaf: Material
+	for s in src.get_surface_count():
+		if src.surface_get_material(s) is ShaderMaterial:
+			leaf = src.surface_get_material(s)
+			kit._st(leaf).append_from(src, s, Transform3D())
+	var tone := Color(1.5, 1.5, 1.5, 0.0) if is_birch else Color(0.28, 0.20, 0.15, 0.0)
+	var top := 3.4 if is_birch else 2.8
+	var spot := Vector2(0.5, 0.62)
+	for side: Vector3 in [Vector3(0.17, 0, 0), Vector3(0, 0, 0.17)]:
+		kit.quad(leaf, [-side - Vector3(0, 0.4, 0), -side * 0.7 + Vector3(0, top, 0), side * 0.7 + Vector3(0, top, 0), side - Vector3(0, 0.4, 0)], [spot, spot, spot, spot], tone, Vector3(0.3, 0.9, 0.3).normalized())
+	_meshes[key] = kit.commit()
+	return _meshes[key]
+
+
 static func tree_mesh(kind: int, plain := false) -> ArrayMesh:
 	return birch() if kind == 3 else conifer(kind, plain)
 
