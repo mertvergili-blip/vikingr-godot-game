@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="player"]
 [ext_resource type="Script" path="res://scripts/terrain.gd" id="terrain"]
@@ -17,6 +17,9 @@
 [ext_resource type="Script" path="res://scripts/audur_npc.gd" id="audur"]
 [ext_resource type="Script" path="res://scripts/freydis_npc.gd" id="freydis"]
 [ext_resource type="Script" path="res://scripts/steinar_npc.gd" id="steinar"]
+
+[ext_resource type="Script" path="res://scripts/life.gd" id="life"]
+[ext_resource type="Script" path="res://scripts/weather.gd" id="weather"]
 
 [sub_resource type="Environment" id="Env"]
 background_mode = 1
@@ -105,6 +108,7 @@ cooldown_time = 20.0
 
 [node name="Halvard" parent="." instance=ExtResource("npc")]
 script = ExtResource("halvard")
+seat = Vector3(2.268, 2.113, 0.821)
 terrain_path = NodePath("../Terrain")
 npc_name = "Reis Halvard"
 npc_title = "Köyün reisi"
@@ -115,6 +119,7 @@ outfit = {"tunic": Color(0.42, 0.10, 0.08, 1), "trim": Color(0.78, 0.60, 0.26, 1
 
 [node name="Bjorn" parent="." instance=ExtResource("npc")]
 script = ExtResource("bjorn")
+seat = Vector3(-2.111, 2.270, -0.749)
 terrain_path = NodePath("../Terrain")
 npc_name = "Björn"
 npc_title = "Demirci ve tüccar"
@@ -146,6 +151,7 @@ outfit = {"tunic": Color(0.13, 0.14, 0.15, 1), "trim": Color(0.45, 0.45, 0.47, 1
 
 [node name="Freydis" parent="." instance=ExtResource("npc")]
 script = ExtResource("freydis")
+seat = Vector3(-2.272, -2.109, -2.319)
 terrain_path = NodePath("../Terrain")
 npc_name = "Freydis"
 build = Vector3(0.86, 0.94, 0.88)
@@ -157,3 +163,11 @@ outfit = {"tunic": Color(0.16, 0.33, 0.33, 1), "trim": Color(0.80, 0.70, 0.45, 1
 
 [node name="Player" parent="." instance=ExtResource("player")]
 position = Vector3(0.6, 2, 7.5)
+
+[node name="Life" type="Node3D" parent="."]
+script = ExtResource("life")
+terrain_path = NodePath("../Terrain")
+
+[node name="Weather" type="Node3D" parent="."]
+script = ExtResource("weather")
+environment_path = NodePath("../WorldEnvironment")

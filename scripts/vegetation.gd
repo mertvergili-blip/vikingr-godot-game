@@ -5,11 +5,12 @@ extends Node3D
 
 @export var terrain_path: NodePath
 @export var random_seed := 7
+## Scenery only: no choppable trees, fewer and broader ones.
+@export var wild := false
 
 const ResourceTree := preload("res://scenes/resource_tree.tscn")
 const GRASS_RADIUS := 78.0
 const CHUNK := 18.0
-const FIELDS := Rect2(16, 9.6, 11, 8)
 
 var _rng := RandomNumberGenerator.new()
 var _terrain: Node
@@ -33,8 +34,8 @@ func _point(r_min: float, r_max: float) -> Vector2:
 func _plant_trees() -> void:
 	var placed: Array[Vector2] = []
 	var far := [[], [], [], []]
-	var near := 0
-	var want := 520
+	var near := 46 if wild else 0
+	var want := 300 if wild else 520
 	for i in 4000:
 		if placed.size() >= want:
 			break
@@ -42,12 +43,12 @@ func _plant_trees() -> void:
 		var y: float = _terrain.get_height(p.x, p.y)
 		if y < 1.4 or y > 34.0 or _terrain.slope(p.x, p.y) > 0.75 or _terrain.path_amount(p.x, p.y) > 0.01:
 			continue
-		if p.distance_to(Vector2(28, -10)) < 9.0 or p.distance_to(Vector2(-26, -13)) < 9.0:
+		if _terrain.is_cleared(p):
 			continue
 		if placed.any(func(q: Vector2) -> bool: return q.distance_squared_to(p) < 12.0):
 			continue
 		placed.append(p)
-		var kind := 3 if _rng.randf() < 0.16 and y < 14.0 else _rng.randi() % 3
+		var kind := 3 if _rng.randf() < (0.8 if wild else 0.16) and y < 14.0 else _rng.randi() % 3
 		var size := _rng.randf_range(0.75, 1.25)
 		if near < 46:
 			near += 1
@@ -102,7 +103,7 @@ func _grow_grass() -> void:
 			continue
 		if _terrain.path_amount(p.x, p.y) > 0.25 or _terrain.slope(p.x, p.y) > 0.6:
 			continue
-		if FIELDS.has_point(p):
+		if _terrain.is_bare(p):
 			continue
 		var y: float = _terrain.get_height(p.x, p.y)
 		if y < 1.05:

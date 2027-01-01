@@ -11,10 +11,12 @@ const START_TIME := 0.36
 
 var time_of_day: float = START_TIME
 var day := 0
+## Above 1 while the hero sits by the fire letting time pass.
+var rate := 1.0
 
 
 func _process(delta: float) -> void:
-	time_of_day += delta / day_length_seconds
+	time_of_day += delta * rate / day_length_seconds
 	if time_of_day >= 1.0:
 		time_of_day -= 1.0
 		day += 1

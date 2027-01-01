@@ -1,7 +1,7 @@
 extends Node
 
 ## Halvard's quest chain. Quests 1-4 are resource turn-ins; quest 5 (a raid)
-## is unlocked by raid_completed, which nothing sets until England exists.
+## completes when the hero returns from England with loot.
 
 signal quest_advanced(index: int)
 signal all_quests_completed()
@@ -23,7 +23,7 @@ var quests: Array[Dictionary] = [
 		"ask": "Gemiyi sefere hazırlayacağız. 40 odun ve yol azığı için 15 buğday getir.",
 		"thanks": "Gemi hazır. Adını sen koyarsın."},
 	{"title": "Batıya Sefer", "needs": {}, "manual": true, "fame": 20,
-		"ask": "Batıda zengin kıyılar var. Rüzgâr dönünce yelken açacağız. Şimdilik hazırlan.",
+		"ask": "Batıda taştan evler ve altın dolu sandıklar var. Gemi iskelede, mürettebat hazır. Karnını doyur, kalkanını al ve yelken aç.",
 		"thanks": "Şarkılar artık seni anlatacak."},
 ]
 

@@ -5,6 +5,7 @@ uniform sampler2D noise_tex : filter_linear_mipmap;
 uniform vec3 deep : source_color = vec3(0.03, 0.10, 0.13);
 uniform vec3 shallow : source_color = vec3(0.13, 0.30, 0.29);
 uniform vec3 sky_color : source_color = vec3(0.6, 0.68, 0.74);
+uniform float swell = 0.0;
 varying vec3 wpos;
 varying float depth_m;
 
@@ -13,6 +14,7 @@ void vertex() {
 	depth_m = COLOR.r * 8.0;
 	float a = smoothstep(0.3, 2.5, depth_m);
 	VERTEX.y += a * (sin(wpos.x * 0.35 + TIME * 0.9) * 0.05 + sin(wpos.z * 0.5 - TIME * 1.1 + wpos.x * 0.2) * 0.05);
+	VERTEX.y += swell * (sin(wpos.z * 0.16 + TIME * 1.1) * 0.6 + sin(wpos.x * 0.11 + wpos.z * 0.05 + TIME * 0.8) * 0.45);
 }
 
 void fragment() {

@@ -1,23 +1,31 @@
 extends CanvasLayer
 
-## In-game interface: standing, quest, resources, clock, prompt, dialogue,
-## objective marker and floating gains.
+## In-game interface: portrait, quest, clock, prompt, talk, markers and the
+## hero's book. What has not changed recently fades out of the way.
 
 const NAMES := {"wood": "Odun", "wheat": "Buğday", "fish": "Balık", "wool": "Yün", "milk": "Süt", "gold": "Altın"}
 const SOURCE_HINT := {"wood": "Ağaç", "wheat": "Tarla", "fish": "İskele", "wool": "Ağıl", "milk": "Ağıl"}
 
+const BLESSINGS := {"bounty": "Bereket", "wind": "Rüzgâr", "war": "Savaş"}
+
 var _root := Control.new()
+var _portrait := Portrait.new()
+var _name: Label
 var _title: Label
+var _health: ProgressBar
+var _food: ProgressBar
+var _stamina: ProgressBar
+var _fame_box: VBoxContainer
 var _fame_bar: ProgressBar
 var _fame_text: Label
-var _rival_bar: ProgressBar
-var _rival_text: Label
-var _stamina: ProgressBar
+var _fame_shown := 0.0
 var _quest_title: Label
 var _quest_rows: VBoxContainer
+var _rumors: VBoxContainer
+var _purse: HBoxContainer
 var _counts: Dictionary = {}
+var _count_shown: Dictionary = {}
 var _clock: Label
-var _clock_hand: Control
 var _prompt: PanelContainer
 var _prompt_label: Label
 var _prompt_key: PanelContainer
@@ -28,49 +36,90 @@ var _role: Label
 var _line: Label
 var _toasts: VBoxContainer
 var _marker: VBoxContainer
-var _marker_text: Label
-var _marker_arrow: Label
+var _whisper: VBoxContainer
 var _last_title := ""
+var _last_fame := 0
 var _panel := ServicePanel.new()
+var _talk := Conversation.new()
+var _book := Book.new()
 var _blessing: Label
 var _alert: Node3D
 var _alert_text := ""
+var _mission_goal: Node3D
+var _mission_text := ""
+var _mission := false
+var _hurt := TextureRect.new()
+var _pain := 0.0
+var _barks: Array = []
+var _banner: VBoxContainer
+var _after_talk: Callable
+
+
+var _struggle: VBoxContainer
+var _champion: VBoxContainer
 
 
 func _ready() -> void:
 	add_to_group("hud")
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.visible = false
+	_hurt.texture = load("res://assets/ui/vignette.png")
+	_hurt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hurt.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hurt.modulate = Color(0.5, 0.03, 0.02, 0.0)
+	add_child(_hurt)
 	add_child(_root)
 	_build_standing()
-	_build_resources()
+	_build_purse()
 	_build_prompt()
 	_build_dialogue()
-	_build_marker()
-	_toasts = VBoxContainer.new()
-	_toasts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_toasts.position = Vector2(-250, 92)
-	_toasts.custom_minimum_size.x = 500
-	_root.add_child(_toasts)
+	_marker = _build_marker(UI.GOLD)
+	_whisper = _build_marker(Color(0.62, 0.78, 0.90))
 	_ignore_mouse()
+	for l: Label in _root.find_children("*", "Label", true, false):
+		_outline(l)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(_panel)
-	_root.add_child(center)
-	_root.move_child(_toasts, -1)
-	_panel.closed.connect(func() -> void: get_tree().call_group("menu", "close_panel"))
+	add_child(center)
+	add_child(_talk)
+	add_child(_book)
+	_toasts = VBoxContainer.new()
+	_toasts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_toasts.position = Vector2(-300, 78)
+	_toasts.custom_minimum_size.x = 600
+	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_toasts)
+	_panel.closed.connect(_release_pointer)
+	_book.closed.connect(_release_pointer)
+	_talk.finished.connect(_on_talk_finished)
 	Inventory.resource_changed.connect(_on_resource_changed)
 	QuestManager.quest_advanced.connect(func(_i: int) -> void: _refresh_quest())
 	Fame.player_fame_changed.connect(func(_v: int) -> void: _refresh_fame())
+	Hero.hurt.connect(func(amount: float) -> void: _pain = minf(_pain + amount / 30.0, 1.0))
+	Hero.wrote.connect(func(_t: String) -> void: toast("Sagana yazıldı"))
+	Hero.changed.connect(_refresh_quest)
 	SaveGame.loaded.connect(_on_loaded)
-	_last_title = Fame.get_title()
-	_refresh_quest()
-	_refresh_fame()
 	var timer := Timer.new()
 	timer.wait_time = 0.5
 	timer.autostart = true
-	timer.timeout.connect(_refresh_fame)
+	timer.timeout.connect(func() -> void:
+		_refresh_fame()
+		_refresh_rumors())
 	add_child(timer)
+	_on_loaded()
+
+
+## Keeps words readable over a bright sky.
+func _outline(l: Label) -> void:
+	l.add_theme_constant_override("outline_size", 3)
+	l.add_theme_color_override("font_outline_color", Color(0.03, 0.025, 0.02, 0.6))
+
+
+func _release_pointer() -> void:
+	get_tree().call_group("menu", "close_panel")
 
 
 func _ignore_mouse() -> void:
@@ -85,69 +134,70 @@ func _place(c: Control, preset: Control.LayoutPreset, margin := 16) -> void:
 
 func _build_standing() -> void:
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UI.panel())
+	col.add_theme_constant_override("separation", 10)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.add_child(_portrait)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 3)
-	card.add_child(v)
-	_title = UI.label("Köylü", 21, UI.GOLD, true)
+	v.add_theme_constant_override("separation", 4)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	_name = UI.label("", 22, UI.TEXT, true)
+	v.add_child(_name)
+	_title = UI.label("", 17, UI.GOLD)
 	v.add_child(_title)
-	_fame_bar = UI.bar(UI.GOLD, 236)
-	_fame_text = UI.label("", 15)
-	v.add_child(_fame_text)
-	v.add_child(_fame_bar)
-	_rival_text = UI.label("", 15, UI.MUTED)
-	_rival_bar = UI.bar(UI.RED, 236, 5)
-	v.add_child(_rival_text)
-	v.add_child(_rival_bar)
-	col.add_child(card)
-
-	var quest := PanelContainer.new()
-	quest.add_theme_stylebox_override("panel", UI.panel(0.6))
-	var q := VBoxContainer.new()
-	q.add_theme_constant_override("separation", 5)
-	quest.add_child(q)
-	_quest_title = UI.label("", 18, UI.TEXT, true)
-	q.add_child(_quest_title)
-	_quest_rows = VBoxContainer.new()
-	q.add_child(_quest_rows)
-	col.add_child(quest)
+	_health = UI.bar(Color(0.72, 0.20, 0.15), 190, 9)
+	_food = UI.bar(Color(0.80, 0.58, 0.26), 190, 5)
+	_stamina = UI.bar(Color(0.58, 0.70, 0.42), 190, 5)
+	for b: ProgressBar in [_health, _food, _stamina]:
+		v.add_child(b)
+	h.add_child(v)
+	col.add_child(h)
+	_fame_box = VBoxContainer.new()
+	_fame_text = UI.label("", 17, UI.GOLD)
+	_fame_bar = UI.bar(UI.GOLD, 250, 5)
+	_fame_box.add_child(_fame_text)
+	_fame_box.add_child(_fame_bar)
 	_blessing = UI.label("", 18, UI.GOLD)
+	_quest_title = UI.label("", 20, UI.TEXT, true)
+	col.add_child(_quest_title)
+	_quest_rows = VBoxContainer.new()
+	col.add_child(_quest_rows)
+	_rumors = VBoxContainer.new()
+	col.add_child(_rumors)
 	col.add_child(_blessing)
+	col.add_child(_fame_box)
 	_place(col, Control.PRESET_TOP_LEFT)
 
-	_stamina = UI.bar(Color(0.62, 0.74, 0.40), 220, 6)
-	_root.add_child(_stamina)
-	_stamina.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 20)
-	_stamina.modulate.a = 0.0
 
-
-func _build_resources() -> void:
+## Clock, and only those goods that just changed.
+func _build_purse() -> void:
 	var col := VBoxContainer.new()
-	col.alignment = BoxContainer.ALIGNMENT_BEGIN
-	var row := PanelContainer.new()
-	row.add_theme_stylebox_override("panel", UI.panel(0.66, 7))
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 14)
-	row.add_child(h)
+	_clock = UI.label("", 19)
+	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	col.add_child(_clock)
+	if not DisplayServer.is_touchscreen_available():
+		var hint := HBoxContainer.new()
+		hint.alignment = BoxContainer.ALIGNMENT_END
+		hint.add_child(UI.keycap("Tab"))
+		hint.add_child(UI.label("Heybe ve saga", 17, UI.MUTED))
+		hint.modulate.a = 0.8
+		col.add_child(hint)
+	_purse = HBoxContainer.new()
+	_purse.alignment = BoxContainer.ALIGNMENT_END
+	_purse.add_theme_constant_override("separation", 16)
 	for res: String in NAMES:
 		var cell := HBoxContainer.new()
 		cell.add_theme_constant_override("separation", 4)
-		cell.add_child(UI.icon(res, 32))
-		var n := UI.label("0", 20)
-		n.custom_minimum_size.x = 22
+		cell.add_child(UI.icon(res, 36))
+		var n := UI.label("0", 24)
 		cell.add_child(n)
-		h.add_child(cell)
+		_purse.add_child(cell)
 		_counts[res] = n
-	col.add_child(row)
-	_clock = UI.label("", 17, UI.MUTED)
-	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	col.add_child(_clock)
+		_count_shown[res] = 0.0
+		cell.visible = false
+	col.add_child(_purse)
 	_place(col, Control.PRESET_TOP_RIGHT)
 	col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	for res: String in NAMES:
-		_set_count(res)
 
 
 ## Centers a panel horizontally, its lower edge this far above the bottom.
@@ -163,7 +213,7 @@ func _dock_bottom(c: Control, margin: int) -> void:
 
 func _build_prompt() -> void:
 	_prompt = PanelContainer.new()
-	_prompt.add_theme_stylebox_override("panel", UI.panel(0.74, 9))
+	_prompt.add_theme_stylebox_override("panel", UI.strip(0.66))
 	var v := VBoxContainer.new()
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
@@ -183,7 +233,7 @@ func _build_prompt() -> void:
 
 func _build_dialogue() -> void:
 	_dialogue = PanelContainer.new()
-	_dialogue.add_theme_stylebox_override("panel", UI.panel(0.88, 20))
+	_dialogue.add_theme_stylebox_override("panel", UI.carved())
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	var head := HBoxContainer.new()
@@ -203,33 +253,152 @@ func _build_dialogue() -> void:
 	_dialogue.visible = false
 
 
-func _build_marker() -> void:
-	_marker = VBoxContainer.new()
-	_marker.add_theme_constant_override("separation", -4)
-	_marker_text = UI.label("", 16, UI.GOLD)
-	_marker_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_marker_arrow = UI.label("◆", 18, UI.GOLD)
-	_marker_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_marker.add_child(_marker_text)
-	_marker.add_child(_marker_arrow)
-	_root.add_child(_marker)
-	_root.move_child(_marker, 0)
+func _build_marker(color: Color) -> VBoxContainer:
+	var m := VBoxContainer.new()
+	m.add_theme_constant_override("separation", -4)
+	for text: String in ["", "◆"]:
+		var l := UI.label(text, 17, color)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		m.add_child(l)
+	_root.add_child(m)
+	_root.move_child(m, 0)
+	return m
 
 
-func _process(_delta: float) -> void:
-	_update_marker()
-	_blessing.text = "" if Perks.blessing == "" else "%s kutsaması  %d:%02d" % ["Bereket" if Perks.blessing == "bounty" else "Rüzgâr", int(Perks.blessing_left) / 60, int(Perks.blessing_left) % 60]
+func _process(delta: float) -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var resting: bool = player != null and player.get("seated") == true
+	var goal := _objective(player) if player and not resting else []
+	_update_marker(_marker, goal, player)
+	_marker.modulate = Color(1.0, 0.45, 0.35) if _alert else Color.WHITE
+	_update_marker(_whisper, Story.rumor_goal(get_tree()) if player and not _mission and not resting else [], player)
+	_update_barks(delta)
+	_pain = move_toward(_pain, 0.0, delta * 0.9)
+	var weak := clampf((35.0 - Hero.health) / 35.0, 0.0, 1.0) * (0.45 + 0.15 * sin(Time.get_ticks_msec() * 0.005))
+	_hurt.modulate.a = maxf(_pain * 0.8, weak) if _root.visible else 0.0
+	_health.value = Hero.health / Hero.MAX_HEALTH
+	_food.value = Hero.food / 100.0
+	_blessing.visible = Perks.blessing != ""
+	if Perks.blessing == "war":
+		_blessing.text = "Savaş kutsaması  ·  ilk akına kadar"
+	elif Perks.blessing != "":
+		_blessing.text = "%s kutsaması  %d:%02d" % [BLESSINGS[Perks.blessing], int(Perks.blessing_left) / 60, int(Perks.blessing_left) % 60]
+	_fame_shown = maxf(_fame_shown - delta, 0.0)
+	_fame_box.visible = _fame_shown > 0.0
+	_fame_box.modulate.a = minf(_fame_shown, 1.0)
+	for res: String in NAMES:
+		_count_shown[res] = maxf(_count_shown[res] - delta, 0.0)
+		_counts[res].get_parent().visible = _count_shown[res] > 0.0
+		_counts[res].get_parent().modulate.a = minf(_count_shown[res], 1.0)
 	var hours := GameClock.time_of_day * 24.0
-	_clock.text = "%s  %02d:%02d" % ["Gece" if GameClock.get_period() == "night" else "Gündüz", int(hours), int(fmod(hours, 1.0) * 6.0) * 10]
+	_clock.text = "Gün %d  ·  %02d:%02d" % [GameClock.day + 1, int(hours), int(fmod(hours, 1.0) * 6.0) * 10]
 
 
 func open_panel(npc: Node) -> void:
 	get_tree().call_group("menu", "open_panel")
+	_root.visible = false
 	_panel.open(npc)
+
+
+func open_book() -> void:
+	get_tree().call_group("menu", "open_panel")
+	_root.visible = false
+	_book.open()
+
+
+## Starts a branching talk; done is called once it is over.
+func converse(tree: String, speaker: String, role: String, focus: Node3D, done := Callable()) -> void:
+	get_tree().call_group("menu", "open_panel")
+	_after_talk = done
+	_root.visible = false
+	_talk.start(tree, speaker, role, focus)
+
+
+func _on_talk_finished() -> void:
+	_release_pointer()
+	_refresh_quest()
+	if _after_talk.is_valid():
+		var done := _after_talk
+		_after_talk = Callable()
+		done.call()
+
+
+func talking() -> bool:
+	return _talk.visible
+
+
+## Replaces the village quest while away: [[text, done], ...].
+func set_mission(title: String, rows: Array) -> void:
+	_mission = true
+	_quest_title.text = title
+	UI.clear(_quest_rows)
+	for r: Array in rows:
+		_quest_rows.add_child(UI.label(("✓  " if r[1] else "·  ") + r[0], 18, UI.MUTED if r[1] else UI.TEXT))
+	UI.clickthrough(_quest_rows)
+
+
+func set_goal(target: Node3D, text: String) -> void:
+	_mission_goal = target
+	_mission_text = text
+
+
+## Something said aloud, floating over the speaker.
+func bark(who: Node3D, text: String, time := 4.0) -> void:
+	for b: Array in _barks:
+		if b[0] == who:
+			b[2] = 0.0
+	var l := UI.label(text, 19)
+	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(l)
+	_barks.append([who, l, time])
+
+
+func _update_barks(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	for b: Array in _barks.duplicate():
+		b[2] -= delta
+		if b[2] <= 0.0 or not is_instance_valid(b[0]):
+			b[1].queue_free()
+			_barks.erase(b)
+			continue
+		var at: Vector3 = b[0].global_position + Vector3.UP * 2.15
+		b[1].visible = cam != null and not cam.is_position_behind(at) and cam.global_position.distance_to(at) < 26.0
+		if b[1].visible:
+			b[1].position = cam.unproject_position(at) - Vector2(b[1].size.x * 0.5, b[1].size.y)
+			b[1].modulate.a = minf(b[2], 1.0)
+
+
+## Large words across the screen: a place, a turning point.
+func banner(title: String, sub: String) -> void:
+	if is_instance_valid(_banner):
+		_banner.queue_free()
+	_banner = VBoxContainer.new()
+	var big := UI.label(title, 50, UI.TEXT, true)
+	var small := UI.label(sub, 22, UI.GOLD)
+	for l: Label in [big, small]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_child(big)
+	_banner.add_child(UI.divider(420))
+	_banner.add_child(small)
+	add_child(_banner)
+	UI.clickthrough(_banner)
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_banner.offset_top = 170
+	_banner.modulate.a = 0.0
+	var tw := _banner.create_tween()
+	tw.tween_property(_banner, "modulate:a", 1.0, 0.8)
+	tw.tween_interval(2.6)
+	tw.tween_property(_banner, "modulate:a", 0.0, 1.0)
+	tw.tween_callback(_banner.queue_free)
 
 
 func close_panel() -> void:
 	_panel.close()
+	_book.close()
 
 
 ## Points the marker at something urgent instead of the quest.
@@ -245,8 +414,14 @@ func clear_alert() -> void:
 func _objective(player: Node3D) -> Array:
 	if _alert:
 		return [_alert, _alert_text]
-	if not QuestManager.is_active() or QuestManager.current_quest().has("manual"):
+	if _mission:
+		return [_mission_goal, _mission_text] if is_instance_valid(_mission_goal) else []
+	if Story.pending("Halvard") != "":
+		return [get_tree().get_first_node_in_group("quest_giver"), "Halvard seni bekliyor"]
+	if not QuestManager.is_active():
 		return []
+	if QuestManager.current_quest().has("manual") and not QuestManager.raid_completed:
+		return [get_tree().get_first_node_in_group("sail_point"), "Gemi"]
 	var missing := QuestManager.next_missing()
 	if missing == "":
 		return [get_tree().get_first_node_in_group("quest_giver"), "Halvard'a dön"]
@@ -257,22 +432,18 @@ func _objective(player: Node3D) -> Array:
 	return [best, SOURCE_HINT[missing]] if best else []
 
 
-func _update_marker() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Node3D
+func _update_marker(m: VBoxContainer, goal: Array, player: Node3D) -> void:
 	var cam := get_viewport().get_camera_3d()
-	_marker.visible = false
-	if player == null or cam == null or not _root.visible:
+	m.visible = false
+	if player == null or cam == null or goal.is_empty() or not is_instance_valid(goal[0]):
 		return
-	var goal := _objective(player)
-	if goal.is_empty() or goal[0] == null:
-		return
-	var at: Vector3 = goal[0].global_position + Vector3.UP * 2.3
+	var at: Vector3 = goal[0].global_position + Vector3.UP * 2.5
 	var dist := player.global_position.distance_to(goal[0].global_position)
-	if dist < 3.5:
+	# Nothing outside can be pointed at from inside the house.
+	if dist < 3.5 or dist > 190.0:
 		return
-	_marker.visible = true
-	_marker.modulate = Color(1.0, 0.45, 0.35) if _alert else Color.WHITE
-	_marker_text.text = "%s  %d m" % [goal[1], int(dist)]
+	m.visible = true
+	m.get_child(0).text = "%s  %d m" % [goal[1], int(dist)]
 	var size := _root.size
 	var local := cam.global_transform.affine_inverse() * at
 	var p: Vector2
@@ -280,18 +451,20 @@ func _update_marker() -> void:
 		p = cam.unproject_position(at)
 	else:
 		p = Vector2(size.x if local.x > 0.0 else 0.0, size.y * 0.5)
-	var inner := Rect2(Vector2(330, 130), size - Vector2(430, 360))
+	var inner := Rect2(Vector2(350, 130), size - Vector2(450, 360))
 	p = p.clamp(inner.position, inner.end)
-	_marker.position = p - Vector2(_marker.size.x * 0.5, _marker.size.y)
+	m.position = p - Vector2(m.size.x * 0.5, m.size.y)
 
 
 func _on_loaded() -> void:
 	# Restored, not earned: no title fanfare.
 	_last_title = Fame.get_title()
+	_last_fame = Fame.player_fame
+	_name.text = Hero.hero_name
+	_portrait.refresh()
 	_refresh_fame()
-	_refresh_quest()
-	for res: String in NAMES:
-		_set_count(res)
+	if not _mission:
+		_refresh_quest()
 
 
 func _refresh_fame() -> void:
@@ -299,21 +472,28 @@ func _refresh_fame() -> void:
 	_title.text = Fame.get_title()
 	_fame_text.text = "Şöhret  %d / %d" % [Fame.player_fame, goal]
 	_fame_bar.value = clampf(float(Fame.player_fame) / goal, 0.0, 1.0)
-	_rival_text.text = "Steinar  %d" % int(Fame.steinar_fame)
-	_rival_bar.value = clampf(Fame.steinar_fame / goal, 0.0, 1.0)
+	if Fame.player_fame != _last_fame:
+		_last_fame = Fame.player_fame
+		_fame_shown = 6.0
 	if Fame.get_title() != _last_title:
 		var rose := Fame.threshold(Fame.get_title()) > Fame.threshold(_last_title)
 		_last_title = Fame.get_title()
 		if rose:
-			toast("Yeni unvan: %s" % _last_title)
+			banner(_last_title, "Köy artık sana böyle sesleniyor")
+			Hero.write("Köy bana ilk kez %s dedi." % _last_title)
 			Sound.play("rank", -5.0)
 
 
 func _refresh_quest() -> void:
-	for c in _quest_rows.get_children():
-		c.queue_free()
+	if _mission:
+		return
+	UI.clear(_quest_rows)
 	if not QuestManager.is_active():
 		_quest_title.text = "Halvard'ın işleri bitti"
+		return
+	if Story.pending("Halvard") == "halvard_meet":
+		_quest_title.text = "Yeni bir sabah"
+		_quest_rows.add_child(UI.label("Reis Halvard'la konuş", 18, UI.GOLD))
 		return
 	var q := QuestManager.current_quest()
 	_quest_title.text = q["title"]
@@ -321,32 +501,80 @@ func _refresh_quest() -> void:
 		var need: int = q["needs"][res]
 		var have := mini(Inventory.get_amount(res), need)
 		var row := HBoxContainer.new()
-		row.add_child(UI.icon(res, 24))
-		var done := have >= need
-		var l := UI.label("%s  %d / %d" % [NAMES[res], have, need], 17, UI.GOLD if done else UI.TEXT)
-		l.custom_minimum_size.x = 118
-		row.add_child(l)
-		var b := UI.bar(UI.GOLD, 82, 6)
-		b.value = float(have) / need
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(b)
+		row.add_child(UI.icon(res, 26))
+		row.add_child(UI.label("%s  %d / %d" % [NAMES[res], have, need], 18, UI.GOLD if have >= need else UI.TEXT))
 		_quest_rows.add_child(row)
 	if QuestManager.can_turn_in():
-		_quest_rows.add_child(UI.label("Reis Halvard'a götür", 17, UI.GOLD))
+		_quest_rows.add_child(UI.label("Reis Halvard'a götür" if not q.has("manual") else "Reis Halvard'a anlat", 18, UI.GOLD))
 	elif q.has("manual"):
-		_quest_rows.add_child(UI.label("Sefer için rüzgârı bekle", 17, UI.MUTED))
+		_quest_rows.add_child(UI.label("İskeledeki gemiyle batıya yelken aç", 18, UI.GOLD))
 	UI.clickthrough(_quest_rows)
+	_refresh_rumors()
+
+
+func _refresh_rumors() -> void:
+	UI.clear(_rumors)
+	if _mission:
+		return
+	for r: String in Story.rumors():
+		_rumors.add_child(UI.label(r, 17, Color(0.70, 0.83, 0.92)))
+	UI.clickthrough(_rumors)
+	for l: Label in _rumors.get_children() + _quest_rows.find_children("*", "Label", true, false):
+		_outline(l)
 
 
 func _on_resource_changed(res: String, _amount: int) -> void:
-	_set_count(res)
+	_counts[res].text = str(Inventory.get_amount(res))
+	_count_shown[res] = 5.0
 	_refresh_quest()
 
 
-func _set_count(res: String) -> void:
-	var n: int = Inventory.get_amount(res)
-	_counts[res].text = str(n)
-	_counts[res].get_parent().modulate.a = 1.0 if n > 0 else 0.5
+## Last chance bar in the middle of the screen; below 0 hides it.
+func set_struggle(value: float, text: String) -> void:
+	if value < 0.0:
+		if is_instance_valid(_struggle):
+			_struggle.queue_free()
+		_struggle = null
+		return
+	if not is_instance_valid(_struggle):
+		_struggle = _center_bar(text, "Boşluk tuşuna art arda bas", 330)
+	(_struggle.get_node("Bar") as ProgressBar).value = value
+
+
+## Name and life of a champion, along the top.
+func set_champion(title: String, value: float) -> void:
+	if title == "":
+		if is_instance_valid(_champion):
+			_champion.queue_free()
+		_champion = null
+		return
+	if not is_instance_valid(_champion):
+		_champion = _center_bar(title, "", 24)
+	(_champion.get_node("Bar") as ProgressBar).value = value
+
+
+func _center_bar(title: String, sub: String, top: float) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	var big := UI.label(title, 30, UI.TEXT, true)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_outline(big)
+	box.add_child(big)
+	var bar := UI.bar(Color(0.68, 0.16, 0.12), 12)
+	bar.name = "Bar"
+	bar.custom_minimum_size.x = 420
+	bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(bar)
+	if sub != "":
+		var small := UI.label(sub, 20, UI.GOLD)
+		small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_outline(small)
+		box.add_child(small)
+	add_child(box)
+	UI.clickthrough(box)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	box.offset_top = top
+	return box
 
 
 func set_prompt(text: String, usable := true) -> void:
@@ -362,7 +590,6 @@ func set_work(value: float) -> void:
 
 func set_stamina(value: float) -> void:
 	_stamina.value = value
-	_stamina.modulate.a = move_toward(_stamina.modulate.a, 1.0 if value < 0.99 else 0.0, 0.06)
 
 
 func set_playing(on: bool) -> void:
@@ -385,7 +612,7 @@ func hide_dialogue() -> void:
 
 func toast(text: String) -> void:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UI.panel(0.82, 10))
+	p.add_theme_stylebox_override("panel", UI.strip(0.72))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := UI.label(text, 21, UI.GOLD)

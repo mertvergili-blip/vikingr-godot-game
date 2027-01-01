@@ -7,7 +7,7 @@ const BLESSING_TIME := 150.0
 const GIFTS_FOR_ALLIANCE := 3
 
 var tools: Dictionary = {"axe": 0, "sickle": 0, "hook": 0, "boots": 0}
-## "", "bounty" or "wind".
+## "", "bounty", "wind" or "war".
 var blessing := ""
 var blessing_left := 0.0
 var offering_day := -1
@@ -19,7 +19,8 @@ var theft_day := -1
 
 
 func _process(delta: float) -> void:
-	if blessing == "" or not SaveGame.active:
+	# The war blessing waits for the next raid instead of running out.
+	if blessing in ["", "war"] or not SaveGame.active:
 		return
 	blessing_left -= delta
 	if blessing_left <= 0.0:
@@ -34,6 +35,10 @@ func bless(kind: String) -> void:
 
 func yield_of(amount: int) -> int:
 	return ceili(amount * 1.5) if blessing == "bounty" else amount
+
+
+func damage() -> float:
+	return 1.4 if blessing == "war" else 1.0
 
 
 func speed() -> float:

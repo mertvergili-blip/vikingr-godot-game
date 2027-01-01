@@ -6,6 +6,9 @@ const GOLD := Color(0.87, 0.71, 0.42)
 const TEXT := Color(0.93, 0.89, 0.81)
 const MUTED := Color(0.93, 0.89, 0.81, 0.62)
 const RED := Color(0.78, 0.27, 0.20)
+const INK := Color(0.20, 0.13, 0.08)
+const INK_SOFT := Color(0.20, 0.13, 0.08, 0.68)
+const RUST := Color(0.50, 0.15, 0.08)
 
 static var _title: FontVariation
 
@@ -67,29 +70,96 @@ static func icon(resource: String, size: float) -> TextureRect:
 	return t
 
 
+static func _sliced(file: String, margin: float, pad: Vector2) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = load("res://assets/ui/%s.png" % file)
+	s.set_texture_margin_all(margin)
+	s.content_margin_left = pad.x
+	s.content_margin_right = pad.x
+	s.content_margin_top = pad.y
+	s.content_margin_bottom = pad.y
+	return s
+
+
+## Carved wooden frame for the big windows.
+static func carved() -> StyleBoxTexture:
+	var s := _sliced("panel", 48.0, Vector2(44, 36))
+	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	s.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	return s
+
+
+static func parchment() -> StyleBoxTexture:
+	return _sliced("parchment", 40.0, Vector2(46, 34))
+
+
+## Dark strip that fades out at both ends, for text over the world.
+static func strip(alpha := 0.62) -> StyleBoxTexture:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.22, 0.78, 1.0])
+	var dark := Color(0.03, 0.025, 0.02)
+	g.colors = PackedColorArray([Color(dark, 0.0), Color(dark, alpha), Color(dark, alpha), Color(dark, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.height = 4
+	var s := StyleBoxTexture.new()
+	s.texture = t
+	s.content_margin_left = 64
+	s.content_margin_right = 64
+	s.content_margin_top = 7
+	s.content_margin_bottom = 7
+	return s
+
+
+static func divider(width := 300.0) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load("res://assets/ui/divider.png")
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(width, 22)
+	return t
+
+
 static func button(text: String, primary := false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(300, 52)
 	b.add_theme_font_override("font", title_font())
 	b.add_theme_font_size_override("font_size", 20)
-	var normal := panel(0.8, 10)
-	if primary:
-		normal.bg_color = Color(0.45, 0.13, 0.09, 0.95)
-		normal.border_color = Color(GOLD, 0.75)
-	var hover: StyleBoxFlat = normal.duplicate()
-	hover.bg_color = normal.bg_color.lightened(0.12)
-	hover.border_color = GOLD
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", hover)
-	b.add_theme_stylebox_override("pressed", hover)
-	b.add_theme_stylebox_override("focus", hover)
-	b.add_theme_stylebox_override("disabled", normal)
+	var file := "button_main" if primary else "button"
+	var normal := _sliced(file, 15.0, Vector2(16, 6))
+	var hover := _sliced(file + "_hover", 15.0, Vector2(16, 6))
+	for state: String in ["normal", "disabled"]:
+		b.add_theme_stylebox_override(state, normal)
+	for state: String in ["hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(state, hover)
 	b.add_theme_color_override("font_color", TEXT)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color(TEXT, 0.6))
 	b.mouse_entered.connect(Sound.play.bind("hover", -10.0))
 	b.pressed.connect(Sound.play.bind("click", -6.0))
 	return b
+
+
+static func small_button(text: String, width := 104.0) -> Button:
+	var b := button(text)
+	b.custom_minimum_size = Vector2(width, 36)
+	b.add_theme_font_size_override("font_size", 15)
+	b.focus_mode = Control.FOCUS_NONE
+	return b
+
+
+## Text on parchment: dark, without the shadow used over the world.
+static func ink(text: String, size := 19, color := INK, title := false) -> Label:
+	var l := label(text, size, color, title)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	return l
+
+
+static func clear(box: Node) -> void:
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
 
 
 static func clickthrough(root: Node) -> void:

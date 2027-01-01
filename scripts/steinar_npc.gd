@@ -113,6 +113,16 @@ func _rob() -> void:
 	_flee()
 
 
+## The hero slept through the night; an unguarded store is an invitation.
+func night_passed() -> bool:
+	if Perks.theft_day == GameClock.day or Fame.player_fame <= Fame.steinar_fame or Inventory.get_amount(_richest()) < 5 or randf() < 0.5:
+		return false
+	_rob()
+	_theft = Theft.NONE
+	prompt_text = "%s ile konuş" % npc_name
+	return true
+
+
 func _flee() -> void:
 	Perks.theft_day = GameClock.day
 	_theft = Theft.FLEEING

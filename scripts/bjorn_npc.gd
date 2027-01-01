@@ -29,7 +29,23 @@ func services() -> Array:
 		if level < TOOLS[tool].size():
 			var t: Array = TOOLS[tool][level]
 			rows.append({"icon": TOOL_ICONS[tool], "title": t[0], "detail": t[1], "buttons": [["%d altın" % t[2], Inventory.get_amount("gold") >= t[2], _buy.bind(tool, t)]]})
+	if not Hero.shield:
+		var known: bool = Fame.player_fame >= 50
+		rows.append({"icon": "wood", "title": "Yuvarlak kalkan", "detail": "Akında darbeleri karşılar" if known else "Önce Savaşçı ol (50 şöhret)", "buttons": [["60 altın", known and Inventory.get_amount("gold") >= 60, _arm.bind("shield", 60, "Kalkan")]]})
+	if not Hero.sword:
+		var worthy: bool = Fame.player_fame >= 120
+		rows.append({"icon": "gold", "title": "Kılıç", "detail": "Baltadan yarı yarıya güçlü vurur" if worthy else "Önce Reis Adayı ol (120 şöhret)", "buttons": [["120 altın", worthy and Inventory.get_amount("gold") >= 120, _arm.bind("sword", 120, "Kılıç")]]})
 	return rows
+
+
+func _arm(what: String, price: int, label: String) -> void:
+	if Inventory.get_amount("gold") < price:
+		return
+	Inventory.add("gold", -price)
+	Hero.set(what, true)
+	Hero.write("Björn bana bir %s dövdü." % label.to_lower())
+	Sound.play("anvil", -8.0)
+	hud(self).toast("%s artık senin" % label)
 
 
 func _sell(res: String, amount: int) -> void:

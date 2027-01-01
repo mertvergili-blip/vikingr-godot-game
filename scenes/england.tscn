@@ -1,0 +1,71 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="player"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="hud"]
+[ext_resource type="Script" path="res://scripts/menu.gd" id="menu"]
+[ext_resource type="Script" path="res://scripts/touch_controls.gd" id="touch"]
+[ext_resource type="Script" path="res://scripts/day_night_cycle.gd" id="sun"]
+[ext_resource type="Script" path="res://scripts/weather.gd" id="weather"]
+[ext_resource type="Script" path="res://scripts/terrain_england.gd" id="terrain"]
+[ext_resource type="Script" path="res://scripts/vegetation.gd" id="veg"]
+[ext_resource type="Script" path="res://scripts/england.gd" id="raid"]
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 1
+ambient_light_source = 2
+reflected_light_source = 1
+tonemap_mode = 2
+tonemap_exposure = 1.1
+fog_enabled = true
+fog_density = 0.0038
+fog_sky_affect = 0.0
+
+[node name="England" type="Node3D"]
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("hud")
+
+[node name="TouchControls" type="CanvasLayer" parent="."]
+layer = 2
+script = ExtResource("touch")
+
+[node name="Menu" type="CanvasLayer" parent="."]
+layer = 5
+script = ExtResource("menu")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
+
+[node name="Terrain" type="StaticBody3D" parent="."]
+script = ExtResource("terrain")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Terrain"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Terrain"]
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.4
+directional_shadow_mode = 1
+directional_shadow_split_1 = 0.22
+directional_shadow_max_distance = 75.0
+script = ExtResource("sun")
+environment_path = NodePath("../WorldEnvironment")
+
+[node name="Vegetation" type="Node3D" parent="."]
+script = ExtResource("veg")
+terrain_path = NodePath("../Terrain")
+wild = true
+random_seed = 21
+
+[node name="Weather" type="Node3D" parent="."]
+script = ExtResource("weather")
+environment_path = NodePath("../WorldEnvironment")
+
+[node name="Player" parent="." instance=ExtResource("player")]
+position = Vector3(3, 2, 30)
+
+[node name="Raid" type="Node3D" parent="."]
+script = ExtResource("raid")
+terrain_path = NodePath("../Terrain")

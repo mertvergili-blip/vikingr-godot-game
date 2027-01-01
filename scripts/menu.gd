@@ -13,6 +13,7 @@ var _orbit := Camera3D.new()
 var _angle := 2.45
 var _was_locked := false
 var _saved := false
+var _maker: HeroMaker
 var _touch := false
 var _sensitivity := 1.0
 var _invert := false
@@ -37,7 +38,10 @@ func _ready() -> void:
 	add_child(_orbit)
 	_orbit.far = 900.0
 	_orbit.fov = 55.0
-	_open.call_deferred(Mode.TITLE)
+	if Journey.arriving == "":
+		_open.call_deferred(Mode.TITLE)
+	else:
+		_play.call_deferred()
 
 
 func _player() -> Node:
@@ -63,7 +67,8 @@ func _open(to: Mode) -> void:
 func _play() -> void:
 	get_tree().paused = false
 	_shade.visible = false
-	_box.queue_free()
+	if _box:
+		_box.queue_free()
 	_box = null
 	_player().camera.make_current()
 	_apply_settings()
@@ -108,13 +113,38 @@ func _apply_settings() -> void:
 
 
 func _continue_saved() -> void:
+	if SaveGame.lacks_hero():
+		# Saved before the hero had a name.
+		_make_hero(func() -> void:
+			SaveGame.continue_saved(true)
+			_play())
+		return
 	SaveGame.continue_saved()
 	_play()
 
 
 func _start_new() -> void:
-	SaveGame.start_new()
-	_play()
+	Hero.reset()
+	_make_hero(func() -> void:
+		SaveGame.start_new()
+		get_tree().call_group("life", "begin_story")
+		_play())
+
+
+func _make_hero(then: Callable) -> void:
+	_box.queue_free()
+	_box = null
+	_shade.visible = false
+	var at: Vector3 = _player().global_position
+	_orbit.look_at_from_position(at + Vector3(1.15, 1.45, -3.3), at + Vector3(1.15, 1.0, 0))
+	_maker = HeroMaker.new()
+	add_child(_maker)
+	_maker.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 40)
+	_maker.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_maker.done.connect(func() -> void:
+		_maker.queue_free()
+		_maker = null
+		then.call())
 
 
 ## Starting over erases the save, so the button asks once more first.
@@ -162,6 +192,8 @@ func _build(title: bool) -> void:
 	var note := ""
 	if not OS.is_userfs_persistent():
 		note = "Bu tarayıcı kayda izin vermiyor; ilerlemen sayfa kapanınca silinir."
+	elif not title and Journey.away():
+		note = "Sefer sürerken kayıt alınmaz. Çıkarsan yelken açtığın ana dönersin."
 	elif not title:
 		note = "İlerlemen kaydedildi" if _saved else "Kaydedilemedi"
 	if note != "":
@@ -205,7 +237,7 @@ func _controls_card(title: bool) -> Control:
 	if _touch:
 		v.add_child(UI.label("Sol taraf: yürü   ·   Sağ taraf: etrafa bak", 18))
 	else:
-		for row: Array in [[["W", "A", "S", "D"], "Yürü"], [["Shift"], "Koş"], [["Boşluk"], "Zıpla"], [["E"], "Etkileşim (ağaçta basılı tut)"], [["Fare"], "Etrafa bak, tekerlekle yakınlaş"], [["Esc"], "Duraklat"]]:
+		for row: Array in [[["W", "A", "S", "D"], "Yürü"], [["Shift"], "Koş"], [["Boşluk"], "Zıpla"], [["E"], "Konuş, kullan (ağaçta basılı tut)"], [["Fare"], "Etrafa bak, tekerlekle yakınlaş"], [["Tab"], "Heybe ve saga"], [["C"], "Eğil, sessizce yürü"], [["Sol tık"], "Akında vur (sağ tık: korun, Boşluk: yuvarlan)"], [["Esc"], "Duraklat"]]:
 			var h := HBoxContainer.new()
 			h.add_theme_constant_override("separation", 5)
 			var keys := HBoxContainer.new()
@@ -241,11 +273,11 @@ func _controls_card(title: bool) -> Control:
 
 
 func _process(delta: float) -> void:
-	if mode == Mode.TITLE:
+	if mode == Mode.TITLE and _maker == null:
 		_angle += delta * 0.025
 		var c := Vector3(0, 3.4, -3)
 		_orbit.look_at_from_position(c + Vector3(sin(_angle) * 27.0, 8.5, cos(_angle) * 27.0) * 1.0, c + Vector3(0, 0.5, 0))
-	elif mode == Mode.PLAYING and not _touch:
+	elif mode == Mode.PLAYING and not _touch and not Curtain.is_closed():
 		# Browsers release the pointer on Esc without telling the game.
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_was_locked = true
@@ -258,11 +290,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if mode == Mode.PLAYING and not _touch and event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if mode == Mode.PANEL:
-		if event.is_action_pressed("pause") or (event is InputEventKey and event.is_action_pressed("interact")):
+		if event.is_action_pressed("pause") or event.is_action_pressed("book") or (event is InputEventKey and event.is_action_pressed("interact")):
 			get_tree().call_group("hud", "close_panel")
 			get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("pause"):
+	if event.is_action_pressed("book") and mode == Mode.PLAYING:
+		get_tree().call_group("hud", "open_book")
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("pause"):
 		if mode == Mode.PLAYING:
 			_open(Mode.PAUSED)
 		elif mode == Mode.PAUSED:

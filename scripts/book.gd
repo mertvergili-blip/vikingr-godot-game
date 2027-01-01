@@ -1,0 +1,202 @@
+class_name Book
+extends Control
+
+## The hero's parchment: satchel, saga and self.
+
+signal closed()
+
+const TABS := {"bag": "Heybe", "saga": "Saga", "self": "Ben"}
+const TOOL_NAMES := {"axe": ["Babanın baltası", "Keskin balta", "Usta baltası"], "sickle": ["", "Demir orak"], "hook": ["", "Çift kanca"], "boots": ["", "Yumuşak çizme"]}
+
+var _tab := "bag"
+var _page := PanelContainer.new()
+var _body := VBoxContainer.new()
+var _tabs := HBoxContainer.new()
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	visible = false
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.45)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	center.add_child(v)
+	_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	_tabs.add_theme_constant_override("separation", 6)
+	v.add_child(_tabs)
+	_page.add_theme_stylebox_override("panel", UI.parchment())
+	_page.custom_minimum_size = Vector2(760, 520)
+	v.add_child(_page)
+	_body.add_theme_constant_override("separation", 8)
+	_page.add_child(_body)
+
+
+func open(tab := "") -> void:
+	if tab != "":
+		_tab = tab
+	visible = true
+	Sound.play("page", -4.0)
+	_refresh()
+
+
+func close() -> void:
+	if visible:
+		visible = false
+		Sound.play("page", -8.0)
+		closed.emit()
+
+
+func _turn(tab: String) -> void:
+	_tab = tab
+	Sound.play("page", -6.0)
+	_refresh()
+
+
+func _refresh() -> void:
+	UI.clear(_tabs)
+	for t: String in TABS:
+		var b := UI.small_button(TABS[t], 150)
+		b.add_theme_stylebox_override("normal", UI.button("", t == _tab).get_theme_stylebox("normal"))
+		b.pressed.connect(_turn.bind(t))
+		_tabs.add_child(b)
+	var x := UI.small_button("Kapat", 110)
+	x.pressed.connect(close)
+	_tabs.add_child(x)
+	UI.clear(_body)
+	match _tab:
+		"bag": _bag()
+		"saga": _saga()
+		"self": _self()
+
+
+func _heading(text: String, sub: String) -> void:
+	_body.add_child(UI.ink(text, 32, UI.RUST, true))
+	if sub != "":
+		_body.add_child(UI.ink(sub, 18, UI.INK_SOFT))
+	_body.add_child(UI.divider(660))
+
+
+func _bag() -> void:
+	_heading("Heybe", _hunger())
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 34)
+	grid.add_theme_constant_override("v_separation", 12)
+	_body.add_child(grid)
+	for res: String in Interactable.hud(self).NAMES:
+		var n: int = Inventory.get_amount(res)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		h.custom_minimum_size = Vector2(312, 52)
+		h.add_child(UI.icon(res, 46))
+		var l := UI.ink("%s  ×%d" % [Interactable.hud(self).NAMES[res], n], 22)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+		h.modulate.a = 1.0 if n > 0 else 0.45
+		if Hero.MEALS.has(res) and n > 0:
+			var b := UI.small_button("İç" if res == "milk" else "Ye", 72)
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			b.pressed.connect(func() -> void:
+				Hero.eat(res)
+				_refresh.call_deferred())
+			h.add_child(b)
+		grid.add_child(h)
+	var gear: Array[String] = []
+	for t: String in TOOL_NAMES:
+		var level: int = Perks.tools[t]
+		if TOOL_NAMES[t][level] != "":
+			gear.append(TOOL_NAMES[t][level])
+	if Hero.shield:
+		gear.append("Yuvarlak kalkan")
+	if Hero.sword:
+		gear.append("Kılıç")
+	if Hero.has("ring_found") and not Hero.has("ring_returned"):
+		gear.append("Torvald'ın gümüş halkası")
+	_body.add_child(UI.divider(660))
+	_body.add_child(_wrapped("Üzerinde: " + ", ".join(gear), 20))
+
+
+func _hunger() -> String:
+	if Hero.food < 15.0:
+		return "Açlıktan başın dönüyor. Bir şeyler yemelisin."
+	if Hero.food < 45.0:
+		return "Karnın gurulduyor."
+	return "Tok ve hazırsın."
+
+
+func _wrapped(text: String, font: int, color := UI.INK) -> Label:
+	var l := UI.ink(text, font, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 660
+	return l
+
+
+func _saga() -> void:
+	_heading("%s sagası" % Hero.hero_name, "%s. Gün %d." % [Hero.full_name(), GameClock.day + 1])
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(668, 360)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_body.add_child(scroll)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	scroll.add_child(v)
+	if Hero.saga.is_empty():
+		v.add_child(UI.ink("Henüz yazılacak bir şey yapmadın.", 21, UI.INK_SOFT))
+	for e: Array in Hero.saga:
+		var h := HBoxContainer.new()
+		var d := UI.ink("Gün %d" % (e[0] + 1), 17, UI.RUST, true)
+		d.custom_minimum_size.x = 86
+		d.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		h.add_child(d)
+		var l := _wrapped(e[1], 21)
+		l.custom_minimum_size.x = 560
+		h.add_child(l)
+		v.add_child(h)
+	await get_tree().process_frame
+	if is_instance_valid(scroll):
+		scroll.scroll_vertical = 100000
+
+
+func _self() -> void:
+	_heading(Hero.full_name(), Fame.get_title())
+	_meter("Şöhretin", float(Fame.player_fame), Fame.next_goal(), Color(0.62, 0.42, 0.13))
+	_meter("Steinar'ın şöhreti", Fame.steinar_fame, Fame.next_goal(), UI.RUST)
+	_body.add_child(UI.divider(660))
+	for row: Array in [["Onur", Hero.honor, "Sözünde durmak, güçsüzü korumak"], ["Kurnazlık", Hero.cunning, "Başkasının görmediğini görmek"], ["Cesaret", Hero.might, "Her cesaret puanı vuruşunu güçlendirir"]]:
+		var h := HBoxContainer.new()
+		var n := UI.ink(row[0], 22)
+		n.custom_minimum_size.x = 130
+		h.add_child(n)
+		var c := UI.ink(str(row[1]), 26, UI.RUST, true)
+		c.custom_minimum_size.x = 60
+		h.add_child(c)
+		h.add_child(UI.ink(row[2], 18, UI.INK_SOFT))
+		_body.add_child(h)
+	_body.add_child(UI.divider(660))
+	var say := "Köy seni henüz tanımıyor."
+	if Hero.honor >= 5:
+		say = "Köyde adın saygıyla anılıyor."
+	elif Hero.honor <= -2:
+		say = "Arkandan fısıldaşıyorlar. İyi şeyler değil."
+	elif Hero.raids > 0:
+		say = "Batıya gidip dönen biri olarak tanınıyorsun."
+	_body.add_child(_wrapped(say, 21))
+	_body.add_child(_wrapped("Freydis müttefikin." if Perks.allied else "Henüz seninle birlikte ant içen yok.", 21))
+
+
+func _meter(text: String, value: float, top: float, color: Color) -> void:
+	var h := HBoxContainer.new()
+	var l := UI.ink("%s  %d / %d" % [text, int(value), int(top)], 20)
+	l.custom_minimum_size.x = 290
+	h.add_child(l)
+	var b := UI.bar(color, 360, 10)
+	b.value = clampf(value / top, 0.0, 1.0)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(b)
+	_body.add_child(h)

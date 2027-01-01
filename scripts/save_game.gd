@@ -57,6 +57,7 @@ func save() -> bool:
 		"time": GameClock.time_of_day,
 		"day": GameClock.day,
 		"perks": Perks.to_data(),
+		"hero": Hero.to_data(),
 		"player": [at.x, at.y, at.z, player.get_yaw()],
 		"fields": fields,
 	}
@@ -76,11 +77,18 @@ func start_new() -> void:
 	Fame.steinar_fame = 20.0
 	GameClock.time_of_day = GameClock.START_TIME
 	GameClock.day = 0
+	Perks.from_data({})
 	active = true
+	loaded.emit()
 	save()
 
 
-func continue_saved() -> void:
+## True for games saved before heroes had names.
+func lacks_hero() -> bool:
+	return not _read().has("hero")
+
+
+func continue_saved(keep_hero := false) -> void:
 	var data := _read()
 	for res: String in Inventory.resources:
 		Inventory.resources[res] = int(data["resources"].get(res, 0))
@@ -92,13 +100,30 @@ func continue_saved() -> void:
 	# Saves from before the villagers had services lack these.
 	GameClock.day = int(data.get("day", 0))
 	Perks.from_data(data.get("perks", {}))
+	if not keep_hero:
+		Hero.from_data(data.get("hero", {}))
+	_restore_fields(data)
+	var p: Array = data["player"]
+	get_tree().get_first_node_in_group("player").place(Vector3(p[0], p[1], p[2]), p[3])
+	get_tree().call_group("player", "dress")
+	loaded.emit()
+	active = true
+
+
+## Back from a journey: everything but the fields is still in memory.
+func resume() -> void:
+	_restore_fields(_read())
+	active = true
+	loaded.emit()
+	save()
+
+
+func _restore_fields(data: Dictionary) -> void:
+	if data.is_empty():
+		return
 	for field in get_tree().get_nodes_in_group("source_wheat"):
 		if data["fields"].has(String(field.name)):
 			field.set_state(data["fields"][String(field.name)])
-	var p: Array = data["player"]
-	get_tree().get_first_node_in_group("player").place(Vector3(p[0], p[1], p[2]), p[3])
-	loaded.emit()
-	active = true
 
 
 ## The stored game, or {} when there is none or it is unreadable.

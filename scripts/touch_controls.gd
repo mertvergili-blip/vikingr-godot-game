@@ -40,7 +40,16 @@ func _release() -> void:
 
 func _spots() -> Dictionary:
 	var s := _canvas.size
-	return {"interact": [s - Vector2(112, 128), 58.0, "Kullan"], "jump": [s - Vector2(238, 84), 42.0, "Zıpla"], "sprint": [s - Vector2(94, 252), 42.0, "Koş"], "pause": [Vector2(s.x * 0.5, 40), 26.0, "II"]}
+	var armed: bool = get_tree().get_first_node_in_group("player").get("armed") == true
+	var spots := {"interact": [s - Vector2(112, 128), 58.0, "Kullan"], "jump": [s - Vector2(238, 84), 42.0, "Zıpla"], "sprint": [s - Vector2(94, 252), 42.0, "Koş"], "pause": [Vector2(s.x * 0.5, 40), 26.0, "II"], "book": [Vector2(s.x * 0.5 + 72, 40), 26.0, "Saga"]}
+	if armed:
+		spots.erase("book")
+		spots["jump"][2] = "Yuvarlan"
+		spots["attack"] = [s - Vector2(112, 128), 58.0, "Vur"]
+		spots["interact"] = [s - Vector2(262, 190), 42.0, "Kullan"]
+		spots["guard"] = [s - Vector2(206, 296), 42.0, "Korun"]
+		spots["crouch"] = [s - Vector2(352, 84), 36.0, "Eğil"]
+	return spots
 
 
 func _input(event: InputEvent) -> void:

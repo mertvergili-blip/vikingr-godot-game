@@ -5,6 +5,7 @@ extends "res://scripts/npc.gd"
 const OFFERS := {
 	"bounty": ["Bereket", "2,5 dakika boyunca topladığın her şey yarı yarıya artar", "milk", 2],
 	"wind": ["Rüzgâr", "2,5 dakika boyunca daha hızlı koşar ve yüzersin", "fish", 3],
+	"war": ["Savaş", "İlk akında vuruşların çok daha sert olur", "wool", 3],
 }
 const OFFERING_FAME := 4
 

@@ -1,0 +1,115 @@
+extends Node
+
+## Who the player is: name, looks, body, character and the saga of their deeds.
+
+signal changed()
+signal hurt(amount: float)
+signal fell()
+signal wrote(text: String)
+
+const MAX_HEALTH := 100.0
+## A full stomach lasts a bit over two days.
+const HUNGER_PER_SECOND := 0.19
+## Food and health given by one unit.
+const MEALS := {"fish": [30, 14], "milk": [16, 8], "wheat": [10, 4]}
+const HAIR := [Color(0.36, 0.22, 0.12), Color(0.62, 0.42, 0.18), Color(0.46, 0.17, 0.07), Color(0.09, 0.07, 0.06), Color(0.60, 0.58, 0.54)]
+const CLOTH := [Color(0.20, 0.29, 0.36), Color(0.36, 0.13, 0.10), Color(0.19, 0.27, 0.16), Color(0.33, 0.26, 0.17), Color(0.15, 0.15, 0.17)]
+
+var hero_name := "Eirik"
+var father := "Halfdan"
+var woman := false
+var hair := 0
+var cloth := 0
+
+var health := MAX_HEALTH
+var food := 80.0
+var honor := 0
+var cunning := 0
+var might := 0
+var shield := false
+var sword := false
+var raids := 0
+var flags: Dictionary = {}
+## [day, text] in the order they happened.
+var saga: Array = []
+
+
+func _process(delta: float) -> void:
+	if not SaveGame.active:
+		return
+	food = maxf(food - HUNGER_PER_SECOND * delta, 0.0)
+	if food <= 0.0:
+		health = maxf(health - 0.25 * delta, 25.0)
+	elif food > 25.0 and health > 0.0:
+		health = minf(health + 0.55 * delta, MAX_HEALTH)
+
+
+func full_name() -> String:
+	return "%s, %s %s" % [hero_name, father, "kızı" if woman else "oğlu"]
+
+
+func outfit() -> Dictionary:
+	var o := {"tunic": CLOTH[cloth], "trim": Color(0.62, 0.48, 0.25), "hair": HAIR[hair], "fur": true}
+	o["beard"] = 0.0 if woman else 0.55
+	o["long_hair"] = woman
+	return o
+
+
+func build() -> Vector3:
+	return Vector3(0.88, 0.95, 0.9) if woman else Vector3.ONE
+
+
+func take_damage(amount: float) -> void:
+	if health <= 0.0:
+		return
+	health = maxf(health - amount, 0.0)
+	hurt.emit(amount)
+	if health <= 0.0:
+		fell.emit()
+
+
+func eat(res: String) -> void:
+	if Inventory.get_amount(res) <= 0:
+		return
+	Inventory.add(res, -1)
+	food = minf(food + MEALS[res][0], 100.0)
+	health = minf(health + MEALS[res][1], MAX_HEALTH)
+	Sound.play("eat", -5.0)
+	changed.emit()
+
+
+func write(text: String) -> void:
+	saga.append([GameClock.day, text])
+	wrote.emit(text)
+	SaveGame.request()
+
+
+func has(flag: String) -> bool:
+	return flags.get(flag, false)
+
+
+func reset() -> void:
+	from_data({})
+
+
+func to_data() -> Dictionary:
+	return {"name": hero_name, "father": father, "woman": woman, "hair": hair, "cloth": cloth, "health": health, "food": food,
+		"honor": honor, "cunning": cunning, "might": might, "shield": shield, "sword": sword, "raids": raids, "flags": flags, "saga": saga}
+
+
+func from_data(d: Dictionary) -> void:
+	hero_name = d.get("name", "Eirik")
+	father = d.get("father", "Halfdan")
+	woman = d.get("woman", false)
+	hair = int(d.get("hair", 0))
+	cloth = int(d.get("cloth", 0))
+	health = d.get("health", MAX_HEALTH)
+	food = d.get("food", 80.0)
+	honor = int(d.get("honor", 0))
+	cunning = int(d.get("cunning", 0))
+	might = int(d.get("might", 0))
+	shield = d.get("shield", false)
+	sword = d.get("sword", false)
+	raids = int(d.get("raids", 0))
+	flags = d.get("flags", {})
+	saga = d.get("saga", []).map(func(e: Array) -> Array: return [int(e[0]), e[1]])

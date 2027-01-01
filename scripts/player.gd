@@ -13,6 +13,17 @@ const WORLD_RADIUS := 150.0
 const SWIM_DEPTH := 1.25
 ## Feet height while swimming, so the back breaks the surface.
 const FLOAT_Y := -0.92
+const SNEAK := 1.9
+const GUARD_WALK := 1.9
+## The blade lands this far into the attack clip, in clip seconds.
+const SWING_HIT := 0.42
+const SWING_SPEED := 1.75
+const SWING_END := 1.05
+const REACH := 2.3
+const ROLL_TIME := 0.62
+const ROLL_SPEED := 7.4
+## A guard raised this recently turns the blow back on the attacker.
+const PARRY := 0.28
 
 var stamina := 1.0
 var enabled := false
@@ -32,6 +43,28 @@ var _axe: Node3D
 var _stride := 0.0
 ## Set while the key that closed a window is still down, so it cannot reopen it.
 var _await_release := false
+## On a raid: weapon drawn, clicks strike instead of using things.
+var armed := false
+var sneaking := false
+var seated := false
+var _sword: Node3D
+var _shield: Node3D
+var _swing := -1.0
+var _struck := false
+var _queued := false
+var _rolling := 0.0
+var _roll_dir := Vector3.ZERO
+var _guarding := 0.0
+var _reel := 0.0
+var _fallen := false
+var _shake := 0.0
+var _limit := WORLD_RADIUS
+## Out of the fight for good.
+var beaten := false
+## One chance per raid to get back up.
+var _last_stand := true
+var _rise := 0
+var _rise_time := 0.0
 
 @onready var rig: CharacterRig = $Rig
 @onready var pivot: Node3D = $CameraPivot
@@ -43,11 +76,15 @@ var _await_release := false
 
 func _ready() -> void:
 	add_to_group("player")
-	rig.setup({"tunic": Color(0.20, 0.29, 0.36), "trim": Color(0.62, 0.48, 0.25), "hair": Color(0.36, 0.22, 0.12), "beard": 0.55, "fur": true})
-	_axe = CharacterRig.make_axe()
-	_axe.rotation_degrees = Vector3(0, 0, 0)
-	rig.hold("hand_r", _axe)
-	_axe.visible = false
+	if Journey.arriving == "england":
+		add_to_group("norse")
+	collision_mask |= 2
+	arm.collision_mask = 1
+	armed = Journey.arriving == "england"
+	_limit = 92.0 if armed else WORLD_RADIUS
+	_bind_mouse()
+	dress()
+	Hero.fell.connect(_fall)
 	pivot.top_level = true
 	arm.add_excluded_object(get_rid())
 	position.y = terrain.get_height(position.x, position.z) + 0.1
@@ -55,11 +92,68 @@ func _ready() -> void:
 	_update_camera(1.0)
 
 
+## Left mouse uses things at home but swings the weapon on a raid.
+func _bind_mouse() -> void:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.device = -1
+	if InputMap.action_has_event("interact", click):
+		InputMap.action_erase_event("interact", click)
+	if not armed:
+		InputMap.action_add_event("interact", click)
+
+
+## Applies the hero's looks and gear to the model.
+func dress() -> void:
+	rig.setup(Hero.outfit())
+	rig.scale = Hero.build()
+	_axe = CharacterRig.make_axe()
+	rig.hold("hand_r", _axe)
+	_sword = CharacterRig.make_sword()
+	rig.hold("hand_r", _sword)
+	_shield = null
+	if armed and Hero.shield:
+		_shield = CharacterRig.make_shield(Color(1.5, 0.45, 0.35))
+		rig.hold_shield(_shield)
+	_show_weapon(armed)
+
+
+func _show_weapon(on: bool) -> void:
+	_axe.visible = on and not (armed and Hero.sword)
+	_sword.visible = on and armed and Hero.sword
+
+
+func face(at: Vector3) -> void:
+	var d := at - global_position
+	if Vector2(d.x, d.z).length() > 0.05:
+		rig.global_rotation.y = atan2(-d.x, -d.z)
+
+
+func is_alive() -> bool:
+	return Hero.health > 0.0
+
+
+func sit(at: Vector3, yaw: float) -> void:
+	_cancel_work()
+	seated = true
+	global_position = at
+	velocity = Vector3.ZERO
+	rig.global_rotation.y = yaw
+
+
+func stand() -> void:
+	if seated:
+		seated = false
+		GameClock.rate = 1.0
+
+
 func set_enabled(on: bool) -> void:
 	enabled = on
 	_await_release = on
 	if not on:
 		_cancel_work()
+		_swing = -1.0
+		_queued = false
 
 
 func get_yaw() -> float:
@@ -98,11 +192,26 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	RenderingServer.global_shader_parameter_set("hero_pos", global_position)
 	_update_camera(delta)
+	_shake = move_toward(_shake, 0.0, delta * 2.5)
+	if _shake > 0.0:
+		camera.h_offset = randf_range(-1, 1) * _shake * 0.09
+		camera.v_offset = randf_range(-1, 1) * _shake * 0.09
+	else:
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
 	var hud := Interactable.hud(self)
 	if not enabled:
 		hud.set_prompt("")
 		return
+	if seated:
+		hud.set_prompt("Kalkmak için yürü", false)
+		return
+	if Input.is_action_just_pressed("crouch"):
+		sneaking = not sneaking
+	if armed:
+		_fight(delta)
 	var target: Interactable = _work if _work else zone.get_best(-rig.global_basis.z)
 	hud.set_prompt(target.prompt_text if target else "", target == null or target.can_interact())
 	hud.set_work(_work_t / _work.work_time if _work else -1.0)
@@ -111,7 +220,7 @@ func _process(delta: float) -> void:
 		_await_release = false
 	if _work:
 		_tick_work(delta)
-	elif not _await_release and target and target.can_interact() and not _swimming and is_on_floor() and (Input.is_action_just_pressed("interact") or (target.repeats and Input.is_action_pressed("interact"))):
+	elif not _await_release and target and target.can_interact() and not _swimming and is_on_floor() and _swing < 0.0 and _rolling <= 0.0 and not _fallen and (Input.is_action_just_pressed("interact") or (target.repeats and Input.is_action_pressed("interact"))):
 		if target.work_time > 0.0:
 			_start_work(target)
 		else:
@@ -123,7 +232,8 @@ func _start_work(target: Interactable) -> void:
 	_work_t = 0.0
 	if target.work_sound != "":
 		Sound.play(target.work_sound, -4.0)
-	_axe.visible = target.uses_axe
+	if target.uses_axe:
+		_show_weapon(true)
 	rig.replay(target.work_clip, 1.25 if target.uses_axe else 1.0)
 
 
@@ -144,14 +254,172 @@ func _tick_work(delta: float) -> void:
 
 func _cancel_work() -> void:
 	_work = null
-	_axe.visible = false
+	_show_weapon(armed)
 	Interactable.hud(self).set_work(-1.0)
 
 
+func _fight(delta: float) -> void:
+	if _rise_time > 0.0:
+		_struggle(delta)
+	_reel = maxf(_reel - delta, 0.0)
+	_rolling = maxf(_rolling - delta, 0.0)
+	if _fallen:
+		return
+	var guard := Input.is_action_pressed("guard") and _swing < 0.0 and _rolling <= 0.0 and _reel <= 0.0 and stamina > 0.02
+	_guarding = _guarding + delta if guard else 0.0
+	rig.guard = move_toward(rig.guard, 1.0 if guard and _shield else 0.0, delta * 9.0)
+	if Input.is_action_just_pressed("attack"):
+		_queued = true
+	if _queued and _swing < 0.0 and _rolling <= 0.0 and _reel <= 0.0 and _work == null:
+		_queued = false
+		if stamina > 0.08:
+			_start_swing()
+	if Input.is_action_just_pressed("jump") and _rolling <= 0.0 and stamina > 0.2 and is_on_floor():
+		_start_roll()
+	if _swing >= 0.0:
+		_swing += delta * SWING_SPEED
+		if not _struck and _swing >= SWING_HIT:
+			_struck = true
+			_land_blow()
+		if _swing >= SWING_END:
+			_swing = -1.0
+
+
+func _start_swing() -> void:
+	_swing = 0.0
+	_struck = false
+	sneaking = false
+	stamina = maxf(stamina - 0.11, 0.0)
+	rig.replay("Sword_Attack", SWING_SPEED)
+	Sound.play_any("swing", 2, -7.0)
+	# Turn to the nearest foe in front, so blows go where the player means.
+	var foe := _nearest_foe(3.4)
+	if foe:
+		face(foe.global_position)
+
+
+func _start_roll() -> void:
+	_cancel_work()
+	_swing = -1.0
+	_queued = false
+	sneaking = false
+	_rolling = ROLL_TIME
+	stamina = maxf(stamina - 0.2, 0.0)
+	var v := Vector3(velocity.x, 0, velocity.z)
+	_roll_dir = v.normalized() if v.length() > 0.5 else -rig.global_basis.z.normalized()
+	rig.replay("Roll", 2.3)
+	Sound.play("jump", -9.0)
+
+
+func _nearest_foe(reach: float) -> Node3D:
+	var best: Node3D = null
+	var best_score := INF
+	for f: Node3D in get_tree().get_nodes_in_group("saxon"):
+		var to := f.global_position - global_position
+		if not f.is_alive() or to.length() > reach:
+			continue
+		var score := to.length() - to.normalized().dot(-rig.global_basis.z) * 1.2
+		if score < best_score:
+			best_score = score
+			best = f
+	return best
+
+
+func _land_blow() -> void:
+	var power := ((26.0 if Hero.sword else 17.0) + Hero.might * 1.5) * Perks.damage()
+	for f: Node3D in get_tree().get_nodes_in_group("saxon"):
+		var to := (f.global_position - global_position) * Vector3(1, 0, 1)
+		if f.is_alive() and to.length() < REACH and to.normalized().dot(-rig.global_basis.z.normalized()) > 0.3:
+			var final: bool = f.broken
+			f.hit(power, self)
+			shake(1.0 if final else 0.5)
+			if final:
+				_slow(0.55, 0.25)
+			else:
+				_slow(0.07, 0.06)
+
+
+## Holds the world for a moment so a blow has weight.
+func _slow(time: float, scale: float) -> void:
+	Engine.time_scale = scale
+	get_tree().create_timer(time, true, false, true).timeout.connect(Engine.set_time_scale.bind(1.0))
+
+
+func shake(amount: float) -> void:
+	_shake = maxf(_shake, amount)
+
+
+## A blow aimed at the hero.
+func hit(amount: float, from: Node3D) -> void:
+	if _fallen or _rolling > 0.12 or not enabled:
+		return
+	var to := (from.global_position - global_position) * Vector3(1, 0, 1)
+	if _guarding > 0.0 and to.normalized().dot(-rig.global_basis.z.normalized()) > 0.1:
+		if _guarding < PARRY:
+			Sound.play_any("clang", 2, -5.0)
+			from.break_guard()
+			_slow(0.12, 0.08)
+			shake(0.6)
+			return
+		Sound.play("block" if _shield else "clang0", -5.0)
+		stamina = maxf(stamina - (0.16 if _shield else 0.28), 0.0)
+		amount *= 0.12 if _shield else 0.5
+		shake(0.4)
+	else:
+		_reel = 0.35
+		_swing = -1.0
+		_cancel_work()
+		rig.replay("Hit_Chest")
+		Sound.play_any("hit", 2, -3.0)
+		Sound.play("grunt", -6.0)
+		shake(1.0)
+	Hero.take_damage(amount)
+
+
+func _fall() -> void:
+	_fallen = true
+	_cancel_work()
+	_swing = -1.0
+	rig.guard = 0.0
+	rig.replay("Death01")
+	if armed and _last_stand:
+		_last_stand = false
+		_rise = 0
+		_rise_time = 5.0
+		_slow(0.9, 0.35)
+	else:
+		beaten = true
+
+
+## On the ground: hammer the key to get up once more.
+func _struggle(delta: float) -> void:
+	_rise_time -= delta
+	var hud := Interactable.hud(self)
+	if Input.is_action_just_pressed("jump"):
+		_rise += 1
+		shake(0.4)
+	hud.set_struggle(_rise / 8.0, "Kalk, %s!" % Hero.hero_name)
+	if _rise >= 8:
+		_rise_time = 0.0
+		_fallen = false
+		Hero.health = 40.0
+		stamina = 1.0
+		_rolling = 0.12
+		rig.replay("Roll", 1.6)
+		Sound.play("cheer", -10.0)
+		hud.set_struggle(-1.0, "")
+		for f: Node3D in get_tree().get_nodes_in_group("saxon"):
+			if f.is_alive() and f.global_position.distance_to(global_position) < 3.5:
+				f.reel(1.1)
+	elif _rise_time <= 0.0:
+		hud.set_struggle(-1.0, "")
+		beaten = true
+
+
 func _update_camera(delta: float) -> void:
-	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (0.95 if _swimming else 1.6), 1.0 - exp(-16.0 * delta))
+	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (0.95 if _swimming else (1.1 if sneaking or seated else 1.6)), 1.0 - exp(-16.0 * delta))
 	pivot.rotation = Vector3(_pitch, _yaw, 0)
-	arm.spring_length = lerpf(arm.spring_length, _zoom, 1.0 - exp(-9.0 * delta))
+	arm.spring_length = lerpf(arm.spring_length, minf(_zoom, 2.3) if global_position.y > 200.0 else _zoom, 1.0 - exp(-9.0 * delta))
 	var wide := 74.0 if Vector2(velocity.x, velocity.z).length() > JOG + 1.0 else 66.0
 	camera.fov = lerpf(camera.fov, wide, 1.0 - exp(-5.0 * delta))
 	# Keep the lens above the waves and the ground.
@@ -161,7 +429,7 @@ func _update_camera(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	var input := Vector2.ZERO
-	if enabled:
+	if enabled and not _fallen:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back", 0.2)
 		if _touch_move != Vector2.ZERO:
 			input = _touch_move
@@ -169,6 +437,13 @@ func _physics_process(delta: float) -> void:
 		_cancel_work()
 	if _work:
 		input = Vector2.ZERO
+	if seated:
+		if input.length() > 0.4:
+			stand()
+		else:
+			rig.play("Sitting_Idle")
+			rig.position.y = 0.0
+			return
 	var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, _yaw)
 
 	var on_dock := is_on_floor() and global_position.y > 0.3
@@ -178,14 +453,27 @@ func _physics_process(delta: float) -> void:
 	if _swimming and not was_swimming:
 		Sound.play("splash", -5.0)
 
-	var sprinting := enabled and Input.is_action_pressed("sprint") and dir != Vector3.ZERO and not _exhausted and not _swimming
-	stamina = clampf(stamina + delta * (-0.16 / (1 + Perks.tools["boots"]) if sprinting else 0.22), 0.0, 1.0)
+	var sprinting := enabled and Input.is_action_pressed("sprint") and dir != Vector3.ZERO and not _exhausted and not _swimming and _guarding <= 0.0 and _swing < 0.0
+	if sprinting or _swimming:
+		sneaking = false
+	stamina = clampf(stamina + delta * (-0.16 / (1 + Perks.tools["boots"]) if sprinting else (0.05 if _guarding > 0.0 else 0.24)), 0.0, 1.0)
 	if stamina <= 0.0:
 		_exhausted = true
 	elif stamina > 0.3:
 		_exhausted = false
 
-	var speed := (SWIM if _swimming else (SPRINT if sprinting else JOG)) * Perks.speed()
+	var speed := (SWIM if _swimming else (SPRINT if sprinting else (SNEAK if sneaking else JOG))) * Perks.speed()
+	if Hero.food <= 0.0:
+		speed *= 0.75
+	if _guarding > 0.0:
+		speed = GUARD_WALK
+	if _swing >= 0.0:
+		speed *= 0.3
+	if _reel > 0.0:
+		speed = 0.0
+	if _rolling > 0.12:
+		dir = _roll_dir
+		speed = ROLL_SPEED
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(dir * speed, ACCEL * delta * (1.0 if is_on_floor() or _swimming else 0.35))
 	velocity.x = flat.x
 	velocity.z = flat.z
@@ -193,7 +481,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = (FLOAT_Y - global_position.y) * 5.0
 	else:
 		velocity.y -= GRAVITY * delta
-		if enabled and not _work and is_on_floor() and Input.is_action_just_pressed("jump"):
+		if enabled and not armed and not _work and is_on_floor() and Input.is_action_just_pressed("jump"):
 			velocity.y = JUMP
 			Sound.play("jump", -8.0)
 	var was_air := not is_on_floor()
@@ -206,8 +494,8 @@ func _physics_process(delta: float) -> void:
 
 	# Invisible edge of the world, and a safety net under it.
 	var r := Vector2(global_position.x, global_position.z)
-	if r.length() > WORLD_RADIUS:
-		r = r.normalized() * WORLD_RADIUS
+	if r.length() > _limit:
+		r = r.normalized() * _limit
 		global_position.x = r.x
 		global_position.z = r.y
 	var ground: float = terrain.get_height(global_position.x, global_position.z)
@@ -215,7 +503,10 @@ func _physics_process(delta: float) -> void:
 		global_position.y = ground + 0.3
 		velocity.y = 0.0
 
-	if flat.length() > 0.4:
+	var foe := _nearest_foe(6.0) if _guarding > 0.0 else null
+	if foe:
+		face(foe.global_position)
+	elif flat.length() > 0.4 and _swing < 0.0:
 		rig.global_rotation.y = lerp_angle(rig.global_rotation.y, atan2(-flat.x, -flat.z), 1.0 - exp(-12.0 * delta))
 	_animate(Vector2(get_real_velocity().x, get_real_velocity().z).length(), delta)
 
@@ -233,6 +524,8 @@ func _footsteps(delta: float) -> void:
 			Sound.play_any("swim", 3, -7.0)
 	elif _stride > (1.25 if speed < JOG + 0.8 else 1.75):
 		_stride = 0.0
+		if sneaking:
+			return
 		var on_planks: bool = global_position.y > terrain.get_height(global_position.x, global_position.z) + 0.25
 		Sound.play_any("step_wood" if on_planks else "step_grass", 4, -6.0)
 
@@ -241,7 +534,7 @@ func _animate(speed: float, delta: float) -> void:
 	_landed = maxf(_landed - delta, 0.0)
 	# The swim clips pivot at the hips instead of the feet.
 	rig.position.y = lerpf(rig.position.y, 0.84 if _swimming else 0.0, 1.0 - exp(-10.0 * delta))
-	if _work:
+	if _work or _fallen or _swing >= 0.0 or _rolling > 0.0 or _reel > 0.0:
 		return
 	if _swimming:
 		rig.play("Swim_Fwd" if speed > 0.4 else "Swim_Idle")
@@ -249,11 +542,18 @@ func _animate(speed: float, delta: float) -> void:
 		rig.play("Jump")
 	elif _landed > 0.0 and speed < 1.0:
 		rig.play("Jump_Land", 1.5)
+	elif sneaking:
+		if speed > 0.3:
+			rig.play("Crouch_Fwd", speed / 1.5)
+		else:
+			rig.play("Crouch_Idle")
 	elif speed > JOG + 0.8:
 		rig.play("Sprint", speed / SPRINT)
 	elif speed > 2.4:
 		rig.play("Jog_Fwd", speed / JOG)
 	elif speed > 0.3:
 		rig.play("Walk", maxf(speed / 1.6, 0.6))
+	elif armed and (_guarding > 0.0 or _nearest_foe(9.0)):
+		rig.play("Sword_Idle")
 	else:
 		rig.play("Idle")

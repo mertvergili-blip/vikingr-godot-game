@@ -15,6 +15,7 @@ func _next_line() -> String:
 	if not QuestManager.can_turn_in():
 		return quest["ask"]
 	var title := Fame.get_title()
+	Hero.write("%s: Halvard'ın istediğini getirdim." % quest["title"])
 	QuestManager.turn_in()
 	# A new title brings its own, longer fanfare.
 	if Fame.get_title() == title:

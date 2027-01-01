@@ -23,6 +23,19 @@ var _ridge := FastNoiseLite.new()
 var _path_image: Image
 
 
+func _paths() -> Array:
+	return PATHS
+
+
+## Ground where nothing may grow.
+func is_cleared(p: Vector2) -> bool:
+	return p.distance_to(Vector2(28, -10)) < 9.0 or p.distance_to(Vector2(-26, -13)) < 9.0
+
+
+func is_bare(p: Vector2) -> bool:
+	return Rect2(16, 9.6, 11, 8).has_point(p)
+
+
 func _init() -> void:
 	_noise.seed = SEED
 	_noise.frequency = 0.016
@@ -78,7 +91,7 @@ func slope(x: float, z: float) -> float:
 func path_amount(x: float, z: float) -> float:
 	var v := 0.0
 	var p := Vector2(x, z)
-	for s: Array in PATHS:
+	for s: Array in _paths():
 		var q := Geometry2D.get_closest_point_to_segment(p, s[0], s[1])
 		v = maxf(v, 1.0 - smoothstep(s[2] * 0.5, s[2] * 1.5, p.distance_to(q)))
 	return v

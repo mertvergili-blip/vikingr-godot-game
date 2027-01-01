@@ -7,6 +7,7 @@ uniform sampler2D rock_n : hint_normal, filter_linear_mipmap;
 uniform sampler2D noise_tex : filter_linear_mipmap;
 uniform sampler2D path_tex : filter_linear, repeat_disable;
 uniform float path_extent = 64.0;
+global uniform float wetness;
 varying vec3 wpos;
 varying vec3 wnrm;
 
@@ -37,8 +38,10 @@ void fragment() {
 	c = mix(c, sand, beach);
 	c = mix(c, rock * 1.15, steep);
 	c = mix(c, vec3(0.74, 0.78, 0.84), snow);
-	float wet = 1.0 - smoothstep(0.02, 0.3, wpos.y);
+	// Rain darkens the ground and gathers in the trodden paths.
+	float puddle = wetness * smoothstep(0.96, 0.995, wnrm.y) * smoothstep(0.42, 0.62, n2.b + path * 0.22);
+	float wet = max(1.0 - smoothstep(0.02, 0.3, wpos.y), max(wetness * 0.45, puddle));
 	ALBEDO = c * mix(1.0, 0.5, wet);
-	ROUGHNESS = mix(0.95, 0.35, wet);
+	ROUGHNESS = mix(0.95, mix(0.35, 0.08, puddle), wet);
 	SPECULAR = mix(0.15, 0.5, wet);
 }

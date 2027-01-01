@@ -1,0 +1,269 @@
+extends Node3D
+
+## Daily life at home: the hero's house, sleep, the evening fire, the ship
+## and the small stories that wash up in the village.
+
+@export var terrain_path: NodePath
+
+## The room is built high above the village and entered through the door.
+const ROOM := Vector3(0, 240, 0)
+const HOUSE_DOOR := Vector2(-6.6, 4.3)
+const FIRES: Array[Vector2] = [Vector2(15.5, -25.5), Vector2(21.5, 23.0), Vector2(-10.5, -29.5)]
+const BEACH := Vector2(-15.0, 24.5)
+const FIRE_TALES := [
+	"Babam derdi ki deniz borç verir, hediye vermez.", "Bir keresinde buzda yürüyen bir adam gördüm. Ayak izi yoktu.",
+	"Thor'un keçilerini yediğini, ertesi sabah yine dirilttiğini bilir misin?", "Batıda taşları üst üste koyup içinde şarkı söylerler.",
+	"Kış uzun olursa şarkılar kısalır.", "En iyi kürekçi susan kürekçidir.", "İlk akınımda miğferimi ters takmışım. Kimse söylemedi.",
+]
+const DREAMS := {
+	"plain": ["Rüyanda baban ateşi karıştırıyor. Arkasını dönmüyor.", "Rüyanda deniz köyün içinden geçiyor. Kimse ıslanmıyor."],
+	"honor": ["Rüyanda bir meşe görüyorsun. Dallarında tanıdığın herkesin adı asılı."],
+	"shame": ["Rüyanda bir adam su istiyor. Bardağı uzatıyorsun, içi altın dolu."],
+	"raid": ["Rüyanda çan sesi var. Uyanınca da bir süre susmuyor."],
+}
+
+var _terrain: Node
+var _hero: Node3D
+var _stranger: Node3D
+var _tick := 0.0
+var _tale_wait := 3.0
+var _going := false
+
+
+func _ready() -> void:
+	add_to_group("life")
+	_terrain = get_node(terrain_path)
+	_build_room()
+	_build_points()
+	GameClock.set_process(true)
+	if Journey.arriving == "home":
+		_arrive.call_deferred()
+
+
+func _ground(p: Vector2) -> Vector3:
+	return Vector3(p.x, _terrain.get_height(p.x, p.y), p.y)
+
+
+func _point(text: String, at: Vector3, radius: float, action: Callable, time := 0.0, clip := "Interact") -> InteractPoint:
+	var p := InteractPoint.create(text, radius, action, time, clip)
+	add_child(p)
+	p.global_position = at
+	return p
+
+
+func _build_points() -> void:
+	_point("Evine gir", _ground(HOUSE_DOOR), 0.7, _enter)
+	var a := 0.75 + 3 * 1.57
+	var seat := Vector2(cos(a), sin(a)) * 3.1
+	_point("Ateşin başına otur", _ground(seat), 0.8, func() -> void: _hero.sit(_ground(seat) + Vector3.UP * 0.02, atan2(seat.x, seat.y)))
+	var s: float = _terrain.shore_z(3.0)
+	var ship := _point("Yelken aç", Vector3(4.0, 0.62, s + 4.6), 0.9, _ask_sail)
+	ship.available = func() -> bool: return Hero.raids > 0 or (QuestManager.is_active() and QuestManager.current_quest().has("manual"))
+	ship.add_to_group("sail_point")
+	for i in FIRES.size():
+		_dream_fire(i)
+	_sync_people()
+
+
+func _process(delta: float) -> void:
+	_hero = get_tree().get_first_node_in_group("player")
+	_tick -= delta
+	if _tick <= 0.0:
+		_tick = 1.0
+		_sync_people()
+	if _hero.seated:
+		GameClock.rate = 5.0
+		Hero.health = minf(Hero.health + delta * 2.0, Hero.MAX_HEALTH)
+		_tale_wait -= delta
+		if _tale_wait <= 0.0 and GameClock.get_period() == "night":
+			_tale_wait = 7.0
+			var crew: Array = [get_node("../Halvard"), get_node("../Bjorn"), get_node("../Freydis")]
+			Interactable.hud(self).bark(crew.pick_random(), FIRE_TALES.pick_random(), 6.0)
+
+
+# --- Openings -----------------------------------------------------------
+
+func begin_story() -> void:
+	_hero = get_tree().get_first_node_in_group("player")
+	_hero.dress()
+	_hero.place(ROOM + Vector3(-1.5, 0.1, -1.6), PI)
+	await Curtain.close(0.01)
+	_hero.set_enabled(false)
+	await Curtain.tell(["Baban Halfdan sonbaharda denize gömüldü.".replace("Halfdan", Hero.father),
+		"Ardından bir balta bıraktı, bir de boş bir ev.", "Bu köyde seni ailenin adıyla tanıyorlar: {name}, %s." % Hero.full_name().get_slice(", ", 1),
+		"Bugün kendi adını kazanmaya başlıyorsun."])
+	Hero.write("Babamın evinde tek başıma uyandım. Ateş sönmek üzereydi.")
+	_hero.set_enabled(true)
+	await Curtain.open(1.6)
+	Interactable.hud(self).banner("Babanın evi", "Kapıdan çık, Reis Halvard seni bekliyor")
+
+
+func _arrive() -> void:
+	_hero = get_tree().get_first_node_in_group("player")
+	_hero.dress()
+	var s: float = _terrain.shore_z(3.0)
+	_hero.place(Vector3(3, 0.75, s + 3.0), 0.0)
+	var won := Journey.outcome == Journey.Outcome.VICTORY
+	var lines := Journey.settle()
+	if Perks.blessing == "war":
+		Perks.blessing = ""
+	Journey.arriving = ""
+	SaveGame.resume()
+	_hero.set_enabled(false)
+	await Curtain.tell(lines)
+	_hero.set_enabled(true)
+	await Curtain.open(1.5)
+	if won:
+		Sound.play("cheer", -4.0)
+		Interactable.hud(self).banner("Eve dönüş", "Halvard ateşin başında seni bekliyor")
+	else:
+		Interactable.hud(self).banner("Eve dönüş", "Her kürek aynı denizi döver")
+
+
+func _ask_sail() -> void:
+	Interactable.hud(self).converse("sail", "Freydis", "Genç gemici", null)
+
+
+# --- The house ----------------------------------------------------------
+
+func _travel(to: Vector3, yaw: float) -> void:
+	if _going:
+		return
+	_going = true
+	_hero.set_enabled(false)
+	Sound.play("door", -6.0)
+	await Curtain.close(0.35)
+	_hero.place(to, yaw)
+	await Curtain.open(0.45)
+	_hero.set_enabled(true)
+	_going = false
+
+
+func _enter() -> void:
+	_travel(ROOM + Vector3(0, 0.1, 3.3), 0.0)
+
+
+func _leave() -> void:
+	_travel(_ground(HOUSE_DOOR) + Vector3(0, 0.15, 0), -2.0)
+
+
+func _build_room() -> void:
+	var room := Interior.hall()
+	room.position = ROOM
+	add_child(room)
+	_point("Dışarı çık", ROOM + Vector3(0, 0, 4.3), 0.8, _leave)
+	_point("Uyu", ROOM + Vector3(-2.1, 0, -2.6), 0.9, _sleep)
+	_point("Babanın kalkanına bak", ROOM + Vector3(0, 0, -4.1), 0.8, _look_shield)
+
+
+func _look_shield() -> void:
+	var line := "Kenarında üç balta izi var. Üçü de önden."
+	if Hero.raids > 0:
+		line = "Artık onun yanında senin getirdiğin de asılı."
+	Interactable.hud(self).bark(_hero, line, 5.0)
+
+
+func _sleep() -> void:
+	var t := GameClock.time_of_day
+	if t > 0.28 and t < 0.68:
+		Interactable.hud(self).bark(_hero, "Daha güneş tepede. Uyuyamam.")
+		return
+	_hero.set_enabled(false)
+	await Curtain.close(1.0)
+	var robbed: bool = get_node("../Steinar").night_passed()
+	if t > 0.5:
+		GameClock.day += 1
+	GameClock.time_of_day = 0.29
+	Hero.health = Hero.MAX_HEALTH
+	Hero.food = maxf(Hero.food - 18.0, 0.0)
+	var kinds: Array[String] = ["plain"]
+	if Hero.raids > 0:
+		kinds.append("raid")
+	if Hero.honor >= 3:
+		kinds.append("honor")
+	elif Hero.honor <= -2:
+		kinds.append("shame")
+	await Curtain.tell([DREAMS[kinds.pick_random()].pick_random()])
+	SaveGame.save()
+	_hero.set_enabled(true)
+	await Curtain.open(1.4)
+	Interactable.hud(self).banner("Gün %d" % (GameClock.day + 1), "Ambarın kapısı açık kalmış. Steinar!" if robbed else "Yeni bir sabah")
+
+
+# --- Small stories ------------------------------------------------------
+
+func _dream_fire(i: int) -> void:
+	var at := _ground(FIRES[i])
+	var pile := Node3D.new()
+	pile.position = at
+	add_child(pile)
+	var kit := MeshKit.new()
+	for k in 5:
+		var a := TAU * k / 5
+		kit.tube(Mats.textured("bark", Color(0.6, 0.55, 0.5)), [Vector3(cos(a) * 0.6, 0.03, sin(a) * 0.6), Vector3(cos(a) * -0.05, 0.6, sin(a) * -0.05)], [0.09, 0.06], 6)
+	pile.add_child(Mats.instance(kit.commit()))
+	var p := _point("Ateşi yak", at, 0.8, _light.bind(i, pile), 2.2, "Fixing_Kneeling")
+	p.available = func() -> bool: return Hero.has("dream_started") and not Hero.has("fire%d" % i) and GameClock.get_period() == "night"
+	p.add_to_group("dream_fire")
+
+
+func _light(i: int, pile: Node3D) -> void:
+	Hero.flags["fire%d" % i] = true
+	pile.add_child(Structures.flames(Vector3(0, 0.15, 0), 0.9))
+	pile.add_child(Structures.fire_light(Vector3(0, 1.2, 0), 11.0, 1.8))
+	Sound.loop_at("amb_fire", pile, Vector3(0, 1, 0), 14.0, 2.0)
+	Sound.play("bless", -8.0)
+	var lit := 0
+	for k in FIRES.size():
+		lit += 1 if Hero.has("fire%d" % k) else 0
+	if lit == FIRES.size():
+		Hero.flags["dream_lit"] = true
+		Interactable.hud(self).banner("Üç ateş yandı", "Auður taşların yanında bekliyor")
+	else:
+		Interactable.hud(self).toast("Ateş yandı  ·  %d / 3" % lit)
+	SaveGame.request()
+
+
+## Puts people where the hero's choices have left them.
+func _sync_people() -> void:
+	if not SaveGame.active:
+		return
+	if GameClock.day >= 1 and not Hero.has("stranger_done") and _stranger == null and _hero and _hero.global_position.y < 200.0:
+		_wash_ashore()
+	if Hero.has("stranger_done") and is_instance_valid(_stranger) and not Interactable.hud(self).talking():
+		_stranger.queue_free()
+		_stranger = null
+	if Hero.has("stranger_saved") and not has_node("../Kenneth") and not Interactable.hud(self).talking():
+		var k: Node3D = load("res://scenes/npc.tscn").instantiate()
+		k.name = "Kenneth"
+		k.terrain_path = NodePath("../Terrain")
+		k.npc_name = "Kenneth"
+		k.npc_title = "Kıyıya vuran denizci"
+		k.day_zone = Vector3(-4.5, 20.5, 1.2)
+		k.night_zone = Vector3(-4.5, 18.5, 1.0)
+		k.outfit = {"tunic": Color(0.36, 0.32, 0.24), "trim": Color(0.3, 0.27, 0.2), "hair": Color(0.45, 0.2, 0.08), "beard": 0.3}
+		k.dialogue_lines = Array(["Burada herkes bana bakıyor ama kimse taş atmıyor. Bunu sana borçluyum.", "Batıda da yağmur böyle yağar. Aynı yağmur.", "Ağları onarıyorum. Biraz işe yarıyorum."], TYPE_STRING, "", null)
+		get_parent().add_child(k)
+
+
+func _wash_ashore() -> void:
+	var at := _ground(BEACH)
+	_stranger = Node3D.new()
+	_stranger.position = at
+	_stranger.rotation.y = 0.8
+	_stranger.add_to_group("stranger")
+	_stranger.set_meta("head", 0.35)
+	add_child(_stranger)
+	var rig := CharacterRig.new()
+	_stranger.add_child(rig)
+	rig.setup({"tunic": Color(0.36, 0.32, 0.24), "trim": Color(0.3, 0.27, 0.2), "hair": Color(0.45, 0.2, 0.08), "beard": 0.3})
+	rig.anim.play("Death01", 0)
+	rig.anim.seek(2.39, true)
+	rig.anim.pause()
+	var p := _point("Yabancıya yaklaş", at, 1.0, func() -> void:
+		Interactable.hud(self).converse("stranger", "Yabancı", "Kıyıya vuran", _stranger))
+	p.available = func() -> bool: return not Hero.has("stranger_done")
+	p.reparent(_stranger)
+	if not Hero.has("stranger_seen"):
+		Hero.flags["stranger_seen"] = true
+		Interactable.hud(self).toast("Martılar kıyıda bir şeyin üzerinde dönüyor")

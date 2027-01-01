@@ -19,6 +19,9 @@ var _talking := false
 var _line := 0
 var _listener: Node3D
 var _rig := CharacterRig.new()
+## Evening place at the fire as (x, z, yaw); unset for loners.
+@export var seat := Vector3.ZERO
+var _bark_wait := 2.0
 
 
 func _ready() -> void:
@@ -51,12 +54,16 @@ func _pick_target() -> void:
 
 func _process(delta: float) -> void:
 	position.y = _terrain.get_height(position.x, position.z)
+	_maybe_bark(delta)
 	if _talking:
 		var to := _listener.global_position - global_position
 		_turn(Vector2(to.x, to.z), delta)
 		_rig.play("Idle_Talking")
 		if to.length() > 5.0:
 			_end_talk()
+		return
+	if seat != Vector3.ZERO and evening():
+		_go_sit(delta)
 		return
 	var to_target := _target - Vector2(position.x, position.z)
 	if _rest > 0.0:
@@ -72,6 +79,36 @@ func _process(delta: float) -> void:
 		_rig.play("Walk", walk_speed / 1.25)
 	else:
 		_rest = randf_range(3.0, 9.0)
+
+
+static func evening() -> bool:
+	return GameClock.time_of_day > 0.77 and GameClock.time_of_day < 0.96
+
+
+func _go_sit(delta: float) -> void:
+	var to := Vector2(seat.x, seat.y) - Vector2(position.x, position.z)
+	if to.length() > 0.12:
+		var d := to.normalized()
+		position.x += d.x * minf(walk_speed * 1.3 * delta, to.length())
+		position.z += d.y * minf(walk_speed * 1.3 * delta, to.length())
+		_turn(d, delta)
+		_rig.play("Walk", 1.3)
+		return
+	rotation.y = lerp_angle(rotation.y, seat.z, 1.0 - exp(-5.0 * delta))
+	_rig.play("Sitting_Talking" if fmod(Time.get_ticks_msec() * 0.001 + seat.x * 3.0, 11.0) < 5.0 else "Sitting_Idle")
+	_target = Vector2(position.x, position.z)
+	_rest = 0.5
+
+
+## Neighbours speak up when the hero passes.
+func _maybe_bark(delta: float) -> void:
+	_bark_wait -= delta
+	if _bark_wait > 0.0 or _talking or not SaveGame.active or not Tales.BARKS.has(String(name)):
+		return
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	if hero.enabled and hero.global_position.distance_to(global_position) < (7.0 if hero.seated else 4.5) and Story.may_speak():
+		_bark_wait = randf_range(9.0, 16.0) if hero.seated else randf_range(28.0, 50.0)
+		hud(self).bark(self, Story.bark(String(name)))
 
 
 func _turn(d: Vector2, delta: float) -> void:
@@ -98,6 +135,10 @@ func interact(player: Node) -> void:
 		return
 	_talking = true
 	_listener = player
+	var tale := Story.pending(String(name))
+	if tale != "":
+		hud(self).converse(tale, npc_name, npc_title, self, _end_talk)
+		return
 	if not services().is_empty():
 		hud(self).open_panel(self)
 		return

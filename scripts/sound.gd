@@ -5,12 +5,12 @@ extends Node
 
 const DIR := "res://assets/audio/"
 const EFFECTS: Array[String] = [
-	"alarm", "anvil", "bite", "bless", "cast", "catch", "chop0", "chop1", "chop2", "click", "coin", "dig", "fail", "gain", "goat",
-	"harvest", "hover", "jump", "land", "milk", "quest", "rank", "shear", "sheep0", "sheep1", "splash",
+	"alarm", "anvil", "bell", "bite", "bless", "block", "cast", "catch", "cheer", "chop0", "chop1", "chop2", "clang0", "clang1", "click", "coin", "dig", "door", "eat", "fail", "gain", "goat", "grunt",
+	"harvest", "hit0", "hit1", "hover", "jump", "land", "milk", "page", "quest", "rank", "shear", "sheep0", "sheep1", "splash",
 	"step_grass0", "step_grass1", "step_grass2", "step_grass3", "step_wood0", "step_wood1", "step_wood2",
-	"step_wood3", "swim0", "swim1", "swim2", "talk", "tree_fall",
+	"step_wood3", "swim0", "swim1", "swim2", "swing0", "swing1", "talk", "thunder", "tree_fall",
 ]
-const LOOPS: Array[String] = ["music_day", "music_night", "amb_day", "amb_night", "amb_sea", "amb_fire"]
+const LOOPS: Array[String] = ["music_day", "music_night", "amb_day", "amb_night", "amb_sea", "amb_rain", "music_raid", "amb_fire"]
 const VOICES := 12
 const SILENT := -60.0
 ## Music and ambience cross-fade time in seconds.
@@ -20,6 +20,10 @@ var _streams: Dictionary = {}
 var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
 var _beds: Dictionary = {}
+## 0..1, set by the weather.
+var rain := 0.0
+## True once a raid turns into open battle.
+var battle := false
 
 
 func _ready() -> void:
@@ -39,7 +43,7 @@ func _ready() -> void:
 		p.bus = "Effects"
 		add_child(p)
 		_voices.append(p)
-	for bed: String in ["music_day", "music_night", "amb_day", "amb_night", "amb_sea"]:
+	for bed: String in ["music_day", "music_night", "amb_day", "amb_night", "amb_sea", "amb_rain", "music_raid"]:
 		var p := AudioStreamPlayer.new()
 		p.stream = _streams[bed]
 		p.bus = "Music" if bed.begins_with("music") else "Effects"
@@ -81,9 +85,10 @@ func play_at(sound: String, at: Vector3, volume := 0.0) -> void:
 
 func loop_at(sound: String, parent: Node3D, at: Vector3, radius: float, volume := 0.0) -> void:
 	var p := _spatial(sound, radius, volume)
-	parent.add_child(p)
 	p.position = at
-	p.play()
+	# The parent may not be in the tree yet.
+	p.autoplay = true
+	parent.add_child(p)
 
 
 func _spatial(sound: String, radius: float, volume: float) -> AudioStreamPlayer3D:
@@ -99,9 +104,11 @@ func _spatial(sound: String, radius: float, volume: float) -> AudioStreamPlayer3
 
 func _process(delta: float) -> void:
 	var night := GameClock.get_period() == "night"
-	_fade("music_day", SILENT if night else 0.0, delta)
-	_fade("music_night", 0.0 if night else SILENT, delta)
-	_fade("amb_day", SILENT if night else 1.0, delta)
+	_fade("music_day", SILENT if night or battle else 0.0, delta)
+	_fade("music_night", 0.0 if night and not battle else SILENT, delta)
+	_fade("music_raid", 1.0 if battle else SILENT, delta * 3.0)
+	_fade("amb_rain", linear_to_db(maxf(rain, 0.0001)) + 2.0, delta * 2.0)
+	_fade("amb_day", SILENT if night or rain > 0.4 else 1.0, delta)
 	_fade("amb_night", 2.0 if night else SILENT, delta)
 	_fade("amb_sea", _sea_volume(), delta * 4.0)
 
@@ -111,6 +118,8 @@ func _sea_volume() -> float:
 	var cam := get_viewport().get_camera_3d()
 	var terrain := get_tree().get_first_node_in_group("terrain")
 	if cam == null or terrain == null:
+		return SILENT
+	if cam.global_position.y > 200.0:
 		return SILENT
 	var inland: float = terrain.shore_z(cam.global_position.x) - cam.global_position.z
 	return lerpf(-8.0, -32.0, smoothstep(-4.0, 34.0, inland))
