@@ -3,6 +3,10 @@ extends Node3D
 ## Holmgang: a duel with Steinar inside a roped ring, the village watching.
 ## Nobody dies; the first to fall loses fame.
 
+## Once it is settled. When the high seat was at stake and is won, the
+## curtain is still down.
+signal decided(won: bool)
+
 const RING := Vector3(8.8, 12.0, 5.4)
 const WIN_FAME := 25
 const LOSS_FAME := -15
@@ -17,6 +21,7 @@ var _ring := Node3D.new()
 var _places: Dictionary = {}
 var _running := false
 var _over := false
+var _stake := false
 
 
 func _ready() -> void:
@@ -48,9 +53,10 @@ func _build_ring() -> void:
 	add_child(_ring)
 
 
-func begin() -> void:
+func begin(stake := false) -> void:
 	if _running:
 		return
+	_stake = stake
 	_running = true
 	_over = false
 	_hero = get_tree().get_first_node_in_group("player")
@@ -67,7 +73,7 @@ func begin() -> void:
 	var hud := Interactable.hud(self)
 	hud.set_mission("Düello", [["Steinar'ı yere ser", false]])
 	hud.set_goal(null, "")
-	await Curtain.tell(["Dört fındık dalı, bir ip. İçeride iki kişi.", "Köy susmuş, sana bakıyor."])
+	await Curtain.tell(["Sözler bitti. Dört fındık dalı, bir ip.", "İçeriden kim ayakta çıkarsa koltuğa o oturacak."] if stake else ["Dört fındık dalı, bir ip. İçeride iki kişi.", "Köy susmuş, sana bakıyor."])
 	_hero.set_enabled(true)
 	await Curtain.open(1.0)
 	hud.banner("Düello", "Korunmayı vuruş gelirken başlat, sonra bitir")
@@ -166,7 +172,11 @@ func _finish(won: bool) -> void:
 		await Curtain.tell(["Gökyüzü. Sonra Freydis'in yüzü. 'Kalk. Yarın da bir gün.'"])
 	Fame.add_player_fame(WIN_FAME if won else LOSS_FAME)
 	_running = false
+	if _stake and won:
+		decided.emit(true)
+		return
 	SaveGame.save()
 	_hero.set_enabled(true)
 	await Curtain.open(1.2)
-	hud.toast("Düelloyu kazandın  ·  +%d Şöhret" % WIN_FAME if won else "Düelloyu kaybettin  ·  %d Şöhret. Yarın yeniden dene" % LOSS_FAME)
+	hud.toast("Düelloyu kazandın  ·  +%d Şöhret" % WIN_FAME if won else ("Düelloyu kaybettin  ·  %d Şöhret. Meclis üç gün sonra toplanır" if _stake else "Düelloyu kaybettin  ·  %d Şöhret. Yarın yeniden dene") % LOSS_FAME)
+	decided.emit(won)

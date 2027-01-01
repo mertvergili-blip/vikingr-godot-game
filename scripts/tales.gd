@@ -49,6 +49,40 @@ const TREES := {
 		"start": {"t": "Herkes senden söz ediyor, {name}. Sözden sıkıldım. Dört fındık dalı, bir ip, iki silah. Halkadan çıkan kaybeder, düşen daha çok kaybeder.", "c": [
 			["Halkayı kurun. (Düello)", "", {"duel": true}], ["Bugün değil.", "later", {}]]},
 		"later": {"t": "Yarın da burada olacağım. Sen olur musun, bilmem.", "c": [["Görürüz.", "", {}]]}},
+	"halvard_council": {
+		"start": {"t": "Otur yanıma, {name}. Bu kış merdiveni iki kez dinlenerek çıktım. Bir reis merdivende dinlenmez. Koltuğu bırakıyorum. Kime kalacağını meclis söyler, yedi ses. Dördü seni isterse oturursun.", "c": [
+			["Meclisi topla.", "", {"council": true}], ["Kim benden yana?", "count", {}], ["Daha hazır değilim.", "wait", {}]]},
+		"count": {"t": "{votes}", "c": [["Meclisi topla.", "", {"council": true}], ["Önce biraz kapı çalayım.", "wait", {}]]},
+		"wait": {"t": "Acele etme. Ama yaşlı adamın sabrı uzun, ömrü kısadır. Gündüz gel, boynuzu çalarım.", "c": [["Gelirim.", "", {}]]}},
+	"council_open": {
+		"start": {"t": "Beni dinleyin! Kırk kış bu koltukta oturdum. Bugün kalkıyorum. {father}'ın çocuğu {name} karşınızda. Söz senin. Neden sen?", "c": [
+			["[Onur] Babam her kış bu köyü sayardı. Ben de sayacağım. Kimse eksik kalmayacak.", "", {"speech": "honor"}],
+			["[Cesaret] Denizin ötesine gidip döndüm. Kapınıza kim gelirse önce beni bulur.", "", {"speech": "might"}],
+			["[Kurnazlık] Komşularımızın ambarı dolu, bizimki yarım. Kılıç çekmeden dolduracağım.", "", {"speech": "cunning"}]]}},
+	"council_sold": {
+		"start": {"t": "Güzel sözler. Şimdi gerçeği duyun. Bu adam benden 40 altın aldı. Bugün susmak için! Sor bakalım {name}, koltuğu kaça satacak?", "c": [
+			["Aldım. Utanıyorum. Yine de karşınızdayım.", "", {"answer": "owned", "honor": 1, "saga": "Mecliste herkesin önünde Steinar'ın altınını aldığımı söyledim."}],
+			["Yalan! Bir kuruşunu görmedim.", "", {"answer": "denied", "honor": -2}],
+			["O 40 altın burada. Köyün ambarına bırakıyorum.", "", {"answer": "gave", "gold": -40, "fill_store": 20, "saga": "Steinar'ın altınını mecliste ambara bıraktım."}, {"gold": 40}]]}},
+	"council_tricked": {
+		"start": {"t": "Susacaktın! El sıkıştık! 40 altınımı aldın, {name}!", "c": [
+			["Duydunuz. Sessizliğimi satın almaya kalktı.", "", {"answer": "boasted", "cunning": 1, "saga": "Steinar mecliste kendi ağzıyla beni satın almak istediğini söyledi."}],
+			["Altının ambarda, Steinar. Kışın herkes yiyecek.", "", {"answer": "gave", "gold": -40, "fill_store": 20}, {"gold": 40}],
+			["Ne altını?", "", {"answer": "denied", "honor": -1}]]}},
+	"council_refused": {
+		"start": {"t": "Bir çiftçi çocuğu! Ben sizi yıllarca besledim. O ne yaptı? Altınımı çamura attı. Kışın o altınla kaç çocuk doyardı?", "c": [
+			["Köyün sesi satılık değildi. Hâlâ değil.", "", {"answer": "proud", "honor": 1}],
+			["Öyle çok istiyorsan, gel çamurdan al.", "", {"answer": "fierce", "might": 1}],
+			["[Kurnazlık] O altınla neyi satın alacaktın, anlatsana.", "", {"answer": "sly", "cunning": 1}]]}},
+	"council_plain": {
+		"start": {"t": "Bir çiftçi çocuğu! Ben sizi yıllarca besledim. O ne yaptı? Odun taşıdı. Odun taşıyan herkes reis mi olacak?", "c": [
+			["Odunu taşıyan, ocağın kimin için yandığını bilir.", "", {"answer": "calm", "honor": 1}],
+			["Ellerin yumuşak, Steinar. Uzat da köy görsün.", "", {"answer": "fierce", "might": 1}],
+			["[Kurnazlık] Besledin mi? Ambarın anahtarını göster o zaman.", "", {"answer": "sly", "cunning": 1}]]}},
+	"council_lost": {
+		"start": {"t": "Saydınız mı? Yetmedi! Eski yasa ne der? Söz yetmezse halka konuşur. Gel {name}. Ben kazanırsam bir daha bu taşların arasında ağzını açmazsın, üç gün boyunca.", "c": [
+			["Halkayı kurun. Koltuk için.", "", {"answer": "ring"}],
+			["Köyün sözü yeter. Üç gün sonra yine geleceğim.", "", {"answer": "waited", "honor": 1}]]}},
 	"stranger": {
 		"start": {"t": "...su... Lütfen. Gemimiz battı. Ben Kenneth. Denizciyim, savaşçı değil. Beni öldürecek misin?", "c": [
 			["Ona süt ver ve ateşin yanına götür", "help", {"milk": -1, "honor": 2, "fame": 5, "flag": "stranger_done", "also": "stranger_saved", "saga": "Kıyıda yarı ölü bir yabancı buldum. Ona süt ve ateş verdim. Adı Kenneth."}, {"milk": 1}],

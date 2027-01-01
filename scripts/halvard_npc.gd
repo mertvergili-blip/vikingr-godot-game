@@ -18,6 +18,8 @@ func _next_line() -> String:
 		var mind := Folk.remark("Halvard")
 		if mind != "" and _line % 2 == 1:
 			return mind
+		if Hero.has("chief"):
+			return ["Koltuk sert, değil mi? Ben kırk kış alışamadım.", "Sabahları artık geç kalkıyorum. Bunu bana sen verdin, reis.", "Reis dediğin en son yer, en son uyur. Gerisi süs."][_line % 3]
 		return "Sana verdiğim her işi başardın. Meclis toplanınca adını ilk ben anacağım."
 	var quest := QuestManager.current_quest()
 	if not QuestManager.can_turn_in():

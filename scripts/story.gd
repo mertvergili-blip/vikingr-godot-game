@@ -16,6 +16,8 @@ func pending(who: String) -> String:
 				return "halvard_meet"
 			if h.has("met_torstein") and Folk.here("Torstein") and GameClock.day >= 5 and not h.has("theft_on") and h.has("met_halvard") and (not h.has("ulf_lost") or h.has("ulf_home")):
 				return "halvard_theft"
+			if Council.due() and not Errands.news_for(who):
+				return "halvard_council"
 		"Bjorn":
 			if not h.has("met_bjorn"):
 				return "bjorn_meet"
@@ -132,6 +134,8 @@ func rumors() -> Array[String]:
 		out.push_front("Yan iş: " + Errands.title(Errands.job()))
 	if duel_open():
 		out.push_front("Düello: Steinar'ın yanına git ve konuş")
+	for line: String in Council.rumors():
+		out.push_front(line)
 	return out
 
 
@@ -205,6 +209,8 @@ func fill(text: String) -> String:
 	if "{news" in text:
 		var n := Errands.news_line()
 		text = text.replace("{news_from}", Folk.label(n[0])).replace("{news}", n[2])
+	if "{votes}" in text:
+		text = text.replace("{votes}", Council.reckoning())
 	return text.replace("{name}", Hero.hero_name).replace("{nick}", Hero.nick).replace("{father}", Hero.father).replace("{omen}", Rites.omen() if "{omen}" in text else "")
 
 
@@ -247,6 +253,8 @@ func apply(e: Dictionary) -> void:
 			"health": Hero.health = maxf(Hero.health + v, 10.0)
 			"loot": Journey.add_loot(v)
 			"duel": get_tree().call_group.call_deferred("duel", "begin")
+			"speech", "answer": Hero.flags[key] = v
+			"council": get_tree().call_group.call_deferred("council", "convene")
 			"sail": Journey.set_sail.call_deferred()
 			_: Inventory.add(key, v)
 	Hero.changed.emit()
@@ -270,6 +278,11 @@ func bark(who: String) -> String:
 		var line := Folk.remark(who)
 		if line != "":
 			return line
+	if Hero.has("chief") and randf() < 0.3:
+		if who == "Steinar":
+			return ["Reis. Kelime ağzımda ekşiyor.", "Koltuk rahat mı? Alışma."].pick_random()
+		if who != "Halvard":
+			return fill(["Reis {name}.", "Günaydın, reisim." if GameClock.get_period() != "night" else "İyi geceler, reisim.", "Sana oy verdim, pişman etme."].slice(0, 3 if Council.voters().has(who) else 2).pick_random())
 	if GameClock.is_winter() and randf() < 0.5:
 		return ["Ambarda ne kaldı, baktın mı?", "Kar sesi yutuyor.", "Bu kış uzun olacak.", "Odunu idareli yakın."].pick_random()
 	var kinds: Array[String] = ["night" if GameClock.get_period() == "night" else "day"]

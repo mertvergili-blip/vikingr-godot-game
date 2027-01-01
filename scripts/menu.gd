@@ -90,6 +90,12 @@ func close_panel() -> void:
 		_take_control()
 
 
+## After a scene that hid the touch controls.
+func resume_control() -> void:
+	if mode == Mode.PLAYING:
+		_take_control()
+
+
 func _take_control() -> void:
 	mode = Mode.PLAYING
 	_player().set_enabled(true)

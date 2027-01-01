@@ -70,6 +70,8 @@ func outfit() -> Dictionary:
 	o["crest"] = cut == 1
 	o["armor"] = armor()
 	o["woman"] = woman
+	if flags.has("chief"):
+		o["cape"] = Council.CLOAK
 	if pelt:
 		o["pelt"] = true
 	if flags.has("marked_day"):

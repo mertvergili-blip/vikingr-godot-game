@@ -141,7 +141,7 @@ func _process(delta: float) -> void:
 	while _graves < Folk.dead.size():
 		_dig(_graves)
 		_graves += 1
-	if not Folk.untold.is_empty() and _quiet <= 0.0 and not Curtain.is_closed() and not hud.talking():
+	if not Folk.untold.is_empty() and _quiet <= 0.0 and not Curtain.is_closed() and not hud.talking() and not hud.solemn:
 		_quiet = 4.0
 		hud.toast(Folk.untold.pop_front())
 

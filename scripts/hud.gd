@@ -21,6 +21,8 @@ var _fame_text: Label
 var _fame_shown := 0.0
 ## During rites: no errands, no markers.
 var solemn := false
+## Keeps a new title back until the right moment of a scene.
+var hold_title := false
 var _quest_title: Label
 var _quest_rows: VBoxContainer
 var _rumors: VBoxContainer
@@ -59,6 +61,8 @@ var _after_talk: Callable
 
 
 var _hold: VBoxContainer
+var _count: VBoxContainer
+var _caption: VBoxContainer
 var _struggle: VBoxContainer
 var _champion: VBoxContainer
 var _sight := Crosshair.new()
@@ -508,7 +512,7 @@ func _refresh_fame() -> void:
 	if Fame.player_fame != _last_fame:
 		_last_fame = Fame.player_fame
 		_fame_shown = 6.0
-	if Fame.get_title() != _last_title:
+	if Fame.get_title() != _last_title and not hold_title:
 		var rose := Fame.threshold(Fame.get_title()) > Fame.threshold(_last_title)
 		_last_title = Fame.get_title()
 		if rose:
@@ -589,6 +593,53 @@ func set_hold(value: float, title := "", sub := "") -> void:
 	(_hold.get_child(0) as Label).text = title
 	(_hold.get_child(2) as Label).text = sub
 	(_hold.get_node("Bar") as ProgressBar).value = value
+
+
+## A tally along the top, clear of every face.
+func set_count(title: String, value: float) -> void:
+	if is_instance_valid(_count):
+		if title == "":
+			_count.queue_free()
+			_count = null
+			return
+	elif title != "":
+		_count = _center_bar(title, "", 20)
+		(_count.get_node("Bar") as ProgressBar).add_theme_stylebox_override("fill", _gold_fill())
+	else:
+		return
+	(_count.get_child(0) as Label).text = title
+	(_count.get_node("Bar") as ProgressBar).value = value
+
+
+func _gold_fill() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = UI.GOLD
+	return s
+
+
+## Spoken words along the foot of the screen, for scenes with their own camera.
+func caption(who: String, text: String, time: float) -> void:
+	if is_instance_valid(_caption):
+		_caption.queue_free()
+	_caption = VBoxContainer.new()
+	var say := UI.label(text, 26, UI.TEXT)
+	say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for l: Label in [UI.label(who, 22, UI.GOLD, true), say]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_outline(l)
+		_caption.add_child(l)
+	add_child(_caption)
+	UI.clickthrough(_caption)
+	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_caption.offset_left = 220
+	_caption.offset_right = -220
+	_caption.offset_top = -130
+	_caption.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var tw := _caption.create_tween()
+	tw.tween_interval(time)
+	tw.tween_property(_caption, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(_caption.queue_free)
 
 
 ## Name and life of a champion, along the top.

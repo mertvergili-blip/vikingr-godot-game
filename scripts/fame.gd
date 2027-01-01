@@ -29,6 +29,8 @@ func add_steinar_fame(amount: float) -> void:
 
 
 func get_title() -> String:
+	if Hero.has("chief"):
+		return "Reis"
 	var title: String = TITLES[0][1]
 	for entry in TITLES:
 		if player_fame >= entry[0]:
@@ -37,6 +39,9 @@ func get_title() -> String:
 
 
 func threshold(title: String) -> int:
+	# Given by the village, not reached by counting.
+	if title == "Reis":
+		return 1000
 	for entry in TITLES:
 		if entry[1] == title:
 			return entry[0]

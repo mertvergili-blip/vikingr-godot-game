@@ -62,6 +62,8 @@ var cut_t := 0.0
 var _sink := 0.0
 ## Left forearm held out for the falcon.
 var perch := 0.0
+## The right arm straight up, fist closed: a vote, a cheer.
+var hail := 0.0
 
 var _bones: Dictionary = {}
 var _legs: Array = []
@@ -316,6 +318,8 @@ func _adjust() -> void:
 		_swing_round()
 	if perch > 0.01:
 		_bend_arm(_arms[0], _skeleton.get_bone_global_pose(_bones["spine_03"]).origin + Vector3(0.20, -0.09, 0.33), Vector3(0.9, -1.0, -0.3), smoothstep(0.0, 1.0, perch))
+	if hail > 0.01:
+		_bend_arm(_arms[1], _skeleton.get_bone_global_pose(_arms[1][0]).origin + Vector3(-0.10, 0.52, 0.12), Vector3(-1.0, 0.0, -0.4), smoothstep(0.0, 1.0, hail))
 
 
 ## Where the weapon hand is on its way round, 0 straight ahead and positive to

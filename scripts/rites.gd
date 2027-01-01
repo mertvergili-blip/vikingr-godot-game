@@ -315,7 +315,7 @@ func _feast() -> void:
 	Sound.play("cheer", -8.0)
 	hero.set_enabled(true)
 	await Curtain.open(1.2)
-	hud.converse("feast", "Halvard", "Reis", _seats[0] if not _seats.is_empty() else null, func() -> void:
+	hud.converse("feast", "Halvard", "Eski reis" if Hero.has("chief") else "Reis", _seats[0] if not _seats.is_empty() else null, func() -> void:
 		_busy = false
 		Sound.play("cheer", -5.0)
 		Hero.food = 100.0

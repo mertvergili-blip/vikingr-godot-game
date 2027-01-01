@@ -24,6 +24,8 @@ var _rig := CharacterRig.new()
 var _bark_wait := 2.0
 ## While set, stands still and watches this spot (x, z).
 var watching := Vector2.INF
+## Arm up while watching.
+var cheering := false
 var _route := Paths.Route.new()
 ## Place in the children's row as (x, z, yaw), and whether they stand there.
 var _station := Vector3.ZERO
@@ -94,6 +96,7 @@ func _pick_target() -> void:
 
 
 func _process(delta: float) -> void:
+	_rig.hail = move_toward(_rig.hail, 1.0 if cheering else 0.0, delta * 2.6)
 	position.y = _terrain.get_height(position.x, position.z)
 	_notice_hero()
 	if watching.is_finite():
