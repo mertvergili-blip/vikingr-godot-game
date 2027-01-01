@@ -14,6 +14,7 @@ var _terrain: Node
 var _target := Vector2.ZERO
 var _rest := 1.0
 var _t := 0.0
+var _call_in := randf_range(4.0, 25.0)
 var _legs: Array[MeshInstance3D] = []
 var _head: Node3D
 var _fleece: MeshInstance3D
@@ -25,6 +26,7 @@ func _ready() -> void:
 	add_range(0.6)
 	work_clip = "Fixing_Kneeling"
 	work_time = 1.6
+	work_sound = "milk" if goat else "shear"
 	home = Vector2(position.x, position.z)
 	_target = home
 	_t = randf() * 10.0
@@ -80,6 +82,10 @@ func _build() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_cooldown = maxf(_cooldown - delta, 0.0)
+	_call_in -= delta
+	if _call_in <= 0.0:
+		_call_in = randf_range(14.0, 45.0)
+		Sound.play_at("goat" if goat else "sheep%d" % (randi() % 2), global_position, -3.0)
 	prompt_text = ("Süt sağ" if goat else "Yün kırk") if _cooldown <= 0.0 else "Dinleniyor  %d sn" % ceili(_cooldown)
 	var here := Vector2(position.x, position.z)
 	var moving := here.distance_to(_target) > 0.15 and _rest <= 0.0

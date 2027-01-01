@@ -11,6 +11,8 @@ var work_clip := "Interact"
 ## Keep working while the key is held (e.g. chopping).
 var repeats := false
 var uses_axe := false
+## Sound played when the work starts.
+var work_sound := ""
 
 
 func _init() -> void:
@@ -44,4 +46,5 @@ static func hud(node: Node) -> Node:
 
 func gain(resource: String, amount: int) -> void:
 	Inventory.add(resource, amount)
+	Sound.play("gain", -9.0)
 	hud(self).pop_gain(resource, amount, global_position + Vector3.UP * 1.7)

@@ -15,6 +15,8 @@ var _was_locked := false
 var _touch := false
 var _sensitivity := 1.0
 var _invert := false
+var _music := 0.8
+var _effects := 0.9
 
 
 func _ready() -> void:
@@ -24,6 +26,10 @@ func _ready() -> void:
 	if cfg.load(SETTINGS) == OK:
 		_sensitivity = cfg.get_value("controls", "sensitivity", 1.0)
 		_invert = cfg.get_value("controls", "invert_y", false)
+		_music = cfg.get_value("audio", "music", 0.8)
+		_effects = cfg.get_value("audio", "effects", 0.9)
+	Sound.set_volume("Music", _music)
+	Sound.set_volume("Effects", _effects)
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_shade)
 	add_child(_orbit)
@@ -74,6 +80,8 @@ func _apply_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("controls", "sensitivity", _sensitivity)
 	cfg.set_value("controls", "invert_y", _invert)
+	cfg.set_value("audio", "music", _music)
+	cfg.set_value("audio", "effects", _effects)
 	cfg.save(SETTINGS)
 
 
@@ -107,6 +115,23 @@ func _build(title: bool) -> void:
 	play.grab_focus()
 
 
+func _slider(text: String, from: float, to: float, value: float, changed: Callable) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var l := UI.label(text, 18)
+	l.custom_minimum_size.x = 168
+	row.add_child(l)
+	var slider := HSlider.new()
+	slider.min_value = from
+	slider.max_value = to
+	slider.step = 0.05
+	slider.value = value
+	slider.custom_minimum_size = Vector2(220, 26)
+	slider.value_changed.connect(changed)
+	row.add_child(slider)
+	return row
+
+
 func _gap(h: float) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size.y = h
@@ -134,20 +159,14 @@ func _controls_card(title: bool) -> Control:
 			h.add_child(UI.label(row[1], 18))
 			v.add_child(h)
 	if not title:
-		var s := HBoxContainer.new()
-		s.add_theme_constant_override("separation", 12)
-		var name_label := UI.label("Bakış hassasiyeti", 18)
-		name_label.custom_minimum_size.x = 168
-		s.add_child(name_label)
-		var slider := HSlider.new()
-		slider.min_value = 0.3
-		slider.max_value = 2.5
-		slider.step = 0.05
-		slider.value = _sensitivity
-		slider.custom_minimum_size = Vector2(220, 26)
-		slider.value_changed.connect(func(x: float) -> void: _sensitivity = x)
-		s.add_child(slider)
-		v.add_child(s)
+		v.add_child(_slider("Müzik", 0.0, 1.0, _music, func(x: float) -> void:
+			_music = x
+			Sound.set_volume("Music", x)))
+		v.add_child(_slider("Efektler", 0.0, 1.0, _effects, func(x: float) -> void:
+			_effects = x
+			Sound.set_volume("Effects", x)
+			Sound.play("click", -6.0)))
+		v.add_child(_slider("Bakış hassasiyeti", 0.3, 2.5, _sensitivity, func(x: float) -> void: _sensitivity = x))
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 12)
 		var inv_label := UI.label("Dikey bakış", 18)

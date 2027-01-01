@@ -14,7 +14,11 @@ func _next_line() -> String:
 	var quest := QuestManager.current_quest()
 	if not QuestManager.can_turn_in():
 		return quest["ask"]
+	var title := Fame.get_title()
 	QuestManager.turn_in()
+	# A new title brings its own, longer fanfare.
+	if Fame.get_title() == title:
+		Sound.play("quest", -6.0)
 	hud(self).toast("Görev tamamlandı  ·  +%d Şöhret" % quest["fame"])
 	if QuestManager.is_active():
 		return "%s\n%s" % [quest["thanks"], QuestManager.current_quest()["ask"]]

@@ -1,6 +1,6 @@
 # Third-party assets
 
-Everything in `assets/textures/` and `assets/icons/`, and all buildings, trees, rocks
+Everything in `assets/textures/`, `assets/icons/` and `assets/audio/`, and all buildings, trees, rocks
 and props in the game, are original to this project.
 
 Fonts: Cinzel and Alegreya Sans, SIL Open Font License (see `assets/fonts/`).

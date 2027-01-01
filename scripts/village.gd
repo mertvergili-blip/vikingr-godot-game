@@ -54,6 +54,23 @@ func _ready() -> void:
 	_put(Structures.boat(), -7.4, s - 4.6, 0.9)
 	for p: Vector2 in [Vector2(-3.2, -9.2), Vector2(3.2, -9.2), Vector2(1.4, 22), Vector2(-9.5, -1.5), Vector2(10.6, 0.3)]:
 		_torch(p)
+	_sounds()
+
+
+func _sounds() -> void:
+	Sound.loop_at("amb_fire", self, Vector3(0, 2, 0), 16.0, 2.0)
+	Sound.loop_at("amb_fire", self, Vector3(12.9, 2.5, 3.6), 9.0, -5.0)
+	var anvil := Timer.new()
+	anvil.wait_time = 1.1
+	anvil.autostart = true
+	anvil.timeout.connect(_strike_anvil)
+	add_child(anvil)
+
+
+## Björn hammers in bursts while the sun is up.
+func _strike_anvil() -> void:
+	if GameClock.get_period() == "day" and fmod(Time.get_ticks_msec() / 1000.0, 23.0) < 7.0:
+		Sound.play_at("anvil", Vector3(13.5, 2.3, 3.0), -7.0)
 
 
 func _put(n: Node3D, x: float, z: float, yaw: float) -> void:

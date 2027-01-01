@@ -29,6 +29,7 @@ var _landed := 0.0
 var _swimming := false
 var _touch_move := Vector2.ZERO
 var _axe: Node3D
+var _stride := 0.0
 
 @onready var rig: CharacterRig = $Rig
 @onready var pivot: Node3D = $CameraPivot
@@ -103,6 +104,8 @@ func _process(delta: float) -> void:
 func _start_work(target: Interactable) -> void:
 	_work = target
 	_work_t = 0.0
+	if target.work_sound != "":
+		Sound.play(target.work_sound, -4.0)
 	_axe.visible = target.uses_axe
 	rig.replay(target.work_clip, 1.25 if target.uses_axe else 1.0)
 
@@ -152,7 +155,11 @@ func _physics_process(delta: float) -> void:
 	var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, _yaw)
 
 	var on_dock := is_on_floor() and global_position.y > 0.3
+	var was_swimming := _swimming
 	_swimming = terrain.get_height(global_position.x, global_position.z) < -SWIM_DEPTH and global_position.y < FLOAT_Y + 0.35 and not on_dock
+
+	if _swimming and not was_swimming:
+		Sound.play("splash", -5.0)
 
 	var sprinting := enabled and Input.is_action_pressed("sprint") and dir != Vector3.ZERO and not _exhausted and not _swimming
 	stamina = clampf(stamina + delta * (-0.16 if sprinting else 0.22), 0.0, 1.0)
@@ -171,11 +178,14 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 		if enabled and not _work and is_on_floor() and Input.is_action_just_pressed("jump"):
 			velocity.y = JUMP
+			Sound.play("jump", -8.0)
 	var was_air := not is_on_floor()
 	var fall := velocity.y
 	move_and_slide()
 	if was_air and is_on_floor() and fall < -4.0:
 		_landed = 0.18
+		Sound.play("land", -5.0)
+	_footsteps(delta)
 
 	# Invisible edge of the world, and a safety net under it.
 	var r := Vector2(global_position.x, global_position.z)
@@ -191,6 +201,23 @@ func _physics_process(delta: float) -> void:
 	if flat.length() > 0.4:
 		rig.global_rotation.y = lerp_angle(rig.global_rotation.y, atan2(-flat.x, -flat.z), 1.0 - exp(-12.0 * delta))
 	_animate(Vector2(get_real_velocity().x, get_real_velocity().z).length(), delta)
+
+
+## One sound per stride length travelled; planks and ground differ.
+func _footsteps(delta: float) -> void:
+	var speed := Vector2(get_real_velocity().x, get_real_velocity().z).length()
+	if speed < 0.6 or not (is_on_floor() or _swimming):
+		_stride = 0.7
+		return
+	_stride += speed * delta
+	if _swimming:
+		if _stride > 2.0:
+			_stride = 0.0
+			Sound.play_any("swim", 3, -7.0)
+	elif _stride > (1.25 if speed < JOG + 0.8 else 1.75):
+		_stride = 0.0
+		var on_planks: bool = global_position.y > terrain.get_height(global_position.x, global_position.z) + 0.25
+		Sound.play_any("step_wood" if on_planks else "step_grass", 4, -6.0)
 
 
 func _animate(speed: float, delta: float) -> void:

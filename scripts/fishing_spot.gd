@@ -17,6 +17,7 @@ var _t := 0.0
 
 func _ready() -> void:
 	add_to_group("source_fish")
+	work_sound = "cast"
 	add_range(2.2)
 	var kit := MeshKit.new()
 	kit.tube(Mats.flat(Color(0.75, 0.16, 0.1)), [Vector3(0, -0.1, 0), Vector3(0, 0.02, 0), Vector3(0, 0.14, 0)], [0.03, 0.09, 0.02], 8)
@@ -48,8 +49,10 @@ func _process(delta: float) -> void:
 			_left = bite_window
 			_set_state(State.BITE)
 			hud(self).toast("Balık vurdu, çek!")
+			Sound.play("bite", 0.0)
 		else:
 			hud(self).toast("Balık kaçtı!")
+			Sound.play("fail", -7.0)
 			_set_state(State.IDLE)
 
 
@@ -61,7 +64,9 @@ func interact(player: Node) -> void:
 			_set_state(State.WAITING)
 		State.WAITING:
 			hud(self).toast("Çok erken çektin!")
+			Sound.play("fail", -7.0)
 			_set_state(State.IDLE)
 		State.BITE:
+			Sound.play("catch", -4.0)
 			gain("fish", 2 if randf() < 0.25 else 1)
 			_set_state(State.IDLE)

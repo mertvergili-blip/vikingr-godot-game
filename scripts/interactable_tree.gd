@@ -69,6 +69,7 @@ func can_interact() -> bool:
 
 func interact(player: Node) -> void:
 	_hits += 1
+	Sound.play_any("chop", 3, -3.0)
 	var away: Vector3 = (global_position - player.global_position) * Vector3(1, 0, 1)
 	_chips.position = to_local(global_position - away.normalized() * 0.3 + Vector3.UP)
 	_chips.restart()
@@ -81,6 +82,7 @@ func interact(player: Node) -> void:
 	_felled = true
 	prompt_text = ""
 	_trunk.disabled = true
+	Sound.play_at("tree_fall", global_position, -1.0)
 	_stump.visible = true
 	var axis := (global_basis.inverse() * Vector3.UP.cross(away.normalized())).normalized()
 	var start := _tree.basis

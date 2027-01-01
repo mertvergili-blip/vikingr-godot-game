@@ -258,6 +258,7 @@ func _refresh_fame() -> void:
 	if Fame.get_title() != _last_title:
 		_last_title = Fame.get_title()
 		toast("Yeni unvan: %s" % _last_title)
+		Sound.play("rank", -5.0)
 
 
 func _refresh_quest() -> void:
@@ -326,6 +327,7 @@ func show_dialogue(speaker: String, role: String, text: String) -> void:
 	_line.text = text
 	_line.visible_ratio = 0.0
 	_dialogue.visible = true
+	Sound.play("talk", -9.0)
 	create_tween().tween_property(_line, "visible_ratio", 1.0, text.length() * 0.018)
 
 

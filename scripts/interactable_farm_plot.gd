@@ -54,8 +54,12 @@ func _refresh() -> void:
 	_crop.scale.y = lerpf(0.12, 1.0, _grown)
 	(_crop.material_override as ShaderMaterial).set_shader_parameter("tint", Color(0.36, 0.62, 0.32).lerp(Color(0.92, 0.86, 0.76), smoothstep(0.55, 1.0, _grown)))
 	match _state:
-		State.EMPTY: prompt_text = "Buğday ek"
-		State.READY: prompt_text = "Hasat et"
+		State.EMPTY:
+			prompt_text = "Buğday ek"
+			work_sound = "dig"
+		State.READY:
+			prompt_text = "Hasat et"
+			work_sound = "harvest"
 		_: prompt_text = "Büyüyor  %%%d" % int(_grown * 100)
 
 
