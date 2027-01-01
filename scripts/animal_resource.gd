@@ -1,42 +1,109 @@
-extends Area3D
+extends Interactable
 
-## Generic periodic-yield animal (sheep/goat/etc): interact for a resource,
-## then it needs cooldown_time before it can be used again.
+## Grazing sheep or goat that yields wool/milk, then needs time to recover.
 
-@export var resource_type: String = "wool"
-@export var yield_amount: int = 1
-@export var cooldown_time: float = 25.0
-@export var action_label: String = "Yün Kırk"
-@export var body_color: Color = Color.WHITE
+@export var resource_type := "wool"
+@export var cooldown_time := 25.0
+@export var goat := false
+@export var terrain_path: NodePath
+@export var home := Vector2.ZERO
+@export var roam := 2.6
 
-@onready var cooldown_timer: Timer = $CooldownTimer
-@onready var body_mesh: MeshInstance3D = $Body
-
-var _on_cooldown: bool = false
-
-var prompt_text: String:
-	get:
-		return "Hazırlanıyor..." if _on_cooldown else "[E] %s" % action_label
+var _cooldown := 0.0
+var _terrain: Node
+var _target := Vector2.ZERO
+var _rest := 1.0
+var _t := 0.0
+var _legs: Array[MeshInstance3D] = []
+var _head: Node3D
+var _fleece: MeshInstance3D
 
 
 func _ready() -> void:
-	add_to_group("interactable")
-	cooldown_timer.one_shot = true
-	cooldown_timer.timeout.connect(_on_cooldown_done)
+	_terrain = get_node(terrain_path)
+	add_to_group("source_" + resource_type)
+	add_range(0.6)
+	work_clip = "Fixing_Kneeling"
+	work_time = 1.6
+	home = Vector2(position.x, position.z)
+	_target = home
+	_t = randf() * 10.0
+	_build()
 
-	var material := StandardMaterial3D.new()
-	material.albedo_color = body_color
-	body_mesh.material_override = material
+
+func _ball(mat: Material, at: Vector3, size: Vector3, parent: Node3D) -> MeshInstance3D:
+	var s := SphereMesh.new()
+	s.radius = 0.5
+	s.height = 1.0
+	s.radial_segments = 14
+	s.rings = 8
+	s.material = mat
+	var mi := Mats.instance(s)
+	mi.position = at
+	mi.scale = size
+	parent.add_child(mi)
+	return mi
+
+
+func _build() -> void:
+	var coat := Mats.textured("cloth", Color(0.5, 0.38, 0.28), 3.0) if goat else Mats.textured("cloth", Color(1.15, 1.1, 0.98), 3.0)
+	var skin := Mats.flat(Color(0.34, 0.25, 0.19)) if goat else Mats.flat(Color(0.14, 0.12, 0.11))
+	_fleece = _ball(coat, Vector3(0, 0.66, 0), Vector3(0.46, 0.46, 0.95) if goat else Vector3(0.62, 0.58, 1.02), self)
+	if not goat:
+		for i in 9:
+			_ball(coat, Vector3(sin(i * 2.4) * 0.2, 0.72 + cos(i * 1.9) * 0.1, -0.36 + i * 0.09), Vector3.ONE * 0.36, self)
+	_ball(coat, Vector3(0, 0.72, 0.52), Vector3(0.14, 0.2, 0.14), self)
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			var kit := MeshKit.new()
+			kit.tube(skin, [Vector3(0, 0, 0), Vector3(0, -0.25, 0.01), Vector3(0, -0.5, 0)], [0.07, 0.045, 0.045], 7)
+			var leg := Mats.instance(kit.commit())
+			leg.position = Vector3(x * 0.16, 0.5, z * 0.32)
+			add_child(leg)
+			_legs.append(leg)
+	_head = Node3D.new()
+	_head.position = Vector3(0, 0.84, -0.46)
+	add_child(_head)
+	_ball(coat if goat else skin, Vector3(0, 0.03, -0.1), Vector3(0.2, 0.23, 0.38), _head)
+	_ball(skin, Vector3(0, -0.02, -0.25), Vector3(0.13, 0.13, 0.14), _head)
+	for s: float in [-1.0, 1.0]:
+		_ball(skin, Vector3(s * 0.14, 0.07, 0.0), Vector3(0.16, 0.05, 0.08), _head)
+		_ball(Mats.flat(Color(0.02, 0.02, 0.02), 0.2), Vector3(s * 0.085, 0.07, -0.16), Vector3.ONE * 0.035, _head)
+		if goat:
+			var kit := MeshKit.new()
+			kit.tube(Mats.flat(Color(0.55, 0.5, 0.42)), [Vector3(s * 0.05, 0.12, -0.03), Vector3(s * 0.08, 0.27, 0.03), Vector3(s * 0.12, 0.34, 0.16)], [0.03, 0.022, 0.006], 6)
+			_head.add_child(Mats.instance(kit.commit()))
+	if goat:
+		_ball(coat, Vector3(0, -0.13, -0.2), Vector3(0.06, 0.18, 0.06), _head)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	_cooldown = maxf(_cooldown - delta, 0.0)
+	prompt_text = ("Süt sağ" if goat else "Yün kırk") if _cooldown <= 0.0 else "Dinleniyor  %d sn" % ceili(_cooldown)
+	var here := Vector2(position.x, position.z)
+	var moving := here.distance_to(_target) > 0.15 and _rest <= 0.0
+	if moving:
+		var d := here.direction_to(_target)
+		here += d * delta * 0.55
+		rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.y), delta * 3.0)
+	else:
+		_rest -= delta
+		if _rest <= -0.01 and here.distance_to(_target) <= 0.15:
+			_rest = randf_range(3.0, 9.0)
+			_target = home + Vector2.from_angle(randf() * TAU) * randf() * roam
+	position = Vector3(here.x, _terrain.get_height(here.x, here.y), here.y)
+	for i in 4:
+		_legs[i].rotation.x = sin(_t * 7.0 + (PI if i in [1, 2] else 0.0)) * 0.45 if moving else 0.0
+	var graze := 0.95 if not moving and sin(_t * 0.5) > -0.2 else 0.0
+	_head.rotation.x = lerpf(_head.rotation.x, -graze, delta * 2.0)
+
+
+func can_interact() -> bool:
+	return _cooldown <= 0.0
 
 
 func interact(_player: Node) -> void:
-	if _on_cooldown:
-		return
-	Inventory.add(resource_type, yield_amount)
-	_on_cooldown = true
-	cooldown_timer.wait_time = cooldown_time
-	cooldown_timer.start()
-
-
-func _on_cooldown_done() -> void:
-	_on_cooldown = false
+	_cooldown = cooldown_time
+	_rest = 2.0
+	gain(resource_type, 1)

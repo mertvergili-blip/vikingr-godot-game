@@ -1,0 +1,101 @@
+extends CanvasLayer
+
+## Phone/tablet controls: drag left half to move, right half to look.
+
+const R := 74.0
+
+var _on := false
+var _move_id := -1
+var _look_id := -1
+var _origin := Vector2.ZERO
+var _canvas := Control.new()
+var _stick := Vector2.ZERO
+var _buttons := {}
+
+
+func _ready() -> void:
+	add_to_group("touch_controls")
+	visible = false
+	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.draw.connect(_draw_controls)
+	add_child(_canvas)
+
+
+func set_playing(on: bool) -> void:
+	_on = on
+	visible = on
+	_release()
+
+
+func _release() -> void:
+	_move_id = -1
+	_look_id = -1
+	_stick = Vector2.ZERO
+	for a: String in _buttons.values():
+		Input.action_release(a)
+	_buttons.clear()
+	get_tree().call_group("player", "touch_move", Vector2.ZERO)
+
+
+func _spots() -> Dictionary:
+	var s := _canvas.size
+	return {"interact": [s - Vector2(112, 128), 58.0, "Kullan"], "jump": [s - Vector2(238, 84), 42.0, "Zıpla"], "sprint": [s - Vector2(94, 252), 42.0, "Koş"], "pause": [Vector2(s.x * 0.5, 40), 26.0, "II"]}
+
+
+func _input(event: InputEvent) -> void:
+	if not _on:
+		return
+	var touch := event as InputEventScreenTouch
+	if touch:
+		if touch.pressed:
+			for a: String in _spots():
+				if touch.position.distance_to(_spots()[a][0]) < _spots()[a][1] * 1.15:
+					_buttons[touch.index] = a
+					_press(a, true)
+					return
+			if touch.position.x < _canvas.size.x * 0.45 and _move_id < 0:
+				_move_id = touch.index
+				_origin = touch.position
+			elif _look_id < 0:
+				_look_id = touch.index
+		else:
+			if _buttons.has(touch.index):
+				_press(_buttons[touch.index], false)
+				_buttons.erase(touch.index)
+			if touch.index == _move_id:
+				_move_id = -1
+				_stick = Vector2.ZERO
+				get_tree().call_group("player", "touch_move", _stick)
+			if touch.index == _look_id:
+				_look_id = -1
+	var drag := event as InputEventScreenDrag
+	if drag:
+		if drag.index == _move_id:
+			_stick = ((drag.position - _origin) / R).limit_length(1.0)
+			get_tree().call_group("player", "touch_move", _stick if _stick.length() > 0.15 else Vector2.ZERO)
+		elif drag.index == _look_id:
+			get_tree().call_group("player", "look", drag.relative * 1.7)
+	_canvas.queue_redraw()
+
+
+func _press(action: String, down: bool) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _draw_controls() -> void:
+	var c := _origin if _move_id >= 0 else Vector2(140, _canvas.size.y - 140)
+	_canvas.draw_circle(c, R, Color(0, 0, 0, 0.28))
+	_canvas.draw_arc(c, R, 0, TAU, 40, Color(UI.GOLD, 0.5), 2.0, true)
+	_canvas.draw_circle(c + _stick * R, 30, Color(UI.TEXT, 0.55))
+	var font: Font = load("res://assets/fonts/AlegreyaSans-Bold.ttf")
+	for a: String in _spots():
+		var s: Array = _spots()[a]
+		var held: bool = a in _buttons.values()
+		_canvas.draw_circle(s[0], s[1], Color(0.45, 0.13, 0.09, 0.8) if held else Color(0, 0, 0, 0.4))
+		_canvas.draw_arc(s[0], s[1], 0, TAU, 36, Color(UI.GOLD, 0.6), 2.0, true)
+		var w := font.get_string_size(s[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		_canvas.draw_string(font, s[0] + Vector2(-w * 0.5, 7), s[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, UI.TEXT)

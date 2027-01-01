@@ -1,225 +1,151 @@
-[gd_scene load_steps=27 format=3]
+[gd_scene load_steps=16 format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="1"]
-[ext_resource type="Script" path="res://scripts/terrain.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/day_night_cycle.gd" id="3"]
-[ext_resource type="Script" path="res://scripts/vegetation.gd" id="4"]
-[ext_resource type="Script" path="res://scripts/snap_to_terrain.gd" id="5"]
-[ext_resource type="PackedScene" path="res://assets/kenney/survival/tent.glb" id="6"]
-[ext_resource type="PackedScene" path="res://assets/kenney/survival/campfire-pit.glb" id="7"]
-[ext_resource type="PackedScene" path="res://assets/kenney/survival/box.glb" id="8"]
-[ext_resource type="PackedScene" path="res://assets/kenney/survival/barrel.glb" id="9"]
-[ext_resource type="PackedScene" path="res://assets/kenney/survival/chest.glb" id="10"]
-[ext_resource type="PackedScene" path="res://assets/kenney/survival/fence.glb" id="11"]
-[ext_resource type="PackedScene" path="res://assets/kenney/survival/bedroll.glb" id="12"]
-[ext_resource type="PackedScene" path="res://scenes/farm_plot.tscn" id="13"]
-[ext_resource type="PackedScene" path="res://scenes/resource_tree.tscn" id="14"]
-[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="15"]
-[ext_resource type="PackedScene" path="res://assets/kenney/retro_fantasy/dock-side.glb" id="16"]
-[ext_resource type="PackedScene" path="res://assets/kenney/retro_fantasy/dock-corner.glb" id="17"]
-[ext_resource type="PackedScene" path="res://scenes/fishing_spot.tscn" id="18"]
-[ext_resource type="PackedScene" path="res://scenes/animal_resource.tscn" id="19"]
-[ext_resource type="PackedScene" path="res://scenes/npc.tscn" id="20"]
-[ext_resource type="PackedScene" path="res://assets/kenney/survival/workbench-anvil.glb" id="21"]
-[ext_resource type="Script" path="res://scripts/halvard_npc.gd" id="22"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="player"]
+[ext_resource type="Script" path="res://scripts/terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://scripts/day_night_cycle.gd" id="sun"]
+[ext_resource type="Script" path="res://scripts/vegetation.gd" id="vegetation"]
+[ext_resource type="Script" path="res://scripts/village.gd" id="village"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="hud"]
+[ext_resource type="Script" path="res://scripts/menu.gd" id="menu"]
+[ext_resource type="Script" path="res://scripts/touch_controls.gd" id="touch"]
+[ext_resource type="PackedScene" path="res://scenes/farm_plot.tscn" id="farm"]
+[ext_resource type="PackedScene" path="res://scenes/fishing_spot.tscn" id="fishing"]
+[ext_resource type="PackedScene" path="res://scenes/animal_resource.tscn" id="animal"]
+[ext_resource type="PackedScene" path="res://scenes/npc.tscn" id="npc"]
+[ext_resource type="Script" path="res://scripts/halvard_npc.gd" id="halvard"]
 
-[sub_resource type="PlaneMesh" id="PlaneMesh_ocean"]
-size = Vector2(3000, 3000)
-
-[sub_resource type="StandardMaterial3D" id="Material_ocean"]
-albedo_color = Color(0.16, 0.32, 0.38, 0.85)
-roughness = 0.05
-metallic = 0.3
-transparency = 1
-
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_1"]
-sky_top_color = Color(0.36, 0.46, 0.6, 1)
-sky_horizon_color = Color(0.68, 0.71, 0.71, 1)
-ground_bottom_color = Color(0.2, 0.22, 0.2, 1)
-ground_horizon_color = Color(0.68, 0.71, 0.71, 1)
-
-[sub_resource type="Sky" id="Sky_1"]
-sky_material = SubResource("ProceduralSkyMaterial_1")
-
-[sub_resource type="Environment" id="Environment_1"]
-background_mode = 2
-sky = SubResource("Sky_1")
-ambient_light_source = 3
-ambient_light_sky_contribution = 1.0
-tonemap_mode = 3
+[sub_resource type="Environment" id="Env"]
+background_mode = 1
+ambient_light_source = 2
+reflected_light_source = 1
+tonemap_mode = 2
+tonemap_exposure = 1.1
 fog_enabled = true
-fog_light_color = Color(0.65, 0.7, 0.68, 1)
-fog_density = 0.004
-fog_aerial_perspective = 0.5
-fog_sky_affect = 0.25
+fog_density = 0.0038
+fog_sky_affect = 0.0
 
 [node name="Main" type="Node3D"]
 
-[node name="HUD" parent="." instance=ExtResource("15")]
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("hud")
+
+[node name="TouchControls" type="CanvasLayer" parent="."]
+layer = 2
+script = ExtResource("touch")
+
+[node name="Menu" type="CanvasLayer" parent="."]
+layer = 5
+script = ExtResource("menu")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("Environment_1")
-
-[node name="Sun" type="DirectionalLight3D" parent="."]
-shadow_enabled = true
-script = ExtResource("3")
+environment = SubResource("Env")
 
 [node name="Terrain" type="StaticBody3D" parent="."]
-script = ExtResource("2")
+script = ExtResource("terrain")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Terrain"]
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Terrain"]
 
-[node name="Ocean" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.6, 0)
-mesh = SubResource("PlaneMesh_ocean")
-surface_material_override/0 = SubResource("Material_ocean")
+[node name="Sun" type="DirectionalLight3D" parent="."]
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.4
+directional_shadow_mode = 1
+directional_shadow_split_1 = 0.22
+directional_shadow_max_distance = 75.0
+script = ExtResource("sun")
+environment_path = NodePath("../WorldEnvironment")
 
-[node name="FishingSpot" parent="." instance=ExtResource("18")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.6, 29)
+[node name="FishingSpot" parent="." instance=ExtResource("fishing")]
+
+[node name="Village" type="Node3D" parent="."]
+script = ExtResource("village")
+terrain_path = NodePath("../Terrain")
 
 [node name="Vegetation" type="Node3D" parent="."]
-script = ExtResource("4")
+script = ExtResource("vegetation")
 terrain_path = NodePath("../Terrain")
 
-[node name="Camp" type="Node3D" parent="."]
-script = ExtResource("5")
+[node name="Farm1" parent="." instance=ExtResource("farm")]
+position = Vector3(18.0, 1.35, 13.6)
+
+[node name="Farm2" parent="." instance=ExtResource("farm")]
+position = Vector3(21.6, 1.35, 13.6)
+
+[node name="Farm3" parent="." instance=ExtResource("farm")]
+position = Vector3(25.2, 1.35, 13.6)
+
+[node name="Sheep1" parent="." instance=ExtResource("animal")]
+position = Vector3(-15, 0, 16)
 terrain_path = NodePath("../Terrain")
+roam = 1.6
 
-[node name="Tent" parent="Camp" instance=ExtResource("6")]
-transform = Transform3D(0.809017, 0, 0.587785, 0, 1, 0, -0.587785, 0, 0.809017, -3.5, 0, 3)
-
-[node name="Campfire" parent="Camp" instance=ExtResource("7")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 4)
-
-[node name="Bedroll" parent="Camp" instance=ExtResource("12")]
-transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -2.5, 0, 5.5)
-
-[node name="Chest" parent="Camp" instance=ExtResource("10")]
-transform = Transform3D(0.7071, 0, 0.7071, 0, 1, 0, -0.7071, 0, 0.7071, 3, 0, 2.5)
-
-[node name="Box" parent="Camp" instance=ExtResource("8")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 0, 3.4)
-
-[node name="Barrel" parent="Camp" instance=ExtResource("9")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0, 1.5)
-
-[node name="FenceA" parent="Camp" instance=ExtResource("11")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 6.5)
-
-[node name="FenceB" parent="Camp" instance=ExtResource("11")]
-transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 1, 0, 6.5)
-
-[node name="Gathering" type="Node3D" parent="."]
-script = ExtResource("5")
+[node name="Sheep2" parent="." instance=ExtResource("animal")]
+position = Vector3(-17.5, 0, 17.5)
 terrain_path = NodePath("../Terrain")
+roam = 1.6
 
-[node name="FarmPlot" parent="Gathering" instance=ExtResource("13")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 2)
+[node name="Sheep3" parent="." instance=ExtResource("animal")]
+position = Vector3(-14, 0, 18)
+terrain_path = NodePath("../Terrain")
+roam = 1.6
 
-[node name="Tree1" parent="Gathering" instance=ExtResource("14")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0, -2)
-
-[node name="Tree2" parent="Gathering" instance=ExtResource("14")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, 4)
-
-[node name="Tree3" parent="Gathering" instance=ExtResource("14")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0, -6)
-
-[node name="DockPlank1" parent="Gathering" instance=ExtResource("16")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 20)
-
-[node name="DockPlank2" parent="Gathering" instance=ExtResource("16")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 22)
-
-[node name="DockPlank3" parent="Gathering" instance=ExtResource("16")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 24)
-
-[node name="DockEnd" parent="Gathering" instance=ExtResource("17")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 26)
-
-[node name="PenFenceNorth" parent="Gathering" instance=ExtResource("11")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 7.5)
-
-[node name="PenFenceSouth" parent="Gathering" instance=ExtResource("11")]
-transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, -6, 0, 12.5)
-
-[node name="PenFenceWest" parent="Gathering" instance=ExtResource("11")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -8.5, 0, 10)
-
-[node name="PenFenceEast" parent="Gathering" instance=ExtResource("11")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -3.5, 0, 10)
-
-[node name="Sheep" parent="Gathering" instance=ExtResource("19")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 9)
-resource_type = "wool"
-yield_amount = 1
-cooldown_time = 25.0
-action_label = "Yün Kırk"
-body_color = Color(0.93, 0.93, 0.88, 1)
-
-[node name="Goat" parent="Gathering" instance=ExtResource("19")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 11)
+[node name="Goat1" parent="." instance=ExtResource("animal")]
+position = Vector3(-17, 0, 15.2)
+terrain_path = NodePath("../Terrain")
+roam = 1.6
 resource_type = "milk"
-yield_amount = 1
+goat = true
 cooldown_time = 20.0
-action_label = "Süt Sağ"
-body_color = Color(0.55, 0.45, 0.35, 1)
 
-[node name="Anvil" parent="Gathering" instance=ExtResource("21")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 1)
-
-[node name="Halvard" parent="." instance=ExtResource("20")]
-script = ExtResource("22")
-position = Vector3(0, 0, 3)
+[node name="Halvard" parent="." instance=ExtResource("npc")]
+script = ExtResource("halvard")
 terrain_path = NodePath("../Terrain")
 npc_name = "Reis Halvard"
-dialogue_lines = ["Köyümüze hoş geldin, genç. Bir gün büyük işler başaracaksın.", "Şöhretini artırmak istiyorsan bana gel."]
-day_zone_center = Vector3(0, 0, 3)
-day_zone_radius = 5.0
-night_zone_center = Vector3(-3.5, 0, 3)
-night_zone_radius = 1.5
+npc_title = "Köyün reisi"
+dialogue_lines = Array[String](["..."])
+day_zone = Vector3(0, -6.5, 1.6)
+night_zone = Vector3(0, -6.5, 1.0)
+outfit = {"tunic": Color(0.42, 0.10, 0.08, 1), "trim": Color(0.78, 0.60, 0.26, 1), "hair": Color(0.55, 0.53, 0.50, 1), "beard": 1.5, "long_hair": true, "fur": true, "cape": Color(0.20, 0.13, 0.10, 1)}
 
-[node name="Bjorn" parent="." instance=ExtResource("20")]
-position = Vector3(4, 0, 1)
+[node name="Bjorn" parent="." instance=ExtResource("npc")]
 terrain_path = NodePath("../Terrain")
 npc_name = "Björn"
-dialogue_lines = ["Demirci Björn benim. Baltan köreldiyse bana uğra.", "Reis Adayı olunca sana kılıç dövebilirim."]
-day_zone_center = Vector3(4, 0, 1)
-day_zone_radius = 3.0
-night_zone_center = Vector3(4, 0, 1)
-night_zone_radius = 1.5
+npc_title = "Demirci"
+dialogue_lines = Array[String](["Körük yansın, çekiç konuşsun. Başka lafa gerek yok.", "İyi bir balta, iyi bir dosttan uzun yaşar."])
+day_zone = Vector3(10.2, 1.6, 1.1)
+night_zone = Vector3(8.5, -1.5, 1.0)
+outfit = {"tunic": Color(0.33, 0.28, 0.22, 1), "trim": Color(0.2, 0.15, 0.1, 1), "hair": Color(0.16, 0.10, 0.07, 1), "beard": 1.3, "apron": true}
 
-[node name="Audur" parent="." instance=ExtResource("20")]
-position = Vector3(0, 0, 0)
+[node name="Audur" parent="." instance=ExtResource("npc")]
 terrain_path = NodePath("../Terrain")
 npc_name = "Auður"
-dialogue_lines = ["Dikilitaşlar bize atalarımızın yolunu gösterir.", "Auður'a adak sun, kutsanasın.", "Steinar'ın gözlerinde kurnazlık var... dikkatli ol."]
-day_zone_center = Vector3(0, 0, 0)
-day_zone_radius = 4.0
-night_zone_center = Vector3(0, 0, 0)
-night_zone_radius = 2.0
+build = Vector3(0.86, 0.94, 0.88)
+npc_title = "Kâhin"
+dialogue_lines = Array[String](["Taşlar senden önce buradaydı. Senden sonra da burada olacaklar.", "Rüyamda bir kurt gördüm. Köyün içindeydi.", "Steinar gülümserken gözlerine bak. Gülmüyorlar."])
+day_zone = Vector3(27.2, -7.6, 1.3)
+night_zone = Vector3(27.2, -7.6, 0.8)
+outfit = {"tunic": Color(0.22, 0.20, 0.30, 1), "trim": Color(0.55, 0.52, 0.45, 1), "hair": Color(0.72, 0.70, 0.66, 1), "beard": 0.0, "hood": true, "long_hair": true, "cape": Color(0.15, 0.14, 0.21, 1)}
 
-[node name="Steinar" parent="." instance=ExtResource("20")]
-position = Vector3(20, 0, -15)
+[node name="Steinar" parent="." instance=ExtResource("npc")]
 terrain_path = NodePath("../Terrain")
 npc_name = "Steinar"
-dialogue_lines = ["Bir gün reis ben olacağım, sen değil.", "Şöhretin benimkini geçemez, çiftçi."]
-day_zone_center = Vector3(20, 0, -15)
-day_zone_radius = 8.0
-night_zone_center = Vector3(20, 0, -15)
-night_zone_radius = 3.0
+npc_title = "Reislik peşinde"
+dialogue_lines = Array[String](["Halvard yaşlandı. Köyün güçlü bir kola ihtiyacı var. Benimkine.", "Odun taşıyarak reis olunmaz, çiftçi."])
+day_zone = Vector3(-22, -7.5, 2.0)
+night_zone = Vector3(-24.5, -12.5, 1.0)
+outfit = {"tunic": Color(0.13, 0.14, 0.15, 1), "trim": Color(0.45, 0.45, 0.47, 1), "hair": Color(0.10, 0.08, 0.07, 1), "beard": 0.8, "helmet": true, "fur": true}
 
-[node name="Freydis" parent="." instance=ExtResource("20")]
-position = Vector3(3, 0, 15)
+[node name="Freydis" parent="." instance=ExtResource("npc")]
 terrain_path = NodePath("../Terrain")
 npc_name = "Freydis"
-dialogue_lines = ["Denizi seviyorum ama tek başıma açılmaya korkuyorum.", "Bana güvenini kazandırırsan, birlikte akına çıkarız."]
-day_zone_center = Vector3(3, 0, 15)
-day_zone_radius = 5.0
-night_zone_center = Vector3(3, 0, 15)
-night_zone_radius = 2.0
+build = Vector3(0.86, 0.94, 0.88)
+npc_title = "Genç gemici"
+dialogue_lines = Array[String](["Bu gemi daha iyi denizler gördü. Ben de göreceğim.", "Rüzgâr batıdan eserse balık bol olur."])
+day_zone = Vector3(0.5, 19.5, 1.8)
+night_zone = Vector3(-2.5, 5.5, 1.0)
+outfit = {"tunic": Color(0.16, 0.33, 0.33, 1), "trim": Color(0.80, 0.70, 0.45, 1), "hair": Color(0.72, 0.48, 0.20, 1), "beard": 0.0, "long_hair": true}
 
-[node name="Player" parent="." instance=ExtResource("1")]
-position = Vector3(0, 3, 5)
+[node name="Player" parent="." instance=ExtResource("player")]
+position = Vector3(0.6, 2, 7.5)

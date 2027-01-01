@@ -1,0 +1,136 @@
+class_name Flora
+
+## Procedural tree, rock and grass meshes, built once and shared.
+
+static var _meshes: Dictionary = {}
+
+
+static func conifer(variant: int) -> ArrayMesh:
+	var key := "conifer%d" % variant
+	if _meshes.has(key):
+		return _meshes[key]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 40 + variant
+	var kit := MeshKit.new()
+	var h: float = [8.5, 7.0, 10.5][variant]
+	var spread: float = [2.3, 2.1, 2.5][variant]
+	kit.tube(Mats.textured("bark"), [Vector3(0, -0.4, 0), Vector3(0, 0.3, 0), Vector3(0.05, h * 0.5, 0), Vector3(0, h * 0.96, 0)], [0.34, 0.23, 0.14, 0.02], 7, 0.3)
+	var leaf := Mats.foliage("conifer.png", Color(1.25, 1.35, 1.1), 0.07)
+	var whorls := 15
+	for i in whorls:
+		var t := float(i) / (whorls - 1)
+		var y := lerpf(h * 0.24, h * 0.95, pow(t, 0.9))
+		var length := spread * pow(1.0 - t, 0.8) + 0.45
+		var count := 7 if t < 0.6 else 5
+		for k in count:
+			var a := TAU * k / count + i * 0.9 + rng.randf_range(-0.2, 0.2)
+			var l := length * rng.randf_range(0.82, 1.12)
+			var out := Vector3(cos(a), lerpf(-0.42, 0.25, t), sin(a)).normalized()
+			_card(kit, leaf, Vector3(0, y, 0), out, l, l * 0.72, lerpf(0.62, 1.1, t), 1.0)
+	_card(kit, leaf, Vector3(0, h * 0.88, 0), Vector3(0.02, 1, 0), 1.2, 0.6, 1.1, 1.0)
+	_meshes[key] = kit.commit()
+	return _meshes[key]
+
+
+## Branch card split lengthwise along its spine, so it reads from every side.
+static func _card(kit: MeshKit, mat: Material, at: Vector3, dir: Vector3, l: float, w: float, shade: float, sway: float) -> void:
+	var side := dir.cross(Vector3.UP)
+	side = side.normalized() if side.length() > 0.1 else Vector3.RIGHT
+	var up := side.cross(dir)
+	var tip := at + dir * l
+	var n := (Vector3(at.x + dir.x, 0, at.z + dir.z).normalized() + Vector3.UP * 0.9).normalized()
+	for s: float in [-1.0, 1.0]:
+		var drop := side * s * w * 0.5 - up * w * 0.16
+		var c := Color(shade, shade, shade, sway)
+		kit.quad(mat, [at, tip, tip + drop, at + drop], [Vector2(0.5, 1), Vector2(0.5, 0), Vector2(0.5 + s * 0.5, 0), Vector2(0.5 + s * 0.5, 1)], c, n)
+
+
+static func birch() -> ArrayMesh:
+	if _meshes.has("birch"):
+		return _meshes["birch"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var kit := MeshKit.new()
+	var bark := Mats.textured("bark", Color(2.6, 2.6, 2.5))
+	kit.tube(bark, [Vector3(0, -0.4, 0), Vector3(0.05, 1.5, 0), Vector3(0.2, 3.6, 0.1), Vector3(0.1, 6.0, 0)], [0.2, 0.15, 0.11, 0.03], 7, 0.3)
+	var leaf := Mats.foliage("leaves.png", Color(1.15, 1.1, 0.8), 0.1)
+	for i in 46:
+		var a := rng.randf() * TAU
+		var t := rng.randf()
+		var r := sin(clampf(t, 0.08, 0.95) * PI) * 1.5 * sqrt(rng.randf())
+		var c := Vector3(0.15 + cos(a) * r, 2.5 + t * 4.3, sin(a) * r)
+		if i < 7:
+			kit.tube(bark, [Vector3(0.12, c.y - 0.9, 0.05), c], [0.05, 0.015], 4)
+		var b := Basis.from_euler(Vector3(rng.randf_range(-0.9, 0.9), rng.randf() * TAU, rng.randf() * TAU))
+		var s := rng.randf_range(0.65, 1.05)
+		var n := (c - Vector3(0.15, 3.6, 0)).normalized()
+		var sh := lerpf(0.65, 1.15, t)
+		kit.quad(leaf, [c + b * Vector3(-s, -s, 0), c + b * Vector3(-s, s, 0), c + b * Vector3(s, s, 0), c + b * Vector3(s, -s, 0)], [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)], Color(sh, sh, sh, 1.0), (n + Vector3.UP * 0.5).normalized())
+	_meshes["birch"] = kit.commit()
+	return _meshes["birch"]
+
+
+static func tree_mesh(kind: int) -> ArrayMesh:
+	return birch() if kind == 3 else conifer(kind)
+
+
+static func rock(variant: int, squash := Vector3(1.0, 0.7, 1.0)) -> ArrayMesh:
+	var key := "rock%d%s" % [variant, squash]
+	if _meshes.has(key):
+		return _meshes[key]
+	var noise := FastNoiseLite.new()
+	noise.seed = variant * 31 + 7
+	noise.frequency = 0.75
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.0
+	sphere.height = 2.0
+	sphere.radial_segments = 14
+	sphere.rings = 8
+	var arr := sphere.get_mesh_arrays()
+	var src: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for i: int in arr[Mesh.ARRAY_INDEX]:
+		var v := src[i]
+		v *= 1.0 + noise.get_noise_3dv(v) * 0.75
+		st.add_vertex(Vector3(snappedf(v.x, 0.16), v.y, snappedf(v.z, 0.16)) * squash)
+	st.generate_normals()
+	st.set_material(Mats.textured("rock", Color(0.72, 0.72, 0.70), 0.45, true))
+	_meshes[key] = st.commit()
+	return _meshes[key]
+
+
+## Crossed upright quads (grass tufts, wheat).
+static func tuft(file: String, size: float, tint: Color, sway := 0.1) -> ArrayMesh:
+	var key := "%s%s%s" % [file, size, tint]
+	if _meshes.has(key):
+		return _meshes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(Mats.foliage(file, tint, sway))
+	for k in 2:
+		var side := Vector3(cos(k * PI * 0.5), 0, sin(k * PI * 0.5)) * size * 0.5
+		var p := [-side, -side + Vector3.UP * size, side + Vector3.UP * size, side]
+		var uv := [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)]
+		for i: int in [0, 1, 2, 0, 2, 3]:
+			var top := i == 1 or i == 2
+			var s := 1.15 if top else 0.55
+			st.set_normal(Vector3.UP)
+			st.set_uv(uv[i])
+			st.set_color(Color(s, s, s, 1.0 if top else 0.0))
+			st.add_vertex(p[i])
+	_meshes[key] = st.commit()
+	return _meshes[key]
+
+
+static func multimesh(mesh: Mesh, xforms: Array) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	for i in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	return mi

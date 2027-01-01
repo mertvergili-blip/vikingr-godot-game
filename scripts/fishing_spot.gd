@@ -1,35 +1,67 @@
-extends Area3D
+extends Interactable
 
-## Simple fishing minigame: press E to cast, wait a randomized bite time,
-## then a fish is added automatically.
+## Fishing: cast, wait for the bite, then pull within the reaction window.
 
-@export var min_wait: float = 3.0
-@export var max_wait: float = 6.0
+enum State { IDLE, WAITING, BITE }
 
-@onready var wait_timer: Timer = $WaitTimer
+@export var min_wait := 2.0
+@export var max_wait := 5.0
+@export var bite_window := 1.4
 
-enum State { IDLE, WAITING }
-var _state: State = State.IDLE
-
-var prompt_text: String:
-	get:
-		return "Balık bekleniyor..." if _state == State.WAITING else "[E] Balık Tut"
+var _state := State.IDLE
+var _left := 0.0
+var _player: Node3D
+var _float: MeshInstance3D
+var _t := 0.0
 
 
 func _ready() -> void:
-	add_to_group("interactable")
-	wait_timer.one_shot = true
-	wait_timer.timeout.connect(_on_bite)
+	add_to_group("source_fish")
+	add_range(2.2)
+	var kit := MeshKit.new()
+	kit.tube(Mats.flat(Color(0.75, 0.16, 0.1)), [Vector3(0, -0.1, 0), Vector3(0, 0.02, 0), Vector3(0, 0.14, 0)], [0.03, 0.09, 0.02], 8)
+	_float = Mats.instance(kit.commit())
+	_float.visible = false
+	add_child(_float)
+	_set_state(State.IDLE)
 
 
-func interact(_player: Node) -> void:
-	if _state != State.IDLE:
+func _set_state(s: State) -> void:
+	_state = s
+	_float.visible = s != State.IDLE
+	work_time = 0.7 if s == State.IDLE else 0.0
+	prompt_text = {State.IDLE: "Olta at", State.WAITING: "Bekle…", State.BITE: "ÇEK!"}[s]
+
+
+func _process(delta: float) -> void:
+	if _state == State.IDLE:
 		return
-	_state = State.WAITING
-	wait_timer.wait_time = randf_range(min_wait, max_wait)
-	wait_timer.start()
+	_t += delta
+	_float.position = Vector3(0, -global_position.y + sin(_t * 2.2) * 0.04, 3.6)
+	if _state == State.BITE:
+		_float.position.y -= 0.12 + absf(sin(_t * 14.0)) * 0.1
+	_left -= delta
+	if _player and _player.global_position.distance_to(global_position) > 4.0:
+		_set_state(State.IDLE)
+	elif _left <= 0.0:
+		if _state == State.WAITING:
+			_left = bite_window
+			_set_state(State.BITE)
+			hud(self).toast("Balık vurdu, çek!")
+		else:
+			hud(self).toast("Balık kaçtı!")
+			_set_state(State.IDLE)
 
 
-func _on_bite() -> void:
-	Inventory.add("fish", 1)
-	_state = State.IDLE
+func interact(player: Node) -> void:
+	_player = player
+	match _state:
+		State.IDLE:
+			_left = randf_range(min_wait, max_wait)
+			_set_state(State.WAITING)
+		State.WAITING:
+			hud(self).toast("Çok erken çektin!")
+			_set_state(State.IDLE)
+		State.BITE:
+			gain("fish", 2 if randf() < 0.25 else 1)
+			_set_state(State.IDLE)

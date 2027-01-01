@@ -1,42 +1,106 @@
-extends Area3D
+extends Interactable
 
-## Choppable tree: yields wood, swaps to a stump visual, and regrows after
-## respawn_time seconds.
+## Choppable tree: several axe blows, falls over, leaves a stump, regrows.
 
-@export var yield_amount: int = 5
-@export var respawn_time: float = 30.0
+@export var kind := 0
+@export var size := 1.0
+@export var hits_needed := 4
+@export var yield_amount := 5
+@export var respawn_time := 90.0
 
-@onready var tree_model: Node3D = $TreeModel
-@onready var stump_model: Node3D = $StumpModel
-@onready var respawn_timer: Timer = $RespawnTimer
-
-var prompt_text: String = "[E] Ağacı Kes"
-var _chopped: bool = false
+var _hits := 0
+var _felled := false
+var _tree: MeshInstance3D
+var _stump: MeshInstance3D
+var _chips: CPUParticles3D
+var _trunk: CollisionShape3D
 
 
 func _ready() -> void:
-	add_to_group("interactable")
-	stump_model.visible = false
-	respawn_timer.wait_time = respawn_time
-	respawn_timer.one_shot = true
-	respawn_timer.timeout.connect(_on_respawn)
+	prompt_text = "Ağacı kes"
+	work_time = 0.72
+	work_clip = "Sword_Attack"
+	repeats = true
+	uses_axe = true
+	add_to_group("source_wood")
+	add_range(0.7)
+
+	_tree = Mats.instance(Flora.tree_mesh(kind))
+	_tree.scale = Vector3.ONE * size
+	add_child(_tree)
+	var kit := MeshKit.new()
+	kit.tube(Mats.textured("bark"), [Vector3(0, -0.3, 0), Vector3(0, 0.42, 0)], [0.3 * size, 0.23 * size], 9, 0.3)
+	kit.tube(Mats.textured("planks", Color(1.9, 1.6, 1.25)), [Vector3(0, 0.42, 0), Vector3(0, 0.425, 0)], [0.23 * size, 0.005], 9)
+	_stump = Mats.instance(kit.commit())
+	_stump.visible = false
+	add_child(_stump)
+
+	var body := StaticBody3D.new()
+	_trunk = CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.28
+	cyl.height = 4.0
+	_trunk.shape = cyl
+	_trunk.position.y = 2.0
+	body.add_child(_trunk)
+	add_child(body)
+
+	_chips = CPUParticles3D.new()
+	_chips.emitting = false
+	_chips.one_shot = true
+	_chips.explosiveness = 0.95
+	_chips.amount = 12
+	_chips.lifetime = 0.8
+	_chips.direction = Vector3.UP
+	_chips.spread = 75.0
+	_chips.initial_velocity_min = 1.8
+	_chips.initial_velocity_max = 3.6
+	var chip := BoxMesh.new()
+	chip.size = Vector3(0.09, 0.025, 0.05)
+	chip.material = Mats.flat(Color(0.66, 0.48, 0.29))
+	_chips.mesh = chip
+	_chips.position.y = 1.0
+	add_child(_chips)
 
 
 func can_interact() -> bool:
-	return not _chopped
+	return not _felled
 
 
-func interact(_player: Node) -> void:
-	if _chopped:
+func interact(player: Node) -> void:
+	_hits += 1
+	var away: Vector3 = (global_position - player.global_position) * Vector3(1, 0, 1)
+	_chips.position = to_local(global_position - away.normalized() * 0.3 + Vector3.UP)
+	_chips.restart()
+	if _hits < hits_needed:
+		var tw := create_tween()
+		tw.tween_property(_tree, "rotation:z", 0.035, 0.06)
+		tw.tween_property(_tree, "rotation:z", -0.02, 0.09)
+		tw.tween_property(_tree, "rotation:z", 0.0, 0.14)
 		return
-	Inventory.add("wood", yield_amount)
-	_chopped = true
-	tree_model.visible = false
-	stump_model.visible = true
-	respawn_timer.start()
+	_felled = true
+	prompt_text = ""
+	_trunk.disabled = true
+	_stump.visible = true
+	var axis := (global_basis.inverse() * Vector3.UP.cross(away.normalized())).normalized()
+	var start := _tree.basis
+	var fall := create_tween()
+	fall.tween_method(func(a: float) -> void: _tree.basis = Basis(axis, a) * start, 0.0, PI * 0.49, 1.25).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	fall.tween_callback(gain.bind("wood", yield_amount))
+	fall.tween_interval(1.2)
+	fall.tween_property(_tree, "position:y", -1.6, 1.0)
+	fall.tween_callback(_tree.hide)
+	get_tree().create_timer(respawn_time, false).timeout.connect(_regrow)
 
 
-func _on_respawn() -> void:
-	_chopped = false
-	tree_model.visible = true
-	stump_model.visible = false
+func _regrow() -> void:
+	_hits = 0
+	_felled = false
+	prompt_text = "Ağacı kes"
+	_trunk.disabled = false
+	_stump.visible = false
+	_tree.position.y = 0.0
+	_tree.basis = Basis()
+	_tree.scale = Vector3.ONE * 0.1
+	_tree.visible = true
+	create_tween().tween_property(_tree, "scale", Vector3.ONE * size, 2.5).set_ease(Tween.EASE_OUT)

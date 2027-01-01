@@ -36,5 +36,13 @@ func get_title() -> String:
 	return title
 
 
+## Fame needed for the next title (or the last threshold reached).
+func next_goal() -> int:
+	for entry in TITLES:
+		if player_fame < entry[0]:
+			return entry[0]
+	return maxi(TITLES[-1][0], player_fame)
+
+
 func _process(delta: float) -> void:
 	add_steinar_fame(STEINAR_FAME_PER_DAY / GameClock.day_length_seconds * delta)

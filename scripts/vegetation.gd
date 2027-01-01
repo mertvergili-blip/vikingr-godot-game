@@ -1,97 +1,123 @@
 extends Node3D
 
-## Scatters CC0 Kenney Nature Kit props across the terrain, avoiding the
-## flattened clearing near the origin where the village/spawn sits.
+## Forest, boulders and grass. Trees near the village are choppable
+## ResourceTree scenes; the forest further out is instanced scenery.
 
 @export var terrain_path: NodePath
-@export var random_seed: int = 7
+@export var random_seed := 7
 
-const TREE_SCENES := [
-	"res://assets/kenney/nature/tree_pineTallA.glb",
-	"res://assets/kenney/nature/tree_pineTallB.glb",
-	"res://assets/kenney/nature/tree_pineTallC.glb",
-	"res://assets/kenney/nature/tree_pineRoundA.glb",
-	"res://assets/kenney/nature/tree_pineRoundB.glb",
-	"res://assets/kenney/nature/tree_pineRoundC.glb",
-	"res://assets/kenney/nature/tree_default.glb",
-	"res://assets/kenney/nature/tree_oak.glb",
-]
-const ROCK_SCENES := [
-	"res://assets/kenney/nature/rock_largeA.glb",
-	"res://assets/kenney/nature/rock_largeC.glb",
-	"res://assets/kenney/nature/rock_largeE.glb",
-	"res://assets/kenney/nature/rock_tallB.glb",
-	"res://assets/kenney/nature/rock_tallF.glb",
-	"res://assets/kenney/nature/stone_smallA.glb",
-	"res://assets/kenney/nature/stone_smallC.glb",
-]
-const UNDERGROWTH_SCENES := [
-	"res://assets/kenney/nature/plant_bush.glb",
-	"res://assets/kenney/nature/plant_bushSmall.glb",
-	"res://assets/kenney/nature/flower_purpleA.glb",
-	"res://assets/kenney/nature/flower_redB.glb",
-	"res://assets/kenney/nature/flower_yellowC.glb",
-	"res://assets/kenney/nature/grass_leafs.glb",
-]
-const STANDING_STONE_SCENE := "res://assets/kenney/nature/stone_tallD.glb"
-
-@export var tree_count: int = 70
-@export var rock_count: int = 30
-@export var undergrowth_count: int = 45
-@export var standing_stone_count: int = 6
-@export var standing_stone_radius: float = 6.0
+const ResourceTree := preload("res://scenes/resource_tree.tscn")
+const GRASS_RADIUS := 78.0
+const CHUNK := 18.0
+const FIELDS := Rect2(16, 9.6, 11, 8)
 
 var _rng := RandomNumberGenerator.new()
+var _terrain: Node
+var _body := StaticBody3D.new()
 
 
 func _ready() -> void:
 	_rng.seed = random_seed
-	var terrain: Node = get_node(terrain_path)
+	_terrain = get_node(terrain_path)
+	add_child(_body)
+	_plant_trees()
+	_place_rocks()
+	_grow_grass()
 
-	_scatter(terrain, TREE_SCENES, tree_count, 0.8, 1.3)
-	_scatter(terrain, ROCK_SCENES, rock_count, 0.6, 1.4)
-	_scatter(terrain, UNDERGROWTH_SCENES, undergrowth_count, 0.8, 1.2)
-	_place_standing_stones(terrain)
+
+func _point(r_min: float, r_max: float) -> Vector2:
+	var a := _rng.randf() * TAU
+	return Vector2(cos(a), sin(a)) * sqrt(lerpf(r_min * r_min, r_max * r_max, _rng.randf()))
 
 
-func _random_point(terrain: Node) -> Vector2:
-	var half: float = terrain.terrain_size * 0.5
-	var clearing_radius: float = half * terrain.clearing_radius_ratio
-	var x: float
-	var z: float
-	var attempts := 0
-	while attempts < 50:
-		x = _rng.randf_range(-half, half)
-		z = _rng.randf_range(-half, half)
-		attempts += 1
-		if Vector2(x, z).length() <= clearing_radius * 1.6:
+func _plant_trees() -> void:
+	var placed: Array[Vector2] = []
+	var far := [[], [], [], []]
+	var near := 0
+	var want := 520
+	for i in 4000:
+		if placed.size() >= want:
+			break
+		var p := _point(31.0, 62.0) if near < 46 else _point(50.0, 165.0)
+		var y: float = _terrain.get_height(p.x, p.y)
+		if y < 1.4 or y > 34.0 or _terrain.slope(p.x, p.y) > 0.75 or _terrain.path_amount(p.x, p.y) > 0.01:
 			continue
-		if terrain.get_height(x, z) < 0.3:
+		if p.distance_to(Vector2(28, -10)) < 9.0 or p.distance_to(Vector2(-26, -13)) < 9.0:
 			continue
-		break
-	return Vector2(x, z)
+		if placed.any(func(q: Vector2) -> bool: return q.distance_squared_to(p) < 12.0):
+			continue
+		placed.append(p)
+		var kind := 3 if _rng.randf() < 0.16 and y < 14.0 else _rng.randi() % 3
+		var size := _rng.randf_range(0.75, 1.25)
+		if near < 46:
+			near += 1
+			var tree := ResourceTree.instantiate()
+			tree.kind = kind
+			tree.size = size
+			tree.position = Vector3(p.x, y, p.y)
+			tree.rotation.y = _rng.randf() * TAU
+			add_child(tree)
+			continue
+		far[kind].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(p.x, y, p.y)))
+		if p.length() < 100.0:
+			var cs := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.3
+			cyl.height = 4.0
+			cs.shape = cyl
+			cs.position = Vector3(p.x, y + 2.0, p.y)
+			_body.add_child(cs)
+	for kind in 4:
+		var forest := Flora.multimesh(Flora.tree_mesh(kind), far[kind])
+		# Mostly beyond shadow range; skipping them halves the triangle count.
+		forest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(forest)
 
 
-func _scatter(terrain: Node, scene_paths: Array, count: int, min_scale: float, max_scale: float) -> void:
-	for i in count:
-		var point := _random_point(terrain)
-		var scene_path: String = scene_paths[_rng.randi_range(0, scene_paths.size() - 1)]
-		var packed: PackedScene = load(scene_path)
-		var instance: Node3D = packed.instantiate()
-		add_child(instance)
-		instance.position = Vector3(point.x, terrain.get_height(point.x, point.y), point.y)
-		instance.rotate_y(_rng.randf_range(0.0, TAU))
-		var s := _rng.randf_range(min_scale, max_scale)
-		instance.scale = Vector3(s, s, s)
+func _place_rocks() -> void:
+	var sets := [[], [], []]
+	for i in 260:
+		var p := _point(25.0, 150.0)
+		var y: float = _terrain.get_height(p.x, p.y)
+		if y < -1.5 or _terrain.path_amount(p.x, p.y) > 0.0:
+			continue
+		var s := _rng.randf_range(0.25, 0.9) if p.length() < 45.0 else _rng.randf_range(0.5, 2.4)
+		sets[i % 3].append(Transform3D(Basis.from_euler(Vector3(_rng.randf_range(-0.2, 0.2), _rng.randf() * TAU, 0)).scaled(Vector3.ONE * s), Vector3(p.x, y - s * 0.1, p.y)))
+		if s > 0.6 and p.length() < 100.0:
+			var cs := CollisionShape3D.new()
+			var sp := SphereShape3D.new()
+			sp.radius = s * 0.85
+			cs.shape = sp
+			cs.position = Vector3(p.x, y, p.y)
+			_body.add_child(cs)
+	for v in 3:
+		add_child(Flora.multimesh(Flora.rock(v), sets[v]))
 
 
-func _place_standing_stones(terrain: Node) -> void:
-	var packed: PackedScene = load(STANDING_STONE_SCENE)
-	for i in standing_stone_count:
-		var angle := (TAU / standing_stone_count) * i
-		var x := cos(angle) * standing_stone_radius
-		var z := sin(angle) * standing_stone_radius
-		var instance: Node3D = packed.instantiate()
-		add_child(instance)
-		instance.position = Vector3(x, terrain.get_height(x, z), z)
-		instance.rotation = Vector3(_rng.randf_range(-0.05, 0.05), angle, _rng.randf_range(-0.05, 0.05))
+func _grow_grass() -> void:
+	var chunks: Dictionary = {}
+	for i in 21000:
+		var p := _point(0.0, GRASS_RADIUS)
+		if _rng.randf() < smoothstep(25.0, GRASS_RADIUS, p.length()) * 0.3:
+			continue
+		if _terrain.path_amount(p.x, p.y) > 0.25 or _terrain.slope(p.x, p.y) > 0.6:
+			continue
+		if FIELDS.has_point(p):
+			continue
+		var y: float = _terrain.get_height(p.x, p.y)
+		if y < 1.05:
+			continue
+		var key := Vector2i((p / CHUNK).floor())
+		if not chunks.has(key):
+			chunks[key] = []
+		var s := _rng.randf_range(0.6, 1.35)
+		chunks[key].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.7, 1.2), s)), Vector3(p.x, y - 0.04, p.y)))
+	var mesh := Flora.tuft("tuft.png", 0.62, Color(0.44, 0.52, 0.36))
+	for key: Vector2i in chunks:
+		var origin := Vector3((key.x + 0.5) * CHUNK, 0, (key.y + 0.5) * CHUNK)
+		var list: Array = chunks[key].map(func(t: Transform3D) -> Transform3D: return Transform3D(t.basis, t.origin - origin))
+		var mi := Flora.multimesh(mesh, list)
+		mi.position = origin
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 58.0
+		add_child(mi)

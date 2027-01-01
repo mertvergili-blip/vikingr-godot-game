@@ -1,36 +1,62 @@
-extends Area3D
+extends Interactable
 
-## Simple farm plot: plant (free) -> grows over grow_time seconds -> harvest
-## yields wheat and resets the plot to empty.
+## Farm plot: sow -> grows -> harvest.
 
 enum State { EMPTY, GROWING, READY }
 
-@export var grow_time: float = 45.0
-@export var yield_amount: int = 8
+@export var grow_time := 40.0
+@export var yield_amount := 8
 
-@onready var growing_crop: Node3D = $GrowingCrop
-@onready var ready_crop: Node3D = $ReadyCrop
-@onready var grow_timer: Timer = $GrowTimer
-
-var _state: State = State.EMPTY
-
-var prompt_text: String:
-	get:
-		match _state:
-			State.EMPTY:
-				return "[E] Buğday Ek"
-			State.READY:
-				return "[E] Hasat Et"
-			_:
-				return ""
+var _state := State.EMPTY
+var _grown := 0.0
+var _crop: MultiMeshInstance3D
+const W := 3.4
+const L := 7.0
 
 
 func _ready() -> void:
-	add_to_group("interactable")
-	growing_crop.visible = false
-	ready_crop.visible = false
-	grow_timer.one_shot = true
-	grow_timer.timeout.connect(_on_grown)
+	add_to_group("source_wheat")
+	work_clip = "Fixing_Kneeling"
+	work_time = 1.5
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(W, 2, L)
+	cs.shape = shape
+	add_child(cs)
+
+	var kit := MeshKit.new()
+	for i in 5:
+		var x := -W * 0.5 + 0.34 + i * 0.68
+		kit.tube(Mats.textured("dirt", Color(0.75, 0.68, 0.62)), [Vector3(x, -0.12, -L * 0.5), Vector3(x, -0.06, -L * 0.5 + 0.3), Vector3(x, -0.06, L * 0.5 - 0.3), Vector3(x, -0.12, L * 0.5)], [0.05, 0.3, 0.3, 0.05], 10, 0.5)
+	add_child(Mats.instance(kit.commit()))
+
+	var xf: Array = []
+	for i in 5:
+		for k in 13:
+			var at := Vector3(-W * 0.5 + 0.34 + i * 0.68 + sin(k * 9.1 + i) * 0.08, 0.14, -L * 0.5 + 0.5 + k * 0.5)
+			xf.append(Transform3D(Basis(Vector3.UP, k * 2.4 + i).scaled(Vector3.ONE * (0.9 + 0.2 * sin(k * 3.7 + i * 5.0))), at))
+	_crop = Flora.multimesh(Flora.tuft("wheat.png", 1.15, Color.WHITE, 0.09), xf)
+	_crop.material_override = Mats.foliage("wheat.png", Color.WHITE, 0.09).duplicate()
+	add_child(_crop)
+	_refresh()
+
+
+func _process(delta: float) -> void:
+	if _state == State.GROWING:
+		_grown = minf(_grown + delta / grow_time, 1.0)
+		if _grown >= 1.0:
+			_state = State.READY
+		_refresh()
+
+
+func _refresh() -> void:
+	_crop.visible = _state != State.EMPTY
+	_crop.scale.y = lerpf(0.12, 1.0, _grown)
+	(_crop.material_override as ShaderMaterial).set_shader_parameter("tint", Color(0.36, 0.62, 0.32).lerp(Color(0.92, 0.86, 0.76), smoothstep(0.55, 1.0, _grown)))
+	match _state:
+		State.EMPTY: prompt_text = "Buğday ek"
+		State.READY: prompt_text = "Hasat et"
+		_: prompt_text = "Büyüyor  %%%d" % int(_grown * 100)
 
 
 func can_interact() -> bool:
@@ -38,19 +64,10 @@ func can_interact() -> bool:
 
 
 func interact(_player: Node) -> void:
-	match _state:
-		State.EMPTY:
-			_state = State.GROWING
-			growing_crop.visible = true
-			grow_timer.wait_time = grow_time
-			grow_timer.start()
-		State.READY:
-			Inventory.add("wheat", yield_amount)
-			_state = State.EMPTY
-			ready_crop.visible = false
-
-
-func _on_grown() -> void:
-	_state = State.READY
-	growing_crop.visible = false
-	ready_crop.visible = true
+	if _state == State.EMPTY:
+		_state = State.GROWING
+		_grown = 0.0
+	elif _state == State.READY:
+		_state = State.EMPTY
+		gain("wheat", yield_amount)
+	_refresh()

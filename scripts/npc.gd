@@ -1,116 +1,99 @@
-extends Area3D
+extends Interactable
 
-## Generic NPC: wanders within a day zone or a (usually smaller/different)
-## night zone depending on GameClock.get_period(), and shows a line of
-## dialogue through the HUD when talked to. Talking pauses wandering.
+## Villager: wanders inside a day or night zone and talks through the HUD.
 
-@export var npc_name: String = "NPC"
+@export var npc_name := "NPC"
+@export var npc_title := ""
 @export var dialogue_lines: Array[String] = ["Selam, gezgin."]
 @export var terrain_path: NodePath
-@export var day_zone_center: Vector3 = Vector3.ZERO
-@export var day_zone_radius: float = 6.0
-@export var night_zone_center: Vector3 = Vector3.ZERO
-@export var night_zone_radius: float = 3.0
-@export var walk_speed: float = 1.6
-@export var wander_interval: float = 6.0
-
-@onready var anim_player: AnimationPlayer = AnimHelper.find_animation_player(self)
-@onready var wander_timer: Timer = $WanderTimer
+@export var day_zone := Vector3(0, 0, 3)
+@export var night_zone := Vector3(0, 0, 2)
+@export var walk_speed := 1.25
+@export var outfit: Dictionary = {}
+@export var build := Vector3.ONE
 
 var _terrain: Node
-var _target: Vector2
-var _talking: bool = false
-var _line_index: int = 0
-var _hud: CanvasLayer
-var _current_anim: String = ""
-
-var prompt_text: String:
-	get:
-		return "[E] Kapat" if _talking else "[E] Konuş"
+var _target := Vector2.ZERO
+var _rest := 0.0
+var _talking := false
+var _line := 0
+var _listener: Node3D
+var _rig := CharacterRig.new()
 
 
 func _ready() -> void:
-	add_to_group("interactable")
-	$NameLabel.text = npc_name
 	_terrain = get_node(terrain_path)
-	var hud_nodes := get_tree().get_nodes_in_group("hud")
-	if not hud_nodes.is_empty():
-		_hud = hud_nodes[0]
+	add_range(0.5)
+	add_child(_rig)
+	_rig.setup(outfit)
+	_rig.scale = build
+	var body := AnimatableBody3D.new()
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.3
+	cap.height = 1.8
+	cs.shape = cap
+	cs.position.y = 0.9
+	body.add_child(cs)
+	body.sync_to_physics = false
+	add_child(body)
+	prompt_text = "%s ile konuş" % npc_name
+	_pick_target()
+	position = Vector3(_target.x, 0, _target.y)
+	_rest = randf_range(0.0, 4.0)
 
-	if anim_player == null:
-		push_error("%s: no AnimationPlayer found — will stay in bind pose." % npc_name)
 
-	wander_timer.wait_time = wander_interval
-	wander_timer.timeout.connect(_pick_new_target)
-	wander_timer.start()
-	_pick_new_target()
-	_snap_to_terrain()
-
-
-func _current_zone() -> Array:
-	if GameClock.get_period() == "night":
-		return [night_zone_center, night_zone_radius]
-	return [day_zone_center, day_zone_radius]
-
-
-func _pick_new_target() -> void:
-	var zone := _current_zone()
-	var center: Vector3 = zone[0]
-	var radius: float = zone[1]
-	var angle := randf_range(0.0, TAU)
-	var dist := randf_range(0.0, radius)
-	_target = Vector2(center.x + cos(angle) * dist, center.z + sin(angle) * dist)
+func _pick_target() -> void:
+	# Zones are (x, z, radius).
+	var zone := night_zone if GameClock.get_period() == "night" else day_zone
+	_target = Vector2(zone.x, zone.y) + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * zone.z
 
 
 func _process(delta: float) -> void:
-	if _talking:
-		_play_anim("Idle_Talking_Loop")
-		return
-
-	var current := Vector2(position.x, position.z)
-	var to_target := _target - current
-	if to_target.length() > 0.3:
-		var dir := to_target.normalized()
-		position.x += dir.x * walk_speed * delta
-		position.z += dir.y * walk_speed * delta
-		look_at(position + Vector3(dir.x, 0.0, dir.y), Vector3.UP)
-		_play_anim("Walk_Loop")
-	else:
-		_play_anim("Idle_Loop")
-	_snap_to_terrain()
-
-
-func _snap_to_terrain() -> void:
 	position.y = _terrain.get_height(position.x, position.z)
-
-
-func _play_anim(anim_name: String) -> void:
-	if anim_player == null or _current_anim == anim_name:
-		return
-	var resolved := AnimHelper.resolve_animation_name(anim_player, anim_name)
-	if resolved == "":
-		push_warning("%s: animation '%s' not found." % [npc_name, anim_name])
-		return
-	anim_player.play(resolved)
-	_current_anim = anim_name
-
-
-func interact(_player: Node) -> void:
 	if _talking:
-		_hide_dialogue()
+		var to := _listener.global_position - global_position
+		_turn(Vector2(to.x, to.z), delta)
+		_rig.play("Idle_Talking")
+		if to.length() > 5.0:
+			_end_talk()
+		return
+	var to_target := _target - Vector2(position.x, position.z)
+	if _rest > 0.0:
+		_rest -= delta
+		_rig.play("Idle")
+		if _rest <= 0.0:
+			_pick_target()
+	elif to_target.length() > 0.2:
+		var d := to_target.normalized()
+		position.x += d.x * walk_speed * delta
+		position.z += d.y * walk_speed * delta
+		_turn(d, delta)
+		_rig.play("Walk", walk_speed / 1.25)
 	else:
-		_show_dialogue()
+		_rest = randf_range(3.0, 9.0)
 
 
-func _show_dialogue() -> void:
+func _turn(d: Vector2, delta: float) -> void:
+	rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.y), 1.0 - exp(-6.0 * delta))
+
+
+func interact(player: Node) -> void:
+	if _talking:
+		_end_talk()
+		return
 	_talking = true
-	if _hud:
-		var line: String = dialogue_lines[_line_index % dialogue_lines.size()]
-		_hud.show_dialogue(npc_name, line)
-		_line_index += 1
+	_listener = player
+	prompt_text = "Kapat"
+	hud(self).show_dialogue(npc_name, npc_title, _next_line())
 
 
-func _hide_dialogue() -> void:
+func _next_line() -> String:
+	_line += 1
+	return dialogue_lines[(_line - 1) % dialogue_lines.size()]
+
+
+func _end_talk() -> void:
 	_talking = false
-	if _hud:
-		_hud.hide_dialogue()
+	prompt_text = "%s ile konuş" % npc_name
+	hud(self).hide_dialogue()

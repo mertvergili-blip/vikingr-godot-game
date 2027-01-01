@@ -1,39 +1,18 @@
 extends Area3D
 
-## Tracks interactable Area3D nodes (group "interactable") currently in range
-## and reports the nearest one so the player can act on it and the HUD can
-## show a prompt.
-
-var _nearby: Array[Node] = []
+## Finds the interactable the player is closest to and facing.
 
 
-func _ready() -> void:
-	area_entered.connect(_on_area_entered)
-	area_exited.connect(_on_area_exited)
-
-
-func _on_area_entered(area: Area3D) -> void:
-	if area.is_in_group("interactable") and not _nearby.has(area):
-		_nearby.append(area)
-
-
-func _on_area_exited(area: Area3D) -> void:
-	_nearby.erase(area)
-
-
-func get_nearest() -> Node:
-	var candidates := _nearby.filter(func(n):
-		if not is_instance_valid(n):
-			return false
-		return not n.has_method("can_interact") or n.can_interact()
-	)
-	if candidates.is_empty():
-		return null
-	var nearest: Node = candidates[0]
-	var nearest_dist: float = global_position.distance_squared_to(nearest.global_position)
-	for area in candidates:
-		var dist: float = global_position.distance_squared_to(area.global_position)
-		if dist < nearest_dist:
-			nearest = area
-			nearest_dist = dist
-	return nearest
+func get_best(facing: Vector3) -> Interactable:
+	var best: Interactable = null
+	var best_score := INF
+	for area in get_overlapping_areas():
+		var it := area as Interactable
+		if it == null:
+			continue
+		var to := (it.global_position - global_position) * Vector3(1, 0, 1)
+		var score := to.length() - to.normalized().dot(facing) * 0.9 + (0.0 if it.can_interact() else 2.0)
+		if score < best_score:
+			best_score = score
+			best = it
+	return best

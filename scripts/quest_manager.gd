@@ -1,20 +1,30 @@
 extends Node
 
-## Halvard's 5-quest chain. Quests 1-4 are resource turn-ins; quest 5
-## (a successful raid) is a manual flag set once the England scene exists.
+## Halvard's quest chain. Quests 1-4 are resource turn-ins; quest 5 (a raid)
+## is unlocked by raid_completed, which nothing sets until England exists.
 
 signal quest_advanced(index: int)
 signal all_quests_completed()
 
-var current_index: int = 0
-var raid_completed: bool = false
+var current_index := 0
+var raid_completed := false
 
 var quests: Array[Dictionary] = [
-	{"desc": "Halvard için 20 odun topla.", "resource": "wood", "amount": 20, "fame": 15},
-	{"desc": "Halvard için 15 buğday topla.", "resource": "wheat", "amount": 15, "fame": 15},
-	{"desc": "Halvard için 10 balık topla.", "resource": "fish", "amount": 10, "fame": 15},
-	{"desc": "Uzun gemi için 40 odun ve 15 buğday getir.", "resources": {"wood": 40, "wheat": 15}, "fame": 15},
-	{"desc": "İngiltere'ye başarılı bir akın düzenle.", "manual": true, "fame": 20},
+	{"title": "Kış Odunu", "needs": {"wood": 20}, "fame": 15,
+		"ask": "Kış kapıda ve ambar boş. Bana 20 odun getir. Ormanda ağaç çok, baltan da yanında.",
+		"thanks": "İyi odun bu. Ocaklar sönmeyecek."},
+	{"title": "Ekmek ve Bira", "needs": {"wheat": 15}, "fame": 15,
+		"ask": "Şimdi 15 buğday lazım. Doğudaki tarlaları ek, başaklar sararınca biç.",
+		"thanks": "Köy bu kış aç kalmayacak."},
+	{"title": "Denizin Payı", "needs": {"fish": 10}, "fame": 15,
+		"ask": "İskeleye in, 10 balık tut. Şamandıra batınca çek, yoksa kaçırırsın.",
+		"thanks": "Deniz seni sevmiş."},
+	{"title": "Uzun Gemi", "needs": {"wood": 40, "wheat": 15}, "fame": 15,
+		"ask": "Gemiyi sefere hazırlayacağız. 40 odun ve yol azığı için 15 buğday getir.",
+		"thanks": "Gemi hazır. Adını sen koyarsın."},
+	{"title": "Batıya Sefer", "needs": {}, "manual": true, "fame": 20,
+		"ask": "Batıda zengin kıyılar var. Rüzgâr dönünce yelken açacağız. Şimdilik hazırlan.",
+		"thanks": "Şarkılar artık seni anlatacak."},
 ]
 
 
@@ -26,54 +36,31 @@ func current_quest() -> Dictionary:
 	return quests[current_index] if is_active() else {}
 
 
-func _requirements() -> Dictionary:
-	var q := current_quest()
-	if q.has("resources"):
-		return q["resources"]
-	if q.has("resource"):
-		return {q["resource"]: q["amount"]}
-	return {}
-
-
 func can_turn_in() -> bool:
 	if not is_active():
 		return false
 	var q := current_quest()
 	if q.has("manual"):
 		return raid_completed
-	for res_name in _requirements():
-		if Inventory.get_amount(res_name) < _requirements()[res_name]:
-			return false
-	return true
+	return next_missing() == ""
+
+
+## First resource the active quest still lacks, or "".
+func next_missing() -> String:
+	for res: String in current_quest().get("needs", {}):
+		if Inventory.get_amount(res) < current_quest()["needs"][res]:
+			return res
+	return ""
 
 
 func turn_in() -> void:
 	if not can_turn_in():
 		return
 	var q := current_quest()
-	for res_name in _requirements():
-		Inventory.add(res_name, -_requirements()[res_name])
-	Fame.add_player_fame(q["fame"])
+	for res: String in q["needs"]:
+		Inventory.add(res, -q["needs"][res])
 	current_index += 1
+	Fame.add_player_fame(q["fame"])
 	quest_advanced.emit(current_index)
-	if current_index >= quests.size():
-		all_quests_completed.emit()
-
-
-## Human-readable status for the HUD quest tracker.
-func progress_text() -> String:
 	if not is_active():
-		return "Tüm görevler tamamlandı. Meclis seni bekliyor."
-	var q := current_quest()
-	if q.has("manual"):
-		return q["desc"]
-	var reqs := _requirements()
-	var parts: Array[String] = []
-	for res_name in reqs:
-		parts.append("%d/%d %s" % [Inventory.get_amount(res_name), reqs[res_name], res_name])
-	var joined := ""
-	for i in parts.size():
-		joined += parts[i]
-		if i < parts.size() - 1:
-			joined += ", "
-	return "%s (%s)" % [q["desc"], joined]
+		all_quests_completed.emit()

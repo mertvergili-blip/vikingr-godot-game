@@ -32,6 +32,16 @@ jobs:
           presets_to_export: "Web"
           cache: true
 
+      - name: Smoke test
+        run: |
+          godot=$(find ~/.local/share/godot -type f -name 'Godot_v*x86_64' | head -1)
+          echo "Using $godot"
+          timeout 120 "$godot" --headless --path . --quit-after 120 > smoke.log 2>&1 || { tail -20 smoke.log; echo "::error::Game did not exit cleanly"; exit 1; }
+          if grep -A1 "SCRIPT ERROR" smoke.log > errors.txt; then
+            echo "::error::$(head -6 errors.txt | tr '\n' ' ')"
+            exit 1
+          fi
+
       - name: Upload downloadable build artifact
         uses: actions/upload-artifact@v4
         with:

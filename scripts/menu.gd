@@ -1,0 +1,191 @@
+extends CanvasLayer
+
+## Title screen and pause menu. Owns mouse capture.
+
+enum Mode { TITLE, PLAYING, PAUSED }
+
+const SETTINGS := "user://settings.cfg"
+
+var mode := Mode.TITLE
+var _shade := ColorRect.new()
+var _box: VBoxContainer
+var _orbit := Camera3D.new()
+var _angle := 2.45
+var _was_locked := false
+var _touch := false
+var _sensitivity := 1.0
+var _invert := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_touch = DisplayServer.is_touchscreen_available()
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS) == OK:
+		_sensitivity = cfg.get_value("controls", "sensitivity", 1.0)
+		_invert = cfg.get_value("controls", "invert_y", false)
+	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_shade)
+	add_child(_orbit)
+	_orbit.far = 900.0
+	_orbit.fov = 55.0
+	_open.call_deferred(Mode.TITLE)
+
+
+func _player() -> Node:
+	return get_tree().get_first_node_in_group("player")
+
+
+func _open(to: Mode) -> void:
+	mode = to
+	var title := to == Mode.TITLE
+	get_tree().paused = to == Mode.PAUSED
+	_player().set_enabled(false)
+	get_tree().call_group("hud", "set_playing", false)
+	get_tree().call_group("touch_controls", "set_playing", false)
+	Input.emulate_mouse_from_touch = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if title:
+		_orbit.make_current()
+	_build(title)
+
+
+func _play() -> void:
+	mode = Mode.PLAYING
+	get_tree().paused = false
+	_shade.visible = false
+	_box.queue_free()
+	_box = null
+	_player().camera.make_current()
+	_apply_settings()
+	_player().set_enabled(true)
+	get_tree().call_group("hud", "set_playing", true)
+	get_tree().call_group("touch_controls", "set_playing", _touch)
+	_was_locked = false
+	# Otherwise every look-drag would also count as a left click (interact).
+	Input.emulate_mouse_from_touch = not _touch
+	if not _touch:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _apply_settings() -> void:
+	_player().sensitivity = 0.0028 * _sensitivity
+	_player().invert_y = _invert
+	var cfg := ConfigFile.new()
+	cfg.set_value("controls", "sensitivity", _sensitivity)
+	cfg.set_value("controls", "invert_y", _invert)
+	cfg.save(SETTINGS)
+
+
+func _build(title: bool) -> void:
+	_shade.visible = true
+	_shade.color = Color(0.02, 0.02, 0.03, 0.30 if title else 0.6)
+	if _box:
+		_box.queue_free()
+	_box = VBoxContainer.new()
+	_box.add_theme_constant_override("separation", 12)
+	_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(_box)
+	if title:
+		_box.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+		_box.offset_left = 84
+		_box.add_child(UI.label("VIKINGR", 88, UI.TEXT, true))
+		_box.add_child(UI.label("Reisliğe giden yol", 26, UI.GOLD))
+		_box.add_child(_gap(18))
+	else:
+		_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_box.grow_vertical = Control.GROW_DIRECTION_BOTH
+		var l := UI.label("Duraklatıldı", 40, UI.TEXT, true)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_box.add_child(l)
+	var play := UI.button("Oyuna başla" if title else "Devam et", true)
+	play.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if title else Control.SIZE_SHRINK_CENTER
+	play.pressed.connect(_play)
+	_box.add_child(play)
+	_box.add_child(_controls_card(title))
+	play.grab_focus()
+
+
+func _gap(h: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size.y = h
+	return c
+
+
+func _controls_card(title: bool) -> Control:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UI.panel(0.66, 16))
+	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if title else Control.SIZE_SHRINK_CENTER
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	card.add_child(v)
+	if _touch:
+		v.add_child(UI.label("Sol taraf: yürü   ·   Sağ taraf: etrafa bak", 18))
+	else:
+		for row: Array in [[["W", "A", "S", "D"], "Yürü"], [["Shift"], "Koş"], [["Boşluk"], "Zıpla"], [["E"], "Etkileşim (ağaçta basılı tut)"], [["Fare"], "Etrafa bak, tekerlekle yakınlaş"], [["Esc"], "Duraklat"]]:
+			var h := HBoxContainer.new()
+			h.add_theme_constant_override("separation", 5)
+			var keys := HBoxContainer.new()
+			keys.custom_minimum_size.x = 168
+			for k: String in row[0]:
+				keys.add_child(UI.keycap(k))
+			h.add_child(keys)
+			h.add_child(UI.label(row[1], 18))
+			v.add_child(h)
+	if not title:
+		var s := HBoxContainer.new()
+		s.add_theme_constant_override("separation", 12)
+		var name_label := UI.label("Bakış hassasiyeti", 18)
+		name_label.custom_minimum_size.x = 168
+		s.add_child(name_label)
+		var slider := HSlider.new()
+		slider.min_value = 0.3
+		slider.max_value = 2.5
+		slider.step = 0.05
+		slider.value = _sensitivity
+		slider.custom_minimum_size = Vector2(220, 26)
+		slider.value_changed.connect(func(x: float) -> void: _sensitivity = x)
+		s.add_child(slider)
+		v.add_child(s)
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 12)
+		var inv_label := UI.label("Dikey bakış", 18)
+		inv_label.custom_minimum_size.x = 168
+		r.add_child(inv_label)
+		var inv := UI.button("Ters" if _invert else "Normal")
+		inv.custom_minimum_size = Vector2(130, 34)
+		inv.add_theme_font_size_override("font_size", 15)
+		inv.pressed.connect(func() -> void:
+			_invert = not _invert
+			inv.text = "Ters" if _invert else "Normal")
+		r.add_child(inv)
+		v.add_child(r)
+	return card
+
+
+func _process(delta: float) -> void:
+	if mode == Mode.TITLE:
+		_angle += delta * 0.025
+		var c := Vector3(0, 3.4, -3)
+		_orbit.look_at_from_position(c + Vector3(sin(_angle) * 27.0, 8.5, cos(_angle) * 27.0) * 1.0, c + Vector3(0, 0.5, 0))
+	elif mode == Mode.PLAYING and not _touch:
+		# Browsers release the pointer on Esc without telling the game.
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_was_locked = true
+		elif _was_locked:
+			_open(Mode.PAUSED)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause"):
+		if mode == Mode.PLAYING:
+			_open(Mode.PAUSED)
+		elif mode == Mode.PAUSED:
+			_play()
+		get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == Mode.PLAYING and OS.has_feature("web"):
+		_open(Mode.PAUSED)

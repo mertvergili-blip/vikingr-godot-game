@@ -1,98 +1,168 @@
 extends StaticBody3D
 
-## Procedurally builds a gently rolling island terrain from noise, flattening
-## a clearing near the world origin for the village/spawn point.
+## Fjord valley: a level village clearing at the origin, sea to the south (+Z)
+## at y = 0 and mountains around it.
 
-@export var terrain_size: float = 200.0
-@export var resolution: int = 80
-@export var height_scale: float = 8.0
-@export var noise_frequency: float = 0.012
-@export var noise_seed: int = 1337
-@export var clearing_radius_ratio: float = 0.15
+const SEED := 1337
+const SIZE := 420.0
+const RES := 168
+const PATH_EXTENT := 64.0
+const PATH_RES := 256
 
-## A fjord inlet cuts in from the south (+Z) so the village has water close
-## by. Land is unaffected before fjord_start_z, fully sunk to sea_floor_depth
-## past fjord_end_z, blended in between.
-@export var fjord_start_z: float = 18.0
-@export var fjord_end_z: float = 42.0
-@export var sea_floor_depth: float = -6.0
+## Trodden ground, as [from, to, half width] in world XZ.
+const PATHS := [
+	[Vector2(0, -8), Vector2(0, 7), 2.6], [Vector2(0, 0), Vector2(0, 0), 6.5],
+	[Vector2(0, 6), Vector2(2, 24), 1.5], [Vector2(0, 2), Vector2(-13, -3), 1.3],
+	[Vector2(0, 1), Vector2(12, 1), 1.5], [Vector2(12, 1), Vector2(19, 9), 1.2],
+	[Vector2(-4, 4), Vector2(-14, 12), 1.2], [Vector2(-13, -3), Vector2(-26, -12), 1.1],
+	[Vector2(12, 1), Vector2(28, -10), 1.0], [Vector2(28, -10), Vector2(28, -10), 4.5],
+]
 
-@onready var mesh_instance: MeshInstance3D = $MeshInstance3D
-@onready var collision_shape: CollisionShape3D = $CollisionShape3D
-
-var _noise: FastNoiseLite
-
-
-func _make_noise() -> FastNoiseLite:
-	var noise := FastNoiseLite.new()
-	noise.seed = noise_seed
-	noise.frequency = noise_frequency
-	noise.fractal_octaves = 4
-	return noise
+var _noise := FastNoiseLite.new()
+var _ridge := FastNoiseLite.new()
+var _path_image: Image
 
 
-## Recomputes the terrain height at an arbitrary world (x, z), for placing
-## props/vegetation without needing a physics raycast against the mesh.
+func _init() -> void:
+	_noise.seed = SEED
+	_noise.frequency = 0.016
+	_noise.fractal_octaves = 4
+	_ridge.seed = SEED + 5
+	_ridge.frequency = 0.0085
+	_ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_ridge.fractal_octaves = 4
+
+
+func shore_z(x: float) -> float:
+	return 27.0 + _noise.get_noise_2d(x * 1.6, 900.0) * 9.0 + maxf(absf(x) - 45.0, 0.0) * 0.12
+
+
+func _raw(x: float, z: float) -> float:
+	var d := Vector2(x, z).length()
+	var n := _noise.get_noise_2d(x, z)
+	var hill := smoothstep(26.0, 80.0, d)
+	var mount := smoothstep(62.0, 190.0, d)
+	var ridge := _ridge.get_noise_2d(x, z) * 0.5 + 0.5
+	var y := 1.5 + n * 0.5 + hill * (3.0 + n * 7.0) + mount * (8.0 + ridge * ridge * 46.0)
+	var s := shore_z(x)
+	y = lerpf(y, lerpf(y, 1.2, 0.8), smoothstep(s - 26.0, s - 8.0, z) * (1.0 - mount * 0.5))
+	y = lerpf(y, -7.5, smoothstep(s - 5.0, s + 26.0, z))
+	# The far side of the fjord rises again.
+	return y + smoothstep(135.0, 205.0, z) * (12.0 + ridge * ridge * 44.0)
+
+
+## Height of the rendered ground (same triangle interpolation as the mesh).
 func get_height(x: float, z: float) -> float:
-	if _noise == null:
-		_noise = _make_noise()
-	var half := terrain_size * 0.5
-	var dist_ratio: float = Vector2(x, z).length() / half
-	var amplitude_falloff: float = clamp(dist_ratio, clearing_radius_ratio, 1.0)
-	var raw_height := _noise.get_noise_2d(x, z) * height_scale * amplitude_falloff
+	var step := SIZE / RES
+	var gx := (x + SIZE * 0.5) / step
+	var gz := (z + SIZE * 0.5) / step
+	var ix := floorf(gx)
+	var iz := floorf(gz)
+	var fx := gx - ix
+	var fz := gz - iz
+	var o := Vector2(ix * step - SIZE * 0.5, iz * step - SIZE * 0.5)
+	var b := _raw(o.x + step, o.y)
+	var c := _raw(o.x, o.y + step)
+	if fx + fz <= 1.0:
+		var a := _raw(o.x, o.y)
+		return a + (b - a) * fx + (c - a) * fz
+	var d := _raw(o.x + step, o.y + step)
+	return d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
 
-	var fjord_mask: float = 1.0 - smoothstep(fjord_start_z, fjord_end_z, z)
-	return lerp(sea_floor_depth, raw_height, fjord_mask)
+
+func slope(x: float, z: float) -> float:
+	return Vector2(_raw(x + 1.0, z) - _raw(x - 1.0, z), _raw(x, z + 1.0) - _raw(x, z - 1.0)).length() * 0.5
+
+
+## 0..1: how trodden the ground is at this point.
+func path_amount(x: float, z: float) -> float:
+	var v := 0.0
+	var p := Vector2(x, z)
+	for s: Array in PATHS:
+		var q := Geometry2D.get_closest_point_to_segment(p, s[0], s[1])
+		v = maxf(v, 1.0 - smoothstep(s[2] * 0.5, s[2] * 1.5, p.distance_to(q)))
+	return v
 
 
 func _ready() -> void:
-	_noise = _make_noise()
+	_build_ground()
+	_build_water()
 
-	var verts_per_side := resolution + 1
-	var half := terrain_size * 0.5
-	var step := terrain_size / resolution
 
-	var heights := PackedFloat32Array()
-	heights.resize(verts_per_side * verts_per_side)
+func _build_ground() -> void:
+	var n := RES + 1
+	var step := SIZE / RES
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	verts.resize(n * n)
+	norms.resize(n * n)
+	for z in n:
+		for x in n:
+			var wx := x * step - SIZE * 0.5
+			var wz := z * step - SIZE * 0.5
+			verts[z * n + x] = Vector3(wx, _raw(wx, wz), wz)
+	for z in n:
+		for x in n:
+			var l := verts[z * n + maxi(x - 1, 0)]
+			var r := verts[z * n + mini(x + 1, RES)]
+			var u := verts[maxi(z - 1, 0) * n + x]
+			var d := verts[mini(z + 1, RES) * n + x]
+			norms[z * n + x] = (d - u).cross(r - l).normalized()
+	var idx := PackedInt32Array()
+	for z in RES:
+		for x in RES:
+			var i := z * n + x
+			idx.append_array([i, i + 1, i + n, i + 1, i + n + 1, i + n])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
-	for z in verts_per_side:
-		for x in verts_per_side:
-			var wx := -half + x * step
-			var wz := -half + z * step
-			heights[z * verts_per_side + x] = get_height(wx, wz)
+	_path_image = Image.create(PATH_RES, PATH_RES, false, Image.FORMAT_L8)
+	for y in PATH_RES:
+		for x in PATH_RES:
+			var v := path_amount((x + 0.5) / PATH_RES * 2.0 * PATH_EXTENT - PATH_EXTENT, (y + 0.5) / PATH_RES * 2.0 * PATH_EXTENT - PATH_EXTENT)
+			_path_image.set_pixel(x, y, Color(v, v, v))
 
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/shaders/terrain.gdshader")
+	for t: String in ["grass", "dirt", "rock", "sand"]:
+		mat.set_shader_parameter(t + "_tex", Mats.tex(t + ".jpg"))
+	mat.set_shader_parameter("noise_tex", Mats.tex("noise.jpg"))
+	mat.set_shader_parameter("path_tex", ImageTexture.create_from_image(_path_image))
+	mat.set_shader_parameter("path_extent", PATH_EXTENT)
+	$MeshInstance3D.mesh = mesh
+	$MeshInstance3D.material_override = mat
+	$CollisionShape3D.shape = mesh.create_trimesh_shape()
+
+
+## Water carries its depth in vertex color so shores fade out and foam.
+func _build_water() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-
-	for z in verts_per_side:
-		for x in verts_per_side:
-			var wx := -half + x * step
-			var wz := -half + z * step
-			var h: float = heights[z * verts_per_side + x]
-			st.set_uv(Vector2(float(x) / resolution, float(z) / resolution))
-			st.add_vertex(Vector3(wx, h, wz))
-
-	for z in resolution:
-		for x in resolution:
-			var i0 := z * verts_per_side + x
-			var i1 := i0 + 1
-			var i2 := i0 + verts_per_side
-			var i3 := i2 + 1
-			st.add_index(i0)
-			st.add_index(i2)
-			st.add_index(i1)
-			st.add_index(i1)
-			st.add_index(i2)
-			st.add_index(i3)
-
-	st.generate_normals()
-
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.33, 0.4, 0.21)
-	material.roughness = 0.95
-
-	var mesh := st.commit()
-	mesh_instance.mesh = mesh
-	mesh_instance.material_override = material
-
-	collision_shape.shape = mesh.create_trimesh_shape()
+	var step := 3.0
+	var nx := int(SIZE / step)
+	var nz := int((SIZE * 0.5 - 6.0) / step)
+	for z in nz + 1:
+		for x in nx + 1:
+			var wx := x * step - SIZE * 0.5
+			var wz := 6.0 + z * step
+			st.set_color(Color(clampf(-_raw(wx, wz) / 8.0, 0.0, 1.0), 0, 0))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(wx, 0.0, wz))
+	for z in nz:
+		for x in nx:
+			var i := z * (nx + 1) + x
+			for k: int in [i, i + 1, i + nx + 1, i + 1, i + nx + 2, i + nx + 1]:
+				st.add_index(k)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/shaders/water.gdshader")
+	mat.set_shader_parameter("normal_tex", Mats.tex("water_n.jpg"))
+	mat.set_shader_parameter("noise_tex", Mats.tex("noise.jpg"))
+	var mi := Mats.instance(st.commit(), false)
+	mi.name = "Water"
+	mi.material_override = mat
+	add_child(mi)

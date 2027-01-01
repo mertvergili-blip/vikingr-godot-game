@@ -1,33 +1,76 @@
 extends DirectionalLight3D
 
-## Rotates the sun according to GameClock.time_of_day and fades its
-## color/intensity between warm daylight, dawn/dusk gold, and dim moonlight.
+## Drives sun/moon, sky dome, fog and ambient light from GameClock.
 
-@export var azimuth_degrees: float = 20.0
+@export var environment_path: NodePath
 
-const DAY_COLOR := Color(1.0, 0.95, 0.85)
-const GOLDEN_COLOR := Color(1.0, 0.6, 0.3)
-const NIGHT_COLOR := Color(0.4, 0.5, 0.75)
+## [sky top, horizon, light color, light energy, ambient energy]
+const DAY := [Color(0.20, 0.38, 0.60), Color(0.66, 0.74, 0.80), Color(1.0, 0.93, 0.80), 1.25, 0.72]
+const GOLD := [Color(0.24, 0.31, 0.48), Color(0.90, 0.62, 0.42), Color(1.0, 0.62, 0.34), 1.15, 0.5]
+const NIGHT := [Color(0.015, 0.03, 0.075), Color(0.07, 0.11, 0.18), Color(0.50, 0.64, 0.95), 0.42, 0.42]
 
-const DAY_ENERGY := 1.1
-const NIGHT_ENERGY := 0.05
+var _sky: MeshInstance3D
+var _sky_mat := ShaderMaterial.new()
+var _env: Environment
+var _water: ShaderMaterial
 
 
 func _ready() -> void:
+	_env = (get_node(environment_path) as WorldEnvironment).environment
+	_sky_mat.shader = load("res://assets/shaders/sky.gdshader")
+	_sky_mat.set_shader_parameter("noise_tex", Mats.tex("noise.jpg"))
+	var dome := SphereMesh.new()
+	dome.radius = 700.0
+	dome.height = 1400.0
+	dome.radial_segments = 32
+	dome.rings = 24
+	dome.material = _sky_mat
+	_sky = Mats.instance(dome, false)
+	_sky.top_level = true
+	add_child(_sky)
 	GameClock.time_changed.connect(_on_time_changed)
 	_on_time_changed(GameClock.time_of_day)
 
 
+func _process(_delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		_sky.global_position = cam.global_position
+
+
+func _mix(a: Array, b: Array, t: float) -> Array:
+	var out := []
+	for i in a.size():
+		out.append(lerp(a[i], b[i], t))
+	return out
+
+
 func _on_time_changed(time_of_day: float) -> void:
-	var elevation_deg: float = sin((time_of_day - 0.25) * TAU) * 80.0
-	rotation_degrees = Vector3(-elevation_deg, azimuth_degrees, 0.0)
-
-	var day_factor: float = clamp(elevation_deg / 20.0, 0.0, 1.0)
-	var twilight_factor: float = clamp(1.0 - abs(elevation_deg) / 15.0, 0.0, 1.0)
-
-	if elevation_deg <= 0.0:
-		light_color = NIGHT_COLOR.lerp(GOLDEN_COLOR, twilight_factor)
-		light_energy = lerp(NIGHT_ENERGY, DAY_ENERGY * 0.5, twilight_factor)
+	var elevation := sin((time_of_day - 0.25) * TAU) * 62.0
+	var night := elevation < 0.0
+	var look: Array
+	if night:
+		look = _mix(GOLD, NIGHT, smoothstep(0.0, 14.0, -elevation))
 	else:
-		light_color = GOLDEN_COLOR.lerp(DAY_COLOR, day_factor)
-		light_energy = lerp(DAY_ENERGY * 0.5, DAY_ENERGY, day_factor)
+		look = _mix(GOLD, DAY, smoothstep(4.0, 26.0, elevation))
+	# At night the same light plays the moon, so it must stay above the horizon.
+	var lit := maxf(absf(elevation), 5.0)
+	rotation_degrees = Vector3(-lit, lerpf(-65.0, 65.0, fposmod(time_of_day - 0.25, 0.5) * 2.0) + 200.0, 0.0)
+	light_color = look[2]
+	light_energy = look[3] * smoothstep(0.0, 5.0, absf(elevation)) + 0.02
+	_env.ambient_light_color = (look[1] as Color).lerp(look[0], 0.35).lightened(0.1)
+	_env.ambient_light_energy = look[4]
+	_env.fog_light_color = (look[1] as Color).lerp(look[0], 0.15)
+	_sky_mat.set_shader_parameter("top", look[0])
+	_sky_mat.set_shader_parameter("horizon", look[1])
+	_sky_mat.set_shader_parameter("sun_color", look[2])
+	_sky_mat.set_shader_parameter("sun_dir", global_transform.basis.z)
+	_sky_mat.set_shader_parameter("night", smoothstep(0.0, 14.0, -elevation))
+	if _water == null:
+		var w := get_node_or_null("../Terrain/Water") as MeshInstance3D
+		_water = w.material_override if w else null
+	if _water:
+		var b := clampf(look[3] * 0.75 + 0.1, 0.25, 1.0)
+		_water.set_shader_parameter("sky_color", (look[1] as Color).lerp(look[0], 0.45))
+		_water.set_shader_parameter("deep", Color(0.03, 0.10, 0.13) * b)
+		_water.set_shader_parameter("shallow", Color(0.13, 0.30, 0.29) * b)
