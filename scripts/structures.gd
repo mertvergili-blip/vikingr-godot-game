@@ -314,6 +314,12 @@ static func dock(length: float) -> Node3D:
 	return root
 
 
+## Keeps the sea out of the ship's hull, wherever it floats now.
+static func keep_dry(ship: Node3D, sea: ShaderMaterial) -> void:
+	sea.set_shader_parameter("to_hull", ship.global_transform.affine_inverse())
+	sea.set_shader_parameter("has_hull", 1.0)
+
+
 static func longship() -> Node3D:
 	var root := Node3D.new()
 	var kit := MeshKit.new()

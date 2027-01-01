@@ -56,12 +56,13 @@ func _release() -> void:
 func _spots() -> Dictionary:
 	var s := _canvas.size
 	var armed: bool = get_tree().get_first_node_in_group("player").get("armed") == true
+	var rides: bool = get_tree().get_first_node_in_group("player").get("mount") != null
 	var spots := {"interact": [s - Vector2(112, 128), 58.0, "Kullan"], "jump": [s - Vector2(238, 84), 42.0, "Zıpla"], "sprint": [s - Vector2(94, 252), 42.0, "Koş"], "pause": [Vector2(s.x * 0.5, 40), 26.0, "II"], "book": [Vector2(s.x * 0.5 + 72, 40), 26.0, "Saga"]}
 	if not armed:
 		spots["crouch"] = [s - Vector2(352, 84), 36.0, "Eğil"]
 	if armed:
 		spots.erase("book")
-		spots["jump"][2] = "Yuvarlan"
+		spots["jump"][2] = "Zıpla" if rides else "Yuvarlan"
 		spots["attack"] = [s - Vector2(112, 128), 58.0, "Vur"]
 		spots["interact"] = [s - Vector2(262, 190), 42.0, "Kullan"]
 		spots["guard"] = [s - Vector2(206, 296), 42.0, "Korun"]
@@ -71,6 +72,8 @@ func _spots() -> Dictionary:
 	elif Hero.bow:
 		spots["guard"] = [s - Vector2(238, 200), 48.0, "Yay"]
 		spots["crouch"] = [s - Vector2(352, 84), 36.0, "Eğil"]
+	if rides:
+		spots.erase("crouch")
 	for a: String in spots:
 		var corner := s if spots[a][0].y > 60.0 else Vector2(s.x * 0.5, 0)
 		spots[a][0] = corner + (spots[a][0] - corner) * K

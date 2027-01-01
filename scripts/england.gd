@@ -93,6 +93,7 @@ func _build() -> void:
 	ship.position = Vector3(8.0, 0.1, s + 3.5)
 	ship.rotation.y = 0.12
 	add_child(ship)
+	Structures.keep_dry(ship, _terrain.get_node("Water").material_override)
 	_ship = _point("Gemiye bin", _ground(Vector2(5.2, s - 1.6)), 1.6, _board)
 	for i in CHESTS.size():
 		_chest(i)

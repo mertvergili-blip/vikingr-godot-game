@@ -14,6 +14,8 @@ var stray := false
 var led := false
 ## The hero's own goat: has a name and gives a little more.
 var owned := false
+var _rope: ImmediateMesh
+var _thrown := 0.0
 
 var _cooldown := 0.0
 var _terrain: Node
@@ -29,6 +31,8 @@ func _ready() -> void:
 	_terrain = get_node(terrain_path)
 	if not stray:
 		add_to_group("source_" + resource_type)
+	else:
+		add_to_group("stray")
 	add_range(1.1 if stray else 0.6)
 	work_clip = "Fixing_Kneeling"
 	work_time = 1.6
@@ -149,11 +153,12 @@ func _process(delta: float) -> void:
 		_follow_rope()
 	prompt_text = "İpi boynuna geçir" if stray else ((("%s: süt sağ" % Hero.flags.get("goat_name", "Keçin") if owned else "Süt sağ") if goat else "Yün kırk") if _cooldown <= 0.0 else "Dinleniyor  %d sn" % ceili(_cooldown))
 	var here := Vector2(position.x, position.z)
+	var run := _bolt(here) if stray and not led else 0.0
 	var moving := here.distance_to(_target) > 0.15 and _rest <= 0.0 and not (led and here.distance_to(_target) < 1.9)
 	if moving:
 		var d := here.direction_to(_target)
-		here += d * delta * (clampf((here.distance_to(_target) - 1.6) * 2.2, 0.6, 7.0) if led else 0.55)
-		rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.y), delta * (8.0 if led else 3.0))
+		here += d * delta * (clampf((here.distance_to(_target) - 1.6) * 2.2, 0.6, 9.5) if led else maxf(run, 0.55))
+		rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.y), delta * (8.0 if led or run > 0.0 else 3.0))
 	else:
 		_rest -= delta
 		if _rest <= -0.01 and here.distance_to(_target) <= 0.15:
@@ -161,7 +166,7 @@ func _process(delta: float) -> void:
 			_target = home + Vector2.from_angle(randf() * TAU) * randf() * roam
 	position = Vector3(here.x, _terrain.get_height(here.x, here.y), here.y)
 	for i in 4:
-		_legs[i].rotation.x = sin(_t * (13.0 if led else 7.0) + (PI if i in [1, 2] else 0.0)) * 0.45 if moving else 0.0
+		_legs[i].rotation.x = sin(_t * (13.0 if led or run > 0.0 else 7.0) + (PI if i in [1, 2] else 0.0)) * 0.45 if moving else 0.0
 	var graze := 1.15 if not moving and sin(_t * 0.5) > -0.2 else 0.0
 	_head.rotation.x = lerpf(_head.rotation.x, -graze, delta * 2.0)
 
@@ -177,6 +182,51 @@ func _follow_rope() -> void:
 	_rest = 0.0
 	if hero.global_position.y < 200.0:
 		_target = Vector2(hero.global_position.x, hero.global_position.z)
+	_draw_rope(hero)
+
+
+## A rider coming up makes it run, slower than a trotting horse.
+func _bolt(here: Vector2) -> float:
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	var from := Vector2(hero.global_position.x, hero.global_position.z)
+	if hero.mount == null or from.distance_to(here) > 10.0 or hero.global_position.y > 200.0:
+		return 0.0
+	_rest = 0.0
+	_target = here + from.direction_to(here) * 4.0
+	if _target.distance_to(home) > 22.0 or _terrain.get_height(_target.x, _target.y) < 1.0:
+		# Doubles back past the rider instead of running into the sea.
+		_target = here + (home - here).limit_length(4.0)
+	return 4.4
+
+
+## The rope flies out in an arc, then hangs between hand and neck.
+func _draw_rope(hero: Node3D) -> void:
+	if _rope == null:
+		_rope = ImmediateMesh.new()
+		var mi := MeshInstance3D.new()
+		mi.mesh = _rope
+		mi.top_level = true
+		mi.material_override = Mats.flat(Color(0.50, 0.39, 0.24), 0.9).duplicate()
+		mi.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+		add_child(mi)
+		mi.global_transform = Transform3D.IDENTITY
+	_thrown = minf(_thrown + get_process_delta_time() * 3.2, 1.0)
+	_rope.clear_surfaces()
+	if hero.global_position.y > 200.0:
+		return
+	var hand: Vector3 = hero.global_position + Vector3.UP * (2.05 if hero.mount else 0.95) + hero.rig.global_basis.x.normalized() * 0.28
+	var neck: Vector3 = global_transform * Vector3(0, 0.86, -0.48)
+	var end: Vector3 = hand.lerp(neck, _thrown) + Vector3.UP * sin(_thrown * PI) * 0.9
+	var sag := clampf(2.6 - hand.distance_to(end) * 0.5, 0.08, 0.7) * _thrown
+	_rope.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 15:
+		var t := i / 14.0
+		var p: Vector3 = hand.lerp(end, t) - Vector3.UP * sin(t * PI) * sag
+		p.y = maxf(p.y, _terrain.get_height(p.x, p.z) + 0.03)
+		for side: float in [-1.0, 1.0]:
+			_rope.surface_set_normal(Vector3.UP)
+			_rope.surface_add_vertex(p + Vector3(0.0, 0.014 * side, 0.0) + (end - hand).cross(Vector3.UP).normalized() * 0.014 * side)
+	_rope.surface_end()
 
 
 func interact(_player: Node) -> void:

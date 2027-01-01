@@ -109,8 +109,15 @@ func _process(delta: float) -> void:
 	var steer: float = _hero.steer()
 	var amp := 0.35 + _storm * 0.9
 	_heel = lerpf(_heel, -steer * 0.10 + _wave_side * 0.10 * smoothstep(2.2, 0.0, _wave_in), 1.0 - exp(-3.0 * delta))
-	_ship.position.y = 0.15 + sin(_t * 1.1) * 0.55 * amp
-	_ship.rotation = Vector3(cos(_t * 1.1) * 0.09 * amp, steer * 0.05, _heel + sin(_t * 0.8) * 0.06 * amp)
+	# The ship rides the same swell that is drawn.
+	_water.set_shader_parameter("sea_clock", _t)
+	var bow := _swell(0.0, -5.0) * amp
+	var stern := _swell(0.0, 5.0) * amp
+	var port := _swell(-2.0, 0.0) * amp
+	var starboard := _swell(2.0, 0.0) * amp
+	_ship.position.y = 0.15 + (bow + stern + port + starboard) * 0.25
+	_ship.rotation = Vector3(atan2(bow - stern, 10.0), steer * 0.05, _heel + atan2(starboard - port, 4.0) + sin(_t * 0.8) * 0.05 * amp)
+	Structures.keep_dry(_ship, _water)
 	_flash = maxf(_flash - delta * 3.0, 0.0)
 	$Sun.light_energy += _flash * 2.5
 	if _storm > 0.6 and randf() < delta * 0.12:
@@ -118,6 +125,11 @@ func _process(delta: float) -> void:
 		get_tree().create_timer(0.6).timeout.connect(Sound.play.bind("thunder", -4.0))
 	if _hero.enabled and not _done and not Curtain.is_closed():
 		_sail(delta, steer)
+
+
+## Height of the big waves, as in water.gdshader.
+func _swell(x: float, z: float) -> float:
+	return sin(z * 0.16 + _t * 1.1) * 0.6 + sin(x * 0.11 + z * 0.05 + _t * 0.8) * 0.45
 
 
 func _sail(delta: float, steer: float) -> void:

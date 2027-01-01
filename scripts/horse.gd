@@ -321,7 +321,7 @@ func _may_touch() -> bool:
 		Mode.TAME:
 			_use.prompt_text = "%s: bin" % label()
 			_use.work_time = 0.0
-			return not _hero().armed
+			return true
 	_use.prompt_text = ""
 	return false
 

@@ -6,9 +6,15 @@ uniform vec3 deep : source_color = vec3(0.03, 0.10, 0.13);
 uniform vec3 shallow : source_color = vec3(0.13, 0.30, 0.29);
 uniform vec3 sky_color : source_color = vec3(0.6, 0.68, 0.74);
 uniform float swell = 0.0;
+// Clock of the big swell, so a ship can ride the very same wave.
+uniform float sea_clock = 0.0;
+// Turns world places into ship places; the sea stays out of the hull.
+uniform mat4 to_hull;
+uniform float has_hull = 0.0;
 global uniform float snow;
 varying vec3 wpos;
 varying float depth_m;
+varying vec3 hull;
 
 // Three crossing waves; returns height and the slope along x and z.
 vec3 wave(vec2 p, float t) {
@@ -26,10 +32,27 @@ void vertex() {
 	depth_m = COLOR.r * 8.0;
 	float a = smoothstep(0.3, 2.5, depth_m) * (1.0 - 0.6 * snow * (1.0 - smoothstep(2.0, 5.0, depth_m)));
 	VERTEX.y += a * wave(wpos.xz, TIME).x;
-	VERTEX.y += swell * (sin(wpos.z * 0.16 + TIME * 1.1) * 0.6 + sin(wpos.x * 0.11 + wpos.z * 0.05 + TIME * 0.8) * 0.45);
+	VERTEX.y += swell * (sin(wpos.z * 0.16 + sea_clock * 1.1) * 0.6 + sin(wpos.x * 0.11 + wpos.z * 0.05 + sea_clock * 0.8) * 0.45);
+	hull = (to_hull * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz;
+}
+
+// The same curves as the planks in Structures.longship().
+bool aboard(vec3 p) {
+	float t = abs(p.z) / 6.6;
+	if (t >= 1.0) {
+		return false;
+	}
+	float beam = 1.55 * pow(1.0 - t * t, 0.6) + 0.04;
+	float sheer = 0.95 + 1.1 * pow(t, 3.2);
+	float keel = -0.75 + 0.95 * pow(t, 4.0);
+	float u = pow(clamp((p.y - keel) / (sheer - keel), 0.0, 1.0), 0.588);
+	return abs(p.x) < beam * sqrt(u) - 0.01;
 }
 
 void fragment() {
+	if (has_hull > 0.5 && aboard(hull)) {
+		discard;
+	}
 	vec3 a = texture(normal_tex, wpos.xz * 0.07 + vec2(0.012, 0.02) * TIME).xyz * 2.0 - 1.0;
 	vec3 b = texture(normal_tex, wpos.zx * 0.031 - vec2(0.011, 0.006) * TIME).xyz * 2.0 - 1.0;
 	float far = clamp(length(wpos - CAMERA_POSITION_WORLD) / 160.0, 0.0, 1.0);

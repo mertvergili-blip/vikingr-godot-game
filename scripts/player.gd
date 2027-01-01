@@ -30,6 +30,8 @@ const ROLL_TIME := 0.62
 const ROLL_SPEED := 7.4
 ## A guard raised this recently turns the blow back on the attacker.
 const PARRY := 0.28
+## How far a rope flies from the saddle.
+const ROPE := 7.0
 
 var stamina := 1.0
 var enabled := false
@@ -66,6 +68,7 @@ var pose := ""
 ## The horse under the hero, if any. An unbroken one goes where it likes.
 var mount: Horse
 var _own_horse := true
+var _probe: PhysicsShapeQueryParameters3D
 var _swing := -1.0
 var _struck := false
 var _queued := false
@@ -258,8 +261,10 @@ func ride(horse: Horse, own := true) -> void:
 	velocity = Vector3.ZERO
 	rig.global_rotation = Vector3(0, horse.rotation.y, 0)
 	rig.riding = true
+	rig.twist = 0.0
 	rig.play("Idle")
 	horse.mounted(own)
+	Hero.changed.emit()
 	Sound.play("land", -10.0)
 
 
@@ -268,6 +273,13 @@ func dismount(thrown := false) -> void:
 		return
 	var horse := mount
 	mount = null
+	_pull = -1.0
+	_swing = -1.0
+	_queued = false
+	_guarding = 0.0
+	rig.guard = 0.0
+	rig.twist = 0.0
+	rig.free_hand = 0.0
 	rig.riding = false
 	var yaw := horse.rotation.y
 	rig.rotation = Vector3(0, yaw, 0)
@@ -289,6 +301,7 @@ func dismount(thrown := false) -> void:
 	if thrown:
 		_reel = 0.9
 		rig.replay("Roll", 1.5)
+	Hero.changed.emit()
 
 
 ## Where the stick is pushed, whatever the body is doing.
@@ -310,7 +323,9 @@ func _ride(delta: float) -> void:
 	var want := 0.0
 	if input.length() > 0.2:
 		var to := atan2(-input.x, -input.y) + _yaw
-		yaw = rotate_toward(yaw, to, delta * lerpf(3.4, 1.9, smoothstep(3.0, 11.0, pace)))
+		# No turning in the middle of a leap.
+		if is_on_floor():
+			yaw = rotate_toward(yaw, to, delta * lerpf(3.4, 1.9, smoothstep(3.0, 11.0, pace)))
 		var off := absf(angle_difference(yaw, to))
 		want = (GALLOP if gallop else TROT * minf(input.length(), 1.0)) * lerpf(1.0, 0.35, smoothstep(0.6, 2.0, off))
 	var ahead := Vector3(-sin(yaw), 0, -cos(yaw))
@@ -319,6 +334,18 @@ func _ride(delta: float) -> void:
 		want = 0.0
 		pace = move_toward(pace, 0.0, delta * 30.0)
 	pace = move_toward(pace, want, delta * (7.0 if want > pace else 9.0))
+	if want > 0.0 and is_on_floor():
+		var way := _look_ahead(yaw, pace, gallop)
+		if way.x > 0.0:
+			# Gathers itself and goes over.
+			velocity.y = way.x
+			pace = maxf(pace, 3.6)
+			Sound.play("jump", -10.0)
+		elif way.y != 0.0:
+			# Holds a clear line past it rather than turning back into it.
+			var line := mount.rotation.y
+			yaw = line if _look_ahead(line, pace, gallop) == Vector2.ZERO else line + clampf(angle_difference(line, yaw + way.y), -delta * 3.6, delta * 3.6)
+		ahead = Vector3(-sin(yaw), 0, -cos(yaw))
 	velocity.x = ahead.x * pace
 	velocity.z = ahead.z * pace
 	velocity.y -= GRAVITY * delta
@@ -328,9 +355,9 @@ func _ride(delta: float) -> void:
 	move_and_slide()
 	# Against a wall it slows down instead of running on the spot.
 	var real := Vector2(get_real_velocity().x, get_real_velocity().z).length()
-	if is_on_wall():
-		velocity.x *= 0.6
-		velocity.z *= 0.6
+	if is_on_wall() and is_on_floor():
+		velocity.x = ahead.x * minf(real, pace)
+		velocity.z = ahead.z * minf(real, pace)
 	var r := Vector2(global_position.x, global_position.z)
 	if r.length() > _limit:
 		r = r.normalized() * _limit
@@ -340,6 +367,110 @@ func _ride(delta: float) -> void:
 		global_position.y = ground + 0.3
 		velocity.y = 0.0
 	mount.follow(self, yaw, minf(real, pace), delta)
+	rig.free_hand = move_toward(rig.free_hand, 1.0 if armed else 0.0, delta * 5.0)
+	if _swing < 0.0:
+		rig.twist = lerpf(rig.twist, 0.0, 1.0 - exp(-5.0 * delta))
+		rig.play("Idle")
+
+
+## Is there room for the horse at `p`, lifted by `up`? The ground itself does
+## not count, only what stands on it.
+func _room(p: Vector3, up: float) -> bool:
+	var ground: float = terrain.get_height(p.x, p.z)
+	# On planks the floor is where the hooves are.
+	if global_position.y > terrain.get_height(global_position.x, global_position.z) + 0.3:
+		ground = maxf(ground, global_position.y)
+	if _probe == null:
+		_probe = PhysicsShapeQueryParameters3D.new()
+		var body := CapsuleShape3D.new()
+		body.radius = 0.37
+		body.height = 1.7
+		_probe.shape = body
+		_probe.collision_mask = 1
+		_probe.exclude = [get_rid(), terrain.get_rid()]
+	_probe.transform.origin = Vector3(p.x, ground + 0.95 + up, p.z)
+	return get_world_3d().direct_space_state.intersect_shape(_probe, 1).is_empty()
+
+
+## A horse minds its own feet. Returns (upward speed for a hop, turn): over
+## what is low enough, around what is not.
+func _look_ahead(yaw: float, pace: float, gallop: bool) -> Vector2:
+	var ahead := Vector3(-sin(yaw), 0, -cos(yaw))
+	var reach := 1.0 + pace * 0.38
+	var first := 0.45
+	while first < reach and _room(global_position + ahead * first, 0.0):
+		first += 0.3
+	if first >= reach:
+		return Vector2.ZERO
+	var top := 0.0
+	var limit := 1.2 if gallop else 0.8
+	var d := first
+	while d < first + 3.0 and not _room(global_position + ahead * d, 0.0):
+		while top <= limit and not _room(global_position + ahead * d, top):
+			top += 0.1
+		d += 0.3
+	if top <= limit:
+		var up := sqrt(2.0 * GRAVITY * (top + 0.15))
+		return Vector2(up, 0) if first < 0.55 + maxf(pace, 3.6) * up / GRAVITY * 0.6 else Vector2.ZERO
+	for turn: float in [0.3, 0.6, 0.9, 1.2]:
+		for side: float in [1.0, -1.0]:
+			var way := Vector3(-sin(yaw + turn * side), 0, -cos(yaw + turn * side))
+			if [0.5, 0.9, 1.5, 2.2, reach].all(func(at: float) -> bool: return _room(global_position + way * at, 0.0)):
+				return Vector2(0, turn * side)
+	return Vector2.ZERO
+
+
+## Weapons, bow and rope from the saddle.
+func _on_horseback(delta: float, hud: CanvasLayer) -> void:
+	_sense_danger(delta)
+	if _pull < 0.0 and armed:
+		_fight_mounted(delta)
+	if mount and _swing < 0.0:
+		_archery(delta)
+	var stray := _stray()
+	var slow := velocity.length() < 3.0
+	hud.set_prompt("" if _pull >= 0.0 else ("İpi at" if stray else ("Attan in" if slow else "")))
+	if not Input.is_action_pressed("interact"):
+		_await_release = false
+	elif not _await_release and _pull < 0.0 and Input.is_action_just_pressed("interact"):
+		if stray:
+			_await_release = true
+			stray.interact(self)
+		# A click of the mouse is meant as a blow, not as getting down.
+		elif slow and not Input.is_action_just_pressed("attack"):
+			dismount()
+
+
+## A runaway close enough for the rope.
+func _stray() -> Node3D:
+	for a: Node3D in get_tree().get_nodes_in_group("stray"):
+		if not a.led and a.global_position.distance_to(global_position) < ROPE:
+			return a
+	return null
+
+
+func _fight_mounted(delta: float) -> void:
+	var guard := Input.is_action_pressed("guard") and _swing < 0.0 and stamina > 0.02
+	_guarding = _guarding + delta if guard else 0.0
+	rig.guard = move_toward(rig.guard, 1.0 if guard and _shield else 0.0, delta * 9.0)
+	if Input.is_action_just_pressed("attack"):
+		_queued = true
+	if _queued and _swing < 0.0:
+		_queued = false
+		if stamina > 0.08:
+			_start_swing()
+	if _swing >= 0.0:
+		_swing += delta * SWING_SPEED
+		var foe := _nearest_foe(5.0)
+		if foe:
+			var to := rig.global_basis.orthonormalized().inverse() * (foe.global_position - global_position)
+			rig.twist = lerp_angle(rig.twist, clampf(atan2(-to.x, -to.z), -1.7, 1.7), 1.0 - exp(-14.0 * delta))
+		if not _struck and _swing >= SWING_HIT:
+			_struck = true
+			_land_blow()
+		if _swing >= SWING_END:
+			_swing = -1.0
+			_show_weapon(armed)
 
 
 func is_alive() -> bool:
@@ -419,6 +550,9 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("hero_pos", global_position)
 	_update_camera(delta)
 	_shake = move_toward(_shake, 0.0, delta * 2.5)
+	# A daze wears off with or without a weapon in hand.
+	_reel = maxf(_reel - delta, 0.0)
+	_rolling = maxf(_rolling - delta, 0.0)
 	if _shake > 0.0:
 		camera.h_offset = randf_range(-1, 1) * _shake * 0.09
 		camera.v_offset = randf_range(-1, 1) * _shake * 0.09
@@ -430,13 +564,12 @@ func _process(delta: float) -> void:
 		hud.set_prompt("")
 		return
 	if mount:
-		hud.set_prompt("Attan in" if _own_horse and velocity.length() < 3.0 else "")
 		hud.set_work(-1.0)
 		hud.set_stamina(stamina)
-		if not Input.is_action_pressed("interact"):
-			_await_release = false
-		elif not _await_release and _own_horse and velocity.length() < 3.0 and Input.is_action_just_pressed("interact"):
-			dismount()
+		if _own_horse:
+			_on_horseback(delta, hud)
+		else:
+			hud.set_prompt("")
 		return
 	if seated:
 		hud.set_prompt("Kalkmak için yürü", false)
@@ -521,7 +654,7 @@ func _sight() -> Vector3:
 
 func _loose() -> void:
 	var s := _strength()
-	var from := global_position + Vector3.UP * (1.0 if sneaking else 1.45) - camera.global_basis.z * 0.55
+	var from := global_position + Vector3.UP * (2.25 if mount else 1.0 if sneaking else 1.45) - camera.global_basis.z * 0.55
 	var to := _sight() - from
 	# A practised hand allows for the drop of a fully drawn shot.
 	var time := to.length() / ARROW_SPEED
@@ -577,8 +710,6 @@ func _cancel_work() -> void:
 func _fight(delta: float) -> void:
 	if _rise_time > 0.0:
 		_struggle(delta)
-	_reel = maxf(_reel - delta, 0.0)
-	_rolling = maxf(_rolling - delta, 0.0)
 	if _fallen:
 		return
 	var guard := Input.is_action_pressed("guard") and _swing < 0.0 and _rolling <= 0.0 and _reel <= 0.0 and stamina > 0.02
@@ -611,7 +742,7 @@ func _start_swing() -> void:
 	Sound.play_any("swing", 2, -7.0)
 	# Turn to the nearest foe in front, so blows go where the player means.
 	var foe := _nearest_foe(3.4)
-	if foe:
+	if foe and not mount:
 		face(foe.global_position)
 		# Close in on a beast that is down: that is work for the knife.
 		if foe is Predator and foe.broken:
@@ -650,9 +781,14 @@ func _nearest_foe(reach: float) -> Node3D:
 
 func _land_blow() -> void:
 	var power := ((26.0 if Hero.sword else 17.0) + Hero.might * 1.5) * Perks.damage()
+	var mark: Node3D = null
+	if mount:
+		# One foe, on either side, and the speed of the horse behind the blow.
+		mark = _nearest_foe(REACH + 0.7)
+		power *= 1.0 + Vector2(velocity.x, velocity.z).length() * 0.05
 	for f: Node3D in _foes():
 		var to := (f.global_position - global_position) * Vector3(1, 0, 1)
-		if f.is_alive() and _gap(f) < REACH and to.normalized().dot(-rig.global_basis.z.normalized()) > 0.3:
+		if f == mark or (not mount and f.is_alive() and _gap(f) < REACH and to.normalized().dot(-rig.global_basis.z.normalized()) > 0.3):
 			var final: bool = f.broken
 			f.hit(power, self)
 			shake(1.0 if final else 0.5)
@@ -674,7 +810,8 @@ func shake(amount: float) -> void:
 
 ## A blow aimed at the hero.
 func hit(amount: float, from: Node3D) -> void:
-	dismount(true)
+	if not _own_horse:
+		dismount(true)
 	if _fallen or not enabled:
 		return
 	if _rolling > 0.12:
@@ -687,7 +824,7 @@ func hit(amount: float, from: Node3D) -> void:
 			Interactable.hud(self).toast("Kıl payı!")
 		return
 	var to := (from.global_position - global_position) * Vector3(1, 0, 1)
-	if _guarding > 0.0 and to.normalized().dot(-rig.global_basis.z.normalized()) > 0.1:
+	if _guarding > 0.0 and (mount or to.normalized().dot(-rig.global_basis.z.normalized()) > 0.1):
 		if _guarding < PARRY:
 			Sound.play_any("clang", 2, -5.0)
 			from.break_guard()
@@ -698,6 +835,17 @@ func hit(amount: float, from: Node3D) -> void:
 		stamina = maxf(stamina - (0.16 if _shield else 0.28), 0.0)
 		amount *= 0.12 if _shield else 0.5
 		shake(0.4)
+	elif mount:
+		# Each blow loosens the seat; a great one, or one too many, unhorses.
+		stamina -= 0.032 * amount
+		rig.jolt(-to, 1.1)
+		Sound.play_any("hit", 2, -3.0)
+		Sound.play("grunt", -6.0)
+		shake(1.0)
+		if stamina <= 0.0 or amount >= 18.0:
+			stamina = 0.3
+			dismount(true)
+			Interactable.hud(self).toast("Attan düştün!")
 	else:
 		_reel = 0.35
 		_swing = -1.0
@@ -711,6 +859,7 @@ func hit(amount: float, from: Node3D) -> void:
 
 
 func _fall() -> void:
+	dismount(true)
 	_fallen = true
 	_cancel_work()
 	_swing = -1.0

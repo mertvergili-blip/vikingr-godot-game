@@ -51,6 +51,10 @@ var rod: Node3D
 var _arms: Array = []
 ## On horseback: legs hang on either side and the hands hold the reins.
 var riding := false
+## In the saddle: how far the chest is turned, and whether the right hand has
+## let go of the reins.
+var twist := 0.0
+var free_hand := 0.0
 
 var _bones: Dictionary = {}
 var _legs: Array = []
@@ -259,6 +263,13 @@ func _adjust() -> void:
 		var q := Quaternion(Vector3.RIGHT, bend * 0.5) * Quaternion(Vector3.BACK, -_jolt.y * 0.5 - _lean.y * 0.25)
 		_turn_bone(_bones["spine_01"], q)
 		_turn_bone(_bones["spine_03"], q)
+	if riding and _current == "Sword_Attack":
+		# The clip strikes from the hips, and those are in the saddle.
+		var back := (_skeleton.get_bone_global_pose(_bones["neck_01"]).origin - _skeleton.get_bone_global_pose(_bones["spine_01"]).origin).normalized()
+		_turn_bone(_bones["spine_01"], Quaternion(back, back.slerp(Vector3(0, 1, 0.12).normalized(), 0.75)))
+	if riding and absf(twist) > 0.01:
+		for part: Array in [["spine_01", 0.3], ["spine_02", 0.35], ["spine_03", 0.35]]:
+			_turn_bone(_bones[part[0]], Quaternion(Vector3.UP, twist * part[1]))
 	if _bow:
 		_stand_to_shoot()
 	else:
@@ -511,7 +522,12 @@ func _stand_to_shoot() -> void:
 	var d := (_skeleton.global_basis.inverse() * aim_dir).normalized()
 	var k := smoothstep(0.0, 1.0, aim)
 	var turn := -0.95 * k
-	var tip := Quaternion(Vector3.RIGHT, -asin(clampf(d.y, -0.9, 0.9)) * 0.55 * k)
+	var across := Vector3.RIGHT
+	if riding:
+		# The hips stay with the horse: all the turning is in the back.
+		turn = clampf(atan2(d.x, d.z) - 0.95, -2.3, 1.75) * k
+		across = Vector3.UP.cross(d).normalized()
+	var tip := Quaternion(across, -asin(clampf(d.y, -0.9, 0.9)) * 0.55 * k)
 	# Out of a stoop first: nobody draws a bow bent double.
 	var back := (_skeleton.get_bone_global_pose(_bones["neck_01"]).origin - _skeleton.get_bone_global_pose(_bones["spine_01"]).origin).normalized()
 	var upright := Quaternion(back, Vector3(0, 1, 0.14).normalized())
@@ -572,7 +588,7 @@ func _straddle() -> void:
 		var heel := _skeleton.get_bone_global_pose(l.foot).origin
 		var toe := (_skeleton.get_bone_global_pose(l.ball).origin - heel).normalized()
 		_turn_bone(l.foot, Quaternion(toe, Vector3(s * 0.25, -0.30, 1.0).normalized()))
-		_bend_arm(_arms[i], hip + Vector3(s * 0.085, 0.20, 0.42), Vector3(s * 0.7, -1.0, -0.4), 1.0)
+		_bend_arm(_arms[i], hip + Vector3(s * 0.085, 0.20, 0.42), Vector3(s * 0.7, -1.0, -0.4), (1.0 - smoothstep(0.0, 1.0, aim)) * (1.0 - (guard if i == 0 else free_hand)))
 
 
 ## Shoulder and elbow turn until the wrist is at `goal`, elbow towards `pole`.
