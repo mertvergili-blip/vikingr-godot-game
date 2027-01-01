@@ -154,7 +154,7 @@ func _process(delta: float) -> void:
 	while _graves < Folk.dead.size():
 		_dig(_graves)
 		_graves += 1
-	if not Folk.untold.is_empty() and _quiet <= 0.0 and not Curtain.is_closed() and not hud.talking() and not hud.solemn:
+	if not Folk.untold.is_empty() and _quiet <= 0.0 and not Curtain.is_closed() and not hud.talking() and not hud.solemn and not Uprising.raging:
 		_quiet = 4.0
 		hud.toast(Folk.untold.pop_front())
 
@@ -166,7 +166,8 @@ func _sync_people() -> void:
 			_settle(who)
 	for who: String in Folk.dead:
 		var gone := get_node_or_null("../" + who)
-		if gone:
+		# Steinar's own node is kept, hidden: see Uprising.
+		if gone and who != "Steinar":
 			gone.queue_free()
 
 

@@ -73,6 +73,12 @@ const DEEDS := {
 	"bribed": {"own": "Koltukta otururken altın aldın", "heard": "Davada Steinar'ın kesesini almışsın", "who": {"Halvard": -6, "Freydis": -5}, "spread": -4},
 	"share_light": {"own": "Payı hafif tuttun, ambarda yiyecek kaldı", "heard": "", "who": {"Halvard": 1, "Bjorn": 2, "Audur": 2, "Freydis": 2, "Torstein": 2, "Ragnhild": 2, "Gunnar": 2, "Sigrid": 2, "Kenneth": 2, "Toke": 2, "Dalla": 2}, "spread": 0},
 	"share_heavy": {"own": "Payı ağır tuttun, soframız küçüldü", "heard": "", "who": {"Halvard": -4, "Bjorn": -5, "Audur": -5, "Freydis": -4, "Torstein": -5, "Ragnhild": -5, "Gunnar": -5, "Sigrid": -5, "Kenneth": -5, "Toke": -5, "Dalla": -5}, "spread": 0},
+	"share_back": {"own": "Payımızı kapımıza geri getirdin", "heard": "", "who": {"Halvard": 3, "Bjorn": 4, "Audur": 4, "Freydis": 4, "Torstein": 4, "Ragnhild": 4, "Gunnar": 4, "Sigrid": 4, "Kenneth": 4, "Toke": 4, "Dalla": 4}, "spread": 0},
+	"stood_by": {"own": "O gece yan yana dövüştük", "heard": "", "who": {}, "self": 6, "spread": 0},
+	"mercy": {"own": "Sana silah çektim, beni bağışladın", "heard": "", "who": {}, "self": 9, "spread": 0},
+	"steinar_spared": {"own": "Steinar'ı yendin ama öldürmedin", "heard": "", "who": {"Halvard": 6, "Audur": 6, "Freydis": 4, "Sigrid": 4, "Ragnhild": 4, "Torstein": 4, "Kenneth": 4, "Toke": 2, "Dalla": 3, "Ulf": 3, "Bjorn": 1, "Gunnar": 1, "Steinar": 14}, "spread": 0},
+	"steinar_exiled": {"own": "Steinar'ı denize sürdün", "heard": "", "who": {"Halvard": 3, "Bjorn": 5, "Gunnar": 5, "Freydis": 3, "Sigrid": 3, "Torstein": 4, "Ragnhild": 2, "Audur": 1, "Toke": 3, "Dalla": 3}, "spread": 0},
+	"steinar_killed": {"own": "Diz çökmüş Steinar'ı öldürdün", "heard": "", "who": {"Halvard": -5, "Audur": -6, "Freydis": -4, "Ragnhild": -5, "Sigrid": -3, "Torstein": -3, "Kenneth": -5, "Ulf": -5, "Dalla": -4, "Toke": -2, "Bjorn": 2, "Gunnar": 2}, "spread": 0},
 	"allied": {"own": "Denizin öte yakasını dost yaptın", "heard": "", "who": {"Halvard": 5, "Freydis": 4, "Torstein": 3, "Bjorn": 2, "Audur": 2, "Sigrid": 2, "Steinar": -3}, "spread": 0},
 	"guest_shamed": {"own": "Misafiri soframızdan küstürdün", "heard": "", "who": {"Halvard": -4, "Sigrid": -3, "Torstein": -2, "Steinar": 2}, "spread": 0},
 	"taught": {"own": "Bana balta tutmayı gösterdin", "heard": "{o} ile talim yapmışsın", "who": {}, "self": 3, "spread": 1},
@@ -145,7 +151,7 @@ func _process(_delta: float) -> void:
 # --- People -------------------------------------------------------------
 
 func here(who: String) -> bool:
-	return PEOPLE.has(who) and not dead.has(who) and (not PEOPLE[who].has("guest") or Hero.has("stranger_saved")) and (not PEOPLE[who].has("needs") or Hero.has(PEOPLE[who]["needs"]))
+	return PEOPLE.has(who) and not dead.has(who) and (who != "Steinar" or not Hero.flags.get("steinar_fate", "") in ["exiled", "killed"]) and (not PEOPLE[who].has("guest") or Hero.has("stranger_saved")) and (not PEOPLE[who].has("needs") or Hero.has(PEOPLE[who]["needs"]))
 
 
 func everyone() -> Array:

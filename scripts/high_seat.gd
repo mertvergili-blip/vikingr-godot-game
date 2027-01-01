@@ -183,6 +183,7 @@ func services() -> Array:
 		var on := share() == kind
 		out.append({"icon": "gold", "title": "%s  ·  %d altın" % [SHARES[kind][0], takings(kind)], "detail": SHARES[kind][3],
 			"buttons": [["Seçili" if on else "Seç", not on, _name_share.bind(kind)]]})
+	out = Uprising.seat_rows() + out
 	out.append_array(get_node("../Rites").feast_rows())
 	return out
 

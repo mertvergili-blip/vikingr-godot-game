@@ -8,6 +8,9 @@ var _last_bark := -10.0
 ## Tree waiting with this villager, or "".
 func pending(who: String) -> String:
 	var h := Hero
+	var plot := Uprising.pending(who)
+	if plot != "":
+		return plot
 	match who:
 		"Halvard":
 			if h.raids > 0 and not h.has("feast_done"):
@@ -70,7 +73,7 @@ func pending(who: String) -> String:
 ## Steinar accepts one challenge a day, in daylight, from a proven warrior.
 func duel_open() -> bool:
 	var h := Hero
-	return h.has("met_steinar") and h.has("steinar_offer") and not h.has("duel_won") \
+	return h.has("met_steinar") and h.has("steinar_offer") and not h.has("duel_won") and Uprising.fate() == "" \
 		and Fame.player_fame >= Fame.threshold("Savaşçı") and int(h.flags.get("duel_day", -1)) != GameClock.day \
 		and GameClock.time_of_day > 0.27 and GameClock.time_of_day < 0.72
 
@@ -134,7 +137,7 @@ func rumors() -> Array[String]:
 		out.push_front("Yan iş: " + Errands.title(Errands.job()))
 	if duel_open():
 		out.push_front("Düello: Steinar'ın yanına git ve konuş")
-	for line: String in Council.rumors() + Allies.rumors() + HighSeat.rumors():
+	for line: String in Council.rumors() + Allies.rumors() + HighSeat.rumors() + Uprising.rumors():
 		out.push_front(line)
 	return out
 
@@ -193,7 +196,7 @@ func side_goals(tree: SceneTree) -> Array:
 	var friends := tree.get_first_node_in_group("companions")
 	if friends:
 		out = friends.goals() + out
-	for g: String in ["training", "forge", "rowboat", "neighbours", "high_seat"]:
+	for g: String in ["training", "forge", "rowboat", "neighbours", "high_seat", "uprising"]:
 		var place := tree.get_first_node_in_group(g)
 		if place and not place.goal().is_empty():
 			out.append(place.goal())
@@ -253,8 +256,9 @@ func apply(e: Dictionary) -> void:
 			"health": Hero.health = maxf(Hero.health + v, 10.0)
 			"loot": Journey.add_loot(v)
 			"duel": get_tree().call_group.call_deferred("duel", "begin")
-			"speech", "answer", "ruling", "host": Hero.flags[key] = v
+			"speech", "answer", "ruling", "host", "steinar_fate": Hero.flags[key] = v
 			"summon": Hero.flags["summon_" + v] = GameClock.day
+			"plot": Uprising.settle(v)
 			"council": get_tree().call_group.call_deferred("council", "convene")
 			"sail": Journey.set_sail.call_deferred()
 			_: Inventory.add(key, v)
@@ -281,6 +285,8 @@ func bark(who: String) -> String:
 			return line
 	if Hero.has("chief") and randf() < 0.3:
 		if who == "Steinar":
+			if Uprising.fate() == "spared":
+				return ["Reis. ...Günaydın.", "Kılıcım sende. Elim hafif geliyor."].pick_random()
 			return ["Reis. Kelime ağzımda ekşiyor.", "Koltuk rahat mı? Alışma."].pick_random()
 		if who != "Halvard":
 			return fill(["Reis {name}.", "Günaydın, reisim." if GameClock.get_period() != "night" else "İyi geceler, reisim.", "Sana oy verdim, pişman etme."].slice(0, 3 if Council.voters().has(who) else 2).pick_random())

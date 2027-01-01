@@ -81,7 +81,7 @@ func begin() -> void:
 	Sound.play("cheer", -7.0)
 	for who: String in here:
 		await _react(who, "cup", cup)
-	if _actor("Steinar"):
+	if _actor("Steinar") and Uprising.fate() == "":
 		var target: String = here[0]
 		_close(_actor("Steinar"))
 		var said := await _choose("ally:%s:hush" % target, "Steinar")

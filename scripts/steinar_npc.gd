@@ -27,6 +27,8 @@ func _next_line() -> String:
 	var mind := Folk.remark(String(name))
 	if mind != "" and _line % 2 == 0:
 		return mind
+	if Uprising.fate() == "spared":
+		return ["Beni o gece bitirebilirdin. Hâlâ nedenini düşünüyorum.", "Evimin önünü süpürüyorum. Babam görse gülerdi.", "Denizden biri gelirse haber ver. Elim boş ama kolum sağlam."][_line % 3]
 	var lines: Array = HOSTILE if Fame.player_fame > Fame.steinar_fame else dialogue_lines
 	return lines[_line % lines.size()]
 
@@ -63,7 +65,7 @@ func _process(delta: float) -> void:
 
 func _wants_to_steal() -> bool:
 	var t := GameClock.time_of_day
-	return SaveGame.active and not _talking and Perks.theft_day != GameClock.day and t > NIGHT_WINDOW.x and t < NIGHT_WINDOW.y \
+	return SaveGame.active and Uprising.fate() == "" and not _talking and Perks.theft_day != GameClock.day and t > NIGHT_WINDOW.x and t < NIGHT_WINDOW.y \
 		and Fame.player_fame > Fame.steinar_fame and Inventory.get_amount(_richest()) >= 5
 
 
@@ -123,7 +125,7 @@ func _rob() -> void:
 
 ## The hero slept through the night; an unguarded store is an invitation.
 func night_passed() -> bool:
-	if Perks.theft_day == GameClock.day or Fame.player_fame <= Fame.steinar_fame or Inventory.get_amount(_richest()) < 5 or randf() < 0.5:
+	if Uprising.fate() != "" or Perks.theft_day == GameClock.day or Fame.player_fame <= Fame.steinar_fame or Inventory.get_amount(_richest()) < 5 or randf() < 0.5:
 		return false
 	_rob()
 	_theft = Theft.NONE

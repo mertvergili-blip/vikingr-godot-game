@@ -212,7 +212,8 @@ func _folk() -> void:
 func _self() -> void:
 	_heading(Hero.full_name(), "%s, %d yaşında" % [Fame.get_title(), Folk.hero_age()])
 	_meter("Şöhretin", float(Fame.player_fame), Fame.next_goal(), Color(0.62, 0.42, 0.13))
-	_meter("Steinar'ın şöhreti", Fame.steinar_fame, Fame.next_goal(), UI.RUST)
+	if Uprising.fate() == "":
+		_meter("Steinar'ın şöhreti", Fame.steinar_fame, Fame.next_goal(), UI.RUST)
 	_body.add_child(UI.divider(660))
 	for row: Array in [["Onur", Hero.honor, "Sözünde durmak, güçsüzü korumak"], ["Kurnazlık", Hero.cunning, "Başkasının görmediğini görmek"], ["Cesaret", Hero.might, "Her cesaret puanı vuruşunu güçlendirir"]]:
 		var h := HBoxContainer.new()

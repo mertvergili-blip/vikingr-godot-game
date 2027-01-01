@@ -64,4 +64,6 @@ func _process(delta: float) -> void:
 
 ## He climbs fast while the village is new to him, then only creeps on.
 func rival_per_day() -> float:
+	if Uprising.fate() != "":
+		return 0.0
 	return STEINAR_FAME_PER_DAY if steinar_fame < 120.0 else 0.8

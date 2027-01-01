@@ -168,7 +168,7 @@ func _process(delta: float) -> void:
 func _watch_night() -> void:
 	var night := GameClock.get_period() == "night"
 	_pack = _pack.filter(func(w: Variant) -> bool: return is_instance_valid(w) and w.is_alive())
-	if night and not _was_night and _pack.is_empty() and Hero.has("first_hunt") and not Hero.favour("thor") and randf() < (0.65 if GameClock.is_winter() else 0.3):
+	if night and not _was_night and not Uprising.raging and _pack.is_empty() and Hero.has("first_hunt") and not Hero.favour("thor") and randf() < (0.65 if GameClock.is_winter() else 0.3):
 		var hero: Node3D = get_tree().get_first_node_in_group("player")
 		release_pack(_wild(randf() * TAU, hero.global_position), 3 if GameClock.is_winter() else 2)
 		Sound.play("howl", -9.0)

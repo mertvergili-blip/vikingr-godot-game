@@ -343,7 +343,7 @@ func _feast() -> void:
 		if toaster:
 			get_node("../HighSeat").look_on(toaster)
 		toaster = null
-	hud.converse("feast", "Halvard", "Eski reis" if Hero.has("chief") else "Reis", toaster, func() -> void:
+	hud.converse("feast" if Uprising.fate() == "" else "plot:feast", "Halvard", "Eski reis" if Hero.has("chief") else "Reis", toaster, func() -> void:
 		_busy = false
 		if Hero.has("chief"):
 			hero.camera.make_current()

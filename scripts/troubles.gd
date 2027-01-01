@@ -233,6 +233,8 @@ func _sign_look(spot: Vector2, key: String) -> Node3D:
 # --- Blood --------------------------------------------------------------
 
 func _feud() -> void:
+	if Uprising.raging:
+		return
 	if Hero.has("feud_over"):
 		_send_off()
 		return

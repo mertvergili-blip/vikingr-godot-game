@@ -170,6 +170,9 @@ func _sleep() -> void:
 	if t > 0.28 and t < 0.68:
 		Interactable.hud(self).bark(_hero, "Daha güneş tepede. Uyuyamam.")
 		return
+	if t > 0.5 and Uprising.tonight():
+		get_tree().call_group("uprising", "begin")
+		return
 	_hero.set_enabled(false)
 	await Curtain.close(1.0)
 	var robbed: bool = get_node("../Steinar").night_passed()
