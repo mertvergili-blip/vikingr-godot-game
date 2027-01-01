@@ -18,6 +18,8 @@ var _water: ShaderMaterial
 func _ready() -> void:
 	_env = (get_node(environment_path) as WorldEnvironment).environment
 	_sky_mat.shader = load("res://assets/shaders/sky.gdshader")
+	# Drawn before any other see-through surface, or it paints over open water.
+	_sky_mat.render_priority = -128
 	_sky_mat.set_shader_parameter("noise_tex", Mats.tex("noise.jpg"))
 	var dome := SphereMesh.new()
 	dome.radius = 700.0
@@ -46,6 +48,8 @@ func _mix(a: Array, b: Array, t: float) -> Array:
 
 
 func _on_time_changed(time_of_day: float) -> void:
+	if not is_inside_tree():
+		return
 	var elevation := sin((time_of_day - 0.25) * TAU) * 62.0
 	var night := elevation < 0.0
 	var look: Array

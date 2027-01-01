@@ -31,7 +31,7 @@ func _ready() -> void:
 func dress() -> void:
 	rig.setup(Hero.outfit())
 	rig.scale = Hero.build()
-	rig.play("Driving")
+	rig.play("Idle_Torch")
 
 
 func set_enabled(on: bool) -> void:

@@ -56,7 +56,13 @@ func _ready() -> void:
 		c.queue_free()
 	_hero = $Player
 	_hero.reparent(_ship, false)
-	_hero.position = Vector3(0.35, 0.12, 4.7)
+	_hero.position = Vector3(0.3, 0.62, 4.75)
+	# Raised stern deck and the tiller under the hero's hand.
+	var kit := MeshKit.new()
+	var wood := Mats.textured("planks", Color(0.8, 0.7, 0.6))
+	kit.box(wood, Transform3D(Basis(), Vector3(0, 0.56, 4.9)), Vector3(1.5, 0.1, 1.7), 0)
+	kit.tube(Mats.textured("bark", Color(1.2, 1.0, 0.9)), [Vector3(0.95, 1.5, 5.5), Vector3(0.5, 1.62, 4.95), Vector3(0.12, 1.66, 4.4)], [0.05, 0.045, 0.03], 7)
+	_ship.add_child(Mats.instance(kit.commit()))
 	_crew()
 	_weather.forced = 0.0
 	_begin.call_deferred()

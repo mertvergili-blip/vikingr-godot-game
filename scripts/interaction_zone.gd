@@ -8,7 +8,7 @@ func get_best(facing: Vector3) -> Interactable:
 	var best_score := INF
 	for area in get_overlapping_areas():
 		var it := area as Interactable
-		if it == null:
+		if it == null or (it is InteractPoint and not it.can_interact()):
 			continue
 		var to := (it.global_position - global_position) * Vector3(1, 0, 1)
 		var score := to.length() - to.normalized().dot(facing) * 0.9 + (0.0 if it.can_interact() else 2.0)

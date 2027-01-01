@@ -60,8 +60,8 @@ static func church() -> Node3D:
 		root.add_child(Structures.flames(Vector3(s * 0.85, 1.5, -l + 2.0), 0.13))
 		for i in 4:
 			_block(kit, root, Vector3(2.5, 0.5, 0.4), Vector3(s * 2.3, 0.4, -2.5 + i * 2.2), _dark())
-	root.add_child(Structures.fire_light(Vector3(0, 2.4, -l + 3.0), 9.0, 1.7))
-	root.add_child(Structures.fire_light(Vector3(0, 2.6, 2.5), 7.0, 0.9))
+	root.add_child(Structures.fire_light(Vector3(0, 2.4, -l + 3.0), 11.0, 2.6))
+	root.add_child(Structures.fire_light(Vector3(0, 2.6, 2.5), 9.0, 1.6))
 	root.add_child(Mats.instance(kit.commit()))
 	return root
 

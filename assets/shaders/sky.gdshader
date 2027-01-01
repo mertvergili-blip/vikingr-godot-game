@@ -15,7 +15,7 @@ void fragment() {
 	float h = max(d.y, 0.0);
 	vec3 c = mix(horizon, top, pow(h, 0.55));
 	float s = max(dot(d, sun_dir), 0.0);
-	c += sun_color * (pow(s, 12.0) * 0.22 * (1.0 - night) + smoothstep(0.9992, 0.9996, s) * 1.5);
+	c += sun_color * (pow(s, 12.0) * 0.22 * (1.0 - night) + smoothstep(0.9995, 0.9997, s) * 1.5);
 	vec2 uv = d.xz / (h + 0.18);
 	float n = texture(noise_tex, uv * 0.09 + TIME * 0.0008).r * 0.65 + texture(noise_tex, uv * 0.27 + TIME * 0.0015).g * 0.35;
 	float cl = smoothstep(0.47, 0.72, n) * smoothstep(0.02, 0.25, h);
