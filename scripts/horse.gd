@@ -1,7 +1,7 @@
 class_name Horse
 extends Deer
 
-## A dun fjord horse running wild on the western meadow. It lets itself be won
+## A black fjord horse running wild on the western meadow. It lets itself be won
 ## in three steps: a quiet approach, grain from the hand, and staying on.
 
 enum Mode { WILD, TRUST, TEST, TAME, RIDDEN }
@@ -26,6 +26,7 @@ var _held := 0.0
 var _throw := 1.0
 var _throw_in := 0.0
 var _toss := 0.0
+var _beast := Beast.new()
 var _tail := Node3D.new()
 var _tack := Node3D.new()
 var _reins := Node3D.new()
@@ -42,6 +43,7 @@ func _stature(_male: bool) -> float:
 	dash = 11.5
 	voice = "neigh"
 	shy = 30.0
+	browse = Vector2(-2.3, 1.74)
 	return 1.0
 
 
@@ -59,141 +61,62 @@ func _ready() -> void:
 	_solid.collision_mask = 0
 	_solid.add_child(cs)
 	add_child(_solid)
-	_wear()
 
 
 # --- Body ---------------------------------------------------------------
 
 func _build() -> void:
-	var back := Color(0.60, 0.47, 0.31)
-	var belly := Color(0.78, 0.68, 0.52)
-	var cream := Color(0.86, 0.80, 0.68)
-	var dark := Color(0.13, 0.10, 0.08)
-	var sock := Color(0.24, 0.18, 0.14)
 	add_child(_body)
-	_body.add_child(_mesh(_trunk(), back, belly, 18))
-	# The dark line every fjord horse carries along its spine.
-	_body.add_child(_mesh([[Vector3(0, 1.345, 0.70), 0.010, 0.008], [Vector3(0, 1.405, 0.46), 0.030, 0.014], [Vector3(0, 1.362, 0.20), 0.030, 0.014], [Vector3(0, 1.357, -0.05), 0.030, 0.014], [Vector3(0, 1.375, -0.28), 0.030, 0.014], [Vector3(0, 1.40, -0.44), 0.010, 0.008]], dark, dark, 8))
-	_neck.position = Vector3(0, 1.20, -0.54)
-	_body.add_child(_neck)
-	_neck.add_child(_mesh([
-		[Vector3(0, -0.20, 0.16), 0.02, 0.03], [Vector3(0, -0.15, 0.11), 0.15, 0.23], [Vector3(0, -0.02, 0.0), 0.172, 0.285], [Vector3(0, 0.13, -0.13), 0.142, 0.235],
-		[Vector3(0, 0.29, -0.26), 0.112, 0.185], [Vector3(0, 0.43, -0.37), 0.094, 0.148], [Vector3(0, 0.53, -0.44), 0.082, 0.115], [Vector3(0, 0.58, -0.475), 0.04, 0.05]], back, belly, 16))
-	# Standing mane: pale on the outside, black in the middle.
-	var crest := [Vector3(0, 0.20, 0.20), Vector3(0, 0.33, 0.045), Vector3(0, 0.47, -0.09), Vector3(0, 0.60, -0.225), Vector3(0, 0.685, -0.34), Vector3(0, 0.70, -0.45)]
-	for layer: Array in [[cream, 0.030, 0.060, 0.0], [dark, 0.012, 0.060, 0.030]]:
-		var rings: Array = []
-		for i in crest.size():
-			var k := [0.25, 0.9, 1.15, 1.15, 0.95, 0.35][i] as float
-			rings.append([crest[i] + Vector3(0, 0.7, 0.7) * layer[3] * k, layer[1], layer[2] * k])
-		_neck.add_child(_mesh(rings, layer[0], layer[0], 8))
-	_head.position = Vector3(0, 0.53, -0.45)
-	_neck.add_child(_head)
-	_head.scale = Vector3.ONE * 1.10
-	_head.add_child(_mesh([
-		[Vector3(0, 0.06, 0.10), 0.03, 0.03], [Vector3(0, 0.05, 0.065), 0.082, 0.105], [Vector3(0, 0.02, -0.02), 0.106, 0.138], [Vector3(0, -0.035, -0.12), 0.095, 0.124],
-		[Vector3(0, -0.105, -0.235), 0.072, 0.092], [Vector3(0, -0.175, -0.345), 0.060, 0.072], [Vector3(0, -0.225, -0.425), 0.064, 0.070], [Vector3(0, -0.252, -0.470), 0.050, 0.054], [Vector3(0, -0.262, -0.488), 0.012, 0.014]], back.lightened(0.04), belly, 14))
-	# Pale muzzle and a forelock.
-	_head.add_child(_mesh([[Vector3(0, -0.205, -0.395), 0.058, 0.064], [Vector3(0, -0.228, -0.432), 0.067, 0.073], [Vector3(0, -0.256, -0.478), 0.052, 0.055], [Vector3(0, -0.266, -0.495), 0.010, 0.012]], cream.darkened(0.14), cream.darkened(0.22), 12))
-	_head.add_child(_mesh([[Vector3(0, 0.19, 0.03), 0.03, 0.02], [Vector3(0, 0.165, -0.05), 0.040, 0.022], [Vector3(0, 0.095, -0.13), 0.030, 0.016], [Vector3(0, 0.02, -0.20), 0.006, 0.006]], dark, cream, 8))
-	var kit := MeshKit.new()
-	var black := Mats.flat(Color(0.02, 0.015, 0.012), 0.35)
-	for s: float in [-1.0, 1.0]:
-		kit.tube(black, [Vector3(s * 0.078, 0.045, -0.100), Vector3(s * 0.096, 0.045, -0.104), Vector3(s * 0.101, 0.045, -0.105)], [0.022, 0.018, 0.002], 8)
-		kit.tube(Mats.flat(Color(0.10, 0.07, 0.06), 0.9), [Vector3(s * 0.030, -0.235, -0.476), Vector3(s * 0.038, -0.235, -0.496), Vector3(s * 0.040, -0.235, -0.499)], [0.014, 0.011, 0.002], 7)
-	_head.add_child(Mats.instance(kit.commit()))
-	for s: float in [-1.0, 1.0]:
-		var ear := Node3D.new()
-		ear.position = Vector3(s * 0.055, 0.145, 0.035)
-		ear.rotation = Vector3(0.1, 0, -s * 0.22)
-		ear.add_child(_mesh([[Vector3.ZERO, 0.022, 0.018], [Vector3(0, 0.05, 0), 0.034, 0.016], [Vector3(0, 0.10, -0.004), 0.022, 0.011], [Vector3(0, 0.135, -0.010), 0.003, 0.003]], back.darkened(0.1), cream, 8))
-		_head.add_child(ear)
-		_ears.append(ear)
-	_tail.position = Vector3(0, 1.28, 0.74)
-	_body.add_child(_tail)
-	_tail.add_child(_mesh([[Vector3(0, 0.03, -0.03), 0.03, 0.03], [Vector3(0, 0.0, 0.05), 0.048, 0.045], [Vector3(0, -0.16, 0.13), 0.066, 0.060], [Vector3(0, -0.42, 0.15), 0.082, 0.070], [Vector3(0, -0.68, 0.13), 0.066, 0.055], [Vector3(0, -0.86, 0.12), 0.012, 0.012]], dark.lerp(cream, 0.22), dark, 10))
-	for front: bool in [true, false]:
-		for s: float in [-1.0, 1.0]:
-			_leg(front, s, back, sock, dark)
-
-
-static func _trunk() -> Array:
-	return [
-		[Vector3(0, 1.16, 0.80), 0.02, 0.03], [Vector3(0, 1.15, 0.76), 0.145, 0.16], [Vector3(0, 1.125, 0.66), 0.235, 0.255], [Vector3(0, 1.10, 0.48), 0.282, 0.31],
-		[Vector3(0, 1.075, 0.24), 0.272, 0.298], [Vector3(0, 1.045, 0.0), 0.292, 0.318], [Vector3(0, 1.045, -0.24), 0.285, 0.335], [Vector3(0, 1.075, -0.44), 0.245, 0.33],
-		[Vector3(0, 1.10, -0.60), 0.190, 0.265], [Vector3(0, 1.11, -0.70), 0.110, 0.16], [Vector3(0, 1.11, -0.75), 0.02, 0.03]]
-
-
-func _leg(front: bool, s: float, back: Color, sock: Color, dark: Color) -> void:
-	var hip := Node3D.new()
-	hip.position = Vector3(s * 0.15, 1.00, -0.46) if front else Vector3(s * 0.155, 1.02, 0.56)
-	# Short and sturdy.
-	hip.scale = Vector3(1.18, 1.0, 1.14)
-	_body.add_child(hip)
-	var knee := Node3D.new()
-	if front:
-		knee.position = Vector3(0, -0.50, 0)
-		hip.add_child(_mesh([[Vector3(0, 0.14, 0.02), 0.04, 0.07], [Vector3(0, 0.02, 0.01), 0.098, 0.150], [Vector3(0, -0.18, 0), 0.078, 0.098], [Vector3(0, -0.38, 0), 0.054, 0.060], [Vector3(0, -0.53, 0), 0.050, 0.054]], back, back, 10))
-	else:
-		knee.position = Vector3(0, -0.48, 0.10)
-		hip.add_child(_mesh([[Vector3(0, 0.18, -0.02), 0.05, 0.10], [Vector3(0, 0.04, -0.02), 0.120, 0.220], [Vector3(0, -0.14, -0.04), 0.100, 0.165], [Vector3(0, -0.31, 0.02), 0.064, 0.084], [Vector3(0, -0.44, 0.09), 0.048, 0.060], [Vector3(0, -0.51, 0.10), 0.046, 0.054]], back, back, 10))
-	hip.add_child(knee)
-	var low := knee.position.y + hip.position.y
-	knee.add_child(_mesh([[Vector3(0, 0.04, 0), 0.046, 0.050], [Vector3(0, -0.10, 0), 0.036, 0.042], [Vector3(0, -low + 0.19, 0), 0.032, 0.038], [Vector3(0, -low + 0.12, 0.006), 0.046, 0.054], [Vector3(0, -low + 0.07, -0.016), 0.044, 0.048]], sock, sock, 9))
-	var hoof := MeshKit.new()
-	hoof.tube(Mats.flat(dark, 0.55), [Vector3(0, -low + 0.085, -0.012), Vector3(0, -low + 0.05, -0.022), Vector3(0, -low, -0.036), Vector3(0, -low - 0.002, -0.036)], [0.044, 0.056, 0.068, 0.002], 10)
-	knee.add_child(Mats.instance(hoof.commit()))
-	_legs.append([hip, knee, 0.0 if s > 0.0 else PI, front])
+	_beast.wear(self, "horse", Color(1.15, 1.1, 1.06), null, _tail)
+	_wear()
 
 
 ## Woven blanket, girth and a rope bridle, once it has a master.
 func _wear() -> void:
 	_body.add_child(_tack)
-	_head.add_child(_reins)
-	var rows := _trunk().slice(4, 7)
+	var facts := Beast.facts("horse")
+	# Points on the skin with the way out of it: [x, y, z, out x, y, z].
+	var on := func(p: Array, off: float) -> Vector3: return Vector3(p[0] + p[3] * off, p[1] + p[4] * off, p[2] + p[5] * off)
 	var kit := MeshKit.new()
 	var red := Mats.textured("cloth", Color(0.62, 0.16, 0.11), 2.0).duplicate() as StandardMaterial3D
 	red.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var trim := Mats.textured("cloth", Color(0.85, 0.66, 0.30), 2.0).duplicate() as StandardMaterial3D
 	trim.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var hide := Mats.flat(Color(0.20, 0.11, 0.06), 0.7)
-	var at := func(t: float, a: float, off: float) -> Vector3:
-		var i := mini(int(t), rows.size() - 2)
-		var r: Array = [rows[i][0].lerp(rows[i + 1][0], t - i), lerpf(rows[i][1], rows[i + 1][1], t - i), lerpf(rows[i][2], rows[i + 1][2], t - i)]
-		return r[0] + Vector3(cos(a) * (r[1] + off), sin(a) * (r[2] + off), 0)
-	for band: Array in [[red, 0.10, 1.90, -0.12, 0.022], [trim, 0.02, 0.10, -0.12, 0.021], [trim, 1.90, 1.98, -0.12, 0.021]]:
-		for i in 14:
-			var a0 := lerpf(band[3], PI - band[3], i / 14.0)
-			var a1 := lerpf(band[3], PI - band[3], (i + 1) / 14.0)
-			for k in 2:
-				var t0 := lerpf(band[1], band[2], k / 2.0)
-				var t1 := lerpf(band[1], band[2], (k + 1) / 2.0)
-				var mid := (a0 + a1) * 0.5
-				kit.quad(band[0], [at.call(t0, a0, band[4]), at.call(t1, a0, band[4]), at.call(t1, a1, band[4]), at.call(t0, a1, band[4])], [Vector2(t0, a0), Vector2(t1, a0), Vector2(t1, a1), Vector2(t0, a1)], Color.WHITE, Vector3(cos(mid), sin(mid), 0))
-	var girth: Array = []
-	var thick: Array = []
-	for i in 19:
-		girth.append(at.call(1.25, TAU * i / 18.0, 0.022))
-		thick.append(0.016)
-	kit.tube(hide, girth, thick, 5)
+	var cloth: Array = facts["cloth"]
+	var hem := func(row: int, k: int, f: float, off: float) -> Vector3: return (on.call(cloth[row][k], off) as Vector3).lerp(on.call(cloth[row + 1][k], off), f)
+	for row in cloth.size() - 1:
+		for k in cloth[row].size() - 1:
+			var out := Vector3(cloth[row][k][3], cloth[row][k][4], 0).normalized()
+			var t := Vector2(row * 0.2, k * 0.2)
+			kit.quad(red, [hem.call(row, k, 0.0, 0.02), hem.call(row, k, 1.0, 0.02), hem.call(row, k + 1, 1.0, 0.02), hem.call(row, k + 1, 0.0, 0.02)], [t, t + Vector2(0.2, 0), t + Vector2(0.2, 0.2), t + Vector2(0, 0.2)], Color.WHITE, out)
+			for edge: Array in [[0, 0.0, 0.5], [cloth.size() - 2, 0.5, 1.0]]:
+				if row == edge[0]:
+					kit.quad(trim, [hem.call(row, k, edge[1], 0.023), hem.call(row, k, edge[2], 0.023), hem.call(row, k + 1, edge[2], 0.023), hem.call(row, k + 1, edge[1], 0.023)], [t, t + Vector2(0.1, 0), t + Vector2(0.1, 0.2), t + Vector2(0, 0.2)], Color.WHITE, out)
+	var loop := func(into: MeshKit, mat: Material, ring: Array, off: float, thick: float) -> void:
+		var pts: Array = []
+		var rad: Array = []
+		for p: Array in ring:
+			pts.append(on.call(p, off))
+			rad.append(thick)
+		into.tube(mat, pts, rad, 5)
+	loop.call(kit, hide, facts["girth"], 0.006, 0.014)
 	_tack.add_child(Mats.instance(kit.commit()))
 	var rope := MeshKit.new()
 	var cord := Mats.flat(Color(0.45, 0.34, 0.20), 0.9)
-	var ring := func(c: Vector3, w: float, h: float, lean: float) -> void:
-		var pts: Array = []
-		var rad: Array = []
-		for i in 13:
-			var a := TAU * i / 12.0
-			pts.append(c + Vector3(cos(a) * w, sin(a) * h * cos(lean), -sin(a) * h * sin(lean)))
-			rad.append(0.010)
-		rope.tube(cord, pts, rad, 5)
-	ring.call(Vector3(0, -0.150, -0.305), 0.073, 0.088, 0.95)
-	ring.call(Vector3(0, 0.035, 0.035), 0.100, 0.135, 0.25)
-	for s: float in [-1.0, 1.0]:
-		rope.tube(cord, [Vector3(s * 0.073, -0.150, -0.305), Vector3(s * 0.104, 0.0, -0.06), Vector3(s * 0.100, 0.035, 0.035)], [0.009, 0.009, 0.009], 5)
+	var nose: Array = facts["noseband"]
+	var crown: Array = facts["crown"]
+	loop.call(rope, cord, nose, 0.004, 0.010)
+	loop.call(rope, cord, crown, 0.004, 0.010)
+	var half := nose.size() / 2
+	for side: int in [0, half]:
+		var a: Vector3 = on.call(nose[side], 0.008)
+		var b: Vector3 = on.call(crown[side], 0.008)
+		rope.tube(cord, [a, a.lerp(b, 0.5) + Vector3(signf(a.x) * 0.022, 0, 0), b], [0.009, 0.009, 0.009], 5)
 		# Reins lie along the neck to the withers.
-		rope.tube(cord, [Vector3(s * 0.073, -0.160, -0.300), Vector3(s * 0.150, -0.26, 0.02), Vector3(s * 0.165, -0.24, 0.30), Vector3(s * 0.05, -0.08, 0.56)], [0.009, 0.009, 0.009, 0.009], 5)
+		rope.tube(cord, [a, Vector3(signf(a.x) * 0.20, 1.34, -0.72), Vector3(signf(a.x) * 0.22, 1.38, -0.45), Vector3(signf(a.x) * 0.06, 1.52, -0.18)], [0.009, 0.009, 0.009, 0.009], 5)
 	_reins.add_child(Mats.instance(rope.commit()))
+	_beast.tie("head", _reins)
 	_dress()
 
 

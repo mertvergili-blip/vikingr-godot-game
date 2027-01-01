@@ -130,7 +130,7 @@ npc_title = "Köyün reisi"
 dialogue_lines = Array[String](["..."])
 day_zone = Vector3(0, -6.5, 1.6)
 night_zone = Vector3(0, -6.5, 1.0)
-outfit = {"tunic": Color(0.42, 0.10, 0.08, 1), "trim": Color(0.78, 0.60, 0.26, 1), "hair": Color(0.55, 0.53, 0.50, 1), "beard": 1.5, "braid": true, "long_hair": true, "fur": true, "cape": Color(0.20, 0.13, 0.10, 1)}
+outfit = {"cast": "halvard", "tunic": Color(0.42, 0.10, 0.08, 1), "trim": Color(0.78, 0.60, 0.26, 1), "hair": Color(0.55, 0.53, 0.50, 1), "beard": 1.5, "braid": true, "long_hair": true, "fur": true, "cape": Color(0.20, 0.13, 0.10, 1)}
 
 [node name="Bjorn" parent="." instance=ExtResource("npc")]
 script = ExtResource("bjorn")

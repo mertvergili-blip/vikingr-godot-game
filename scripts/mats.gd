@@ -6,7 +6,8 @@ const TEX := "res://assets/textures/"
 
 static var _cache: Dictionary = {}
 ## Phones skip the fine surface maps, too small to see there.
-static var plain := false
+## Known from the first moment, before anyone loads the big pictures.
+static var plain := DisplayServer.is_touchscreen_available() or OS.has_environment("VIKINGR_TOUCH")
 
 
 static func tex(file: String) -> Texture2D:

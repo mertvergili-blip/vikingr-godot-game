@@ -29,6 +29,8 @@ var hoofed := true
 var shaggy := false
 ## How close to the village fires it dares to come.
 var shy := 33.0
+## Turn of the neck and of the head when it feeds from the ground.
+var browse := Vector2(-1.95, 0.72)
 var coat_back := Color.WHITE
 var coat_belly := Color.WHITE
 var state := State.GRAZE
@@ -379,8 +381,8 @@ func _move_limbs(delta: float) -> void:
 	_body.rotation.x = sin(_gait + 1.9) * 0.085 * fast
 	var graze := state == State.GRAZE and fmod(_t, 13.0) > 3.0
 	# Nibbling: the whole neck swings down to the grass.
-	_neck.rotation.x = lerpf(_neck.rotation.x, (-1.95 - _pitch + sin(_t * 2.3) * 0.04) if graze else ((0.30 if state == State.ALERT else 0.12) - _pitch * 0.7 -0.42 * fast - 0.12 * minf(_speed, 1.0) + sin(_gait * 2.0) * 0.03 * minf(_speed, 1.0)), ease * (0.45 if not fast else 1.0))
-	_head.rotation.x = lerpf(_head.rotation.x, 0.72 if graze else (-0.25 if state == State.ALERT else -0.05), ease * 0.5)
+	_neck.rotation.x = lerpf(_neck.rotation.x, (browse.x - _pitch + sin(_t * 2.3) * 0.04) if graze else ((0.30 if state == State.ALERT else 0.12) - _pitch * 0.7 -0.42 * fast - 0.12 * minf(_speed, 1.0) + sin(_gait * 2.0) * 0.03 * minf(_speed, 1.0)), ease * (0.45 if not fast else 1.0))
+	_head.rotation.x = lerpf(_head.rotation.x, browse.y if graze else (-0.25 if state == State.ALERT else -0.05), ease * 0.5)
 	for i in 2:
 		_ears[i].rotation.y = sin(_t * 1.7 + i * 2.0) * 0.35 * (1.0 if sin(_t * 0.6 + i) > 0.3 else 0.0)
 

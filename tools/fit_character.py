@@ -6,7 +6,8 @@ np.set_printoptions(precision=3,suppress=True)
 src,out,name,tex=sys.argv[1],sys.argv[2],sys.argv[3],int(sys.argv[4])
 R="/home/user/vikingr-godot-game/"
 a=G(src); u=G(R+"assets/characters/UAL1_Standard.glb")
-an,ab,_=a.bones(); un,ub,_=u.bones()
+an,ab,_=a.bones()
+un,ub,_=u.bones()
 A={n:m[:3,3].copy() for n,m in zip(an,ab)}; U={n:m[:3,3].copy() for n,m in zip(un,ub)}
 A["Head"]=A["head"]
 unit=lambda v:v/np.linalg.norm(v)
@@ -27,6 +28,9 @@ for s in "lr":
     T["clavicle_"+s]=put(A["upperarm_"+s],A["upperarm_"+s]+lift(1.433)*[0,1,1])
     for p,c in(("upperarm_","lowerarm_"),("lowerarm_","hand_")):
         da,du=A[c+s]-A[p+s],U[c+s]-U[p+s]; T[p+s]=put(A[p+s],U[p+s],rot(da,du),np.linalg.norm(du)/np.linalg.norm(da),da)
+    for f,g in(("index","middle"),("ring","pinky")):  # mitten hands
+        if f"{f}_01_{s}" not in A:
+            for i in(1,2,3): A[f"{f}_0{i}_{s}"]=A[f"{g}_0{i}_{s}"]+[0,0,.01 if f=="index" else .012]
     # the palm: turn about the arm until the knuckles line up
     da,du=A["middle_01_"+s]-A["hand_"+s],U["middle_01_"+s]-U["hand_"+s]; r=rot(da,du); x=unit(du)
     ka=r@(A["index_01_"+s]-A["pinky_01_"+s]); ku=U["index_01_"+s]-U["pinky_01_"+s]; ka-=x*(ka@x); ku=ku-x*(ku@x)
@@ -54,11 +58,12 @@ def target(n):
     if n in U: return n
     if n.startswith("head"): return "Head"
     return n.replace("_end","") 
-mp=np.array([un.index(target(n)) for n in an]); J2=mp[J]; W=W.astype(float)
-for k in range(1,4):        # merge bones that became one
-    for l in range(k):
-        same=(J2[:,k]==J2[:,l]); W[same,l]+=W[same,k]; W[same,k]=0
-J2[W==0]=0; W/=W.sum(1,keepdims=True)
+M=np.zeros((len(an),len(un)))
+for i,q in enumerate(an):
+    if q.startswith("Bone_"):   # skirt: hangs from the belt, pushed by the thighs
+        x,y=ab[i][0,3],ab[i][1,3]; k=np.clip((1.06-y)/.30,0,1)*.6; l=.5+np.clip(x/.2,-.5,.5); M[i,un.index("pelvis")]=1-k; M[i,un.index("thigh_l")]=k*l; M[i,un.index("thigh_r")]=k*(1-l)
+    else: M[i,un.index(target(q))]=1
+W=W.astype(float); full=np.einsum("vk,vkb->vb",W,M[J]); J2=np.argsort(-full,1)[:,:4]; W=np.take_along_axis(full,J2,1); W/=W.sum(1,keepdims=True); J2[W==0]=0
 IB=np.stack([np.linalg.inv(ub[i])@T.get(n,np.eye(4)) for i,n in enumerate(un)]).transpose(0,2,1).astype("f4")
 print("used",sorted({un[i] for i in np.unique(J2[W>0])}))
 import pickle; pickle.dump((P,N,UV,J2,W,I,T,un,ub,IB),open("meshy/"+name+".pkl","wb"))

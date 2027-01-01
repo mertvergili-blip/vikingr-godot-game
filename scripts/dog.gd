@@ -58,17 +58,7 @@ func _stature(_male: bool) -> float:
 ## Grey elkhound: dark saddle, pale legs and belly, tail curled over the back.
 func _build() -> void:
 	add_child(_body)
-	hair = 0.6
-	brawn = 1.32
-	sock = 0.6
-	_build_wolf(Color(0.47, 0.46, 0.45), Color(0.86, 0.82, 0.75), Color(0.20, 0.10, 0.04))
-	# Broader skull, shorter muzzle.
-	_head.scale = Vector3(1.20, 1.14, 0.90)
-	_neck.scale = Vector3(1.08, 1.0, 1.0)
-
-
-func _brush() -> Array:
-	return [[Vector3(0, -0.03, -0.02), 0.03, 0.03], [Vector3(0, 0.05, 0.035), 0.046, 0.046], [Vector3(0, 0.13, 0.045), 0.056, 0.056], [Vector3(0, 0.19, 0.0), 0.060, 0.060], [Vector3(0, 0.205, -0.065), 0.055, 0.055], [Vector3(0, 0.175, -0.12), 0.040, 0.040], [Vector3(0, 0.14, -0.15), 0.006, 0.006]]
+	_skin(Color(0.86, 0.84, 0.82))
 
 
 static func called() -> String:
@@ -472,15 +462,15 @@ func _move_limbs(delta: float) -> void:
 		_body.position.z += (front.z - turned.z) * 0.6
 		for i in 2:
 			_legs[i][0].rotation.x -= tilt
-			_legs[i + 2][0].rotation.x = lerpf(_legs[i + 2][0].rotation.x, 0.90, _sit)
-			_legs[i + 2][1].rotation.x = lerpf(_legs[i + 2][1].rotation.x, -1.85, _sit)
+			_legs[i + 2][0].rotation.x = lerpf(_legs[i + 2][0].rotation.x, 0.65, _sit)
+			_legs[i + 2][1].rotation.x = lerpf(_legs[i + 2][1].rotation.x, -1.04, _sit)
 	if _lie > 0.01:
 		_body.position.y -= 0.36 * _lie
 		for i in 2:
-			_legs[i][0].rotation.x = lerpf(_legs[i][0].rotation.x, -0.9, _lie)
-			_legs[i][1].rotation.x = lerpf(_legs[i][1].rotation.x, 2.4, _lie)
-			_legs[i + 2][0].rotation.x = lerpf(_legs[i + 2][0].rotation.x, 1.2, _lie)
-			_legs[i + 2][1].rotation.x = lerpf(_legs[i + 2][1].rotation.x, -2.35, _lie)
+			_legs[i][0].rotation.x = lerpf(_legs[i][0].rotation.x, 1.40, _lie)
+			_legs[i][1].rotation.x = lerpf(_legs[i][1].rotation.x, 0.1, _lie)
+			_legs[i + 2][0].rotation.x = lerpf(_legs[i + 2][0].rotation.x, 1.25, _lie)
+			_legs[i + 2][1].rotation.x = lerpf(_legs[i + 2][1].rotation.x, -1.04, _lie)
 	if _point > 0.01:
 		_legs[0][0].rotation.x = lerpf(_legs[0][0].rotation.x, 0.55, _point)
 		_legs[0][1].rotation.x = lerpf(_legs[0][1].rotation.x, -1.5, _point)

@@ -31,7 +31,7 @@ func _ready() -> void:
 	add_child(_canvas)
 	if UI.touch():
 		get_window().content_scale_factor = BIGGER
-	if DisplayServer.is_touchscreen_available():
+	if UI.touch():
 		add_child(preload("res://scripts/phone_quality.gd").new())
 
 
