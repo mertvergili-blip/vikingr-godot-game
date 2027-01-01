@@ -21,6 +21,7 @@ var _hud: CanvasLayer
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	$CameraPivot/SpringArm3D.add_excluded_object(get_rid())
 	var hud_nodes := get_tree().get_nodes_in_group("hud")
 	if not hud_nodes.is_empty():
 		_hud = hud_nodes[0]

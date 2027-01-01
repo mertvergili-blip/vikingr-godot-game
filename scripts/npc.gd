@@ -89,6 +89,7 @@ func _play_anim(anim_name: String) -> void:
 		return
 	var resolved := AnimHelper.resolve_animation_name(anim_player, anim_name)
 	if resolved == "":
+		push_warning("%s: animation '%s' not found." % [npc_name, anim_name])
 		return
 	anim_player.play(resolved)
 	_current_anim = anim_name
