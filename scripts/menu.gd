@@ -238,7 +238,7 @@ func _controls_card(title: bool) -> Control:
 	if _touch:
 		v.add_child(UI.label("Sol taraf: yürü   ·   Sağ taraf: etrafa bak", 18))
 	else:
-		for row: Array in [[["W", "A", "S", "D"], "Yürü"], [["Shift", "Boşluk"], "Koş, zıpla"], [["E"], "Konuş, kullan (ağaçta basılı tut)"], [["Fare"], "Etrafa bak, tekerlekle yakınlaş"], [["Tab"], "Heybe ve saga"], [["C"], "Eğil, sessizce yürü"], [["Sağ tık"], "Yayı ger, bırakınca at"], [["Sol tık"], "Akında vur (sağ tık: korun, Boşluk: yuvarlan)"], [["Esc"], "Duraklat"]]:
+		for row: Array in [[["W", "A", "S", "D"], "Yürü"], [["Shift", "Boşluk"], "Koş, zıpla"], [["E"], "Konuş, kullan (ağaçta basılı tut)"], [["Fare"], "Etrafa bak, tekerlekle yakınlaş"], [["Tab"], "Heybe ve saga"], [["C"], "Eğil, sessizce yürü"], [["Sağ tık"], "Yayı ger, bırakınca at"], [["Sol tık"], "Vur, basılı tut: ağır vuruş (sağ tık: korun, Boşluk: yuvarlan)"], [["V"], "Şahini gönder, geri çağır"], [["Esc"], "Duraklat"]]:
 			var h := HBoxContainer.new()
 			h.add_theme_constant_override("separation", 5)
 			var keys := HBoxContainer.new()
