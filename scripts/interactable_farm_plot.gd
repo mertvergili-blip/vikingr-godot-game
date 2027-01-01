@@ -84,5 +84,5 @@ func interact(_player: Node) -> void:
 		SaveGame.request()
 	elif _state == State.READY:
 		_state = State.EMPTY
-		gain("wheat", yield_amount)
+		gain("wheat", yield_amount + 4 * Perks.tools["sickle"])
 	_refresh()

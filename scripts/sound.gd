@@ -5,7 +5,7 @@ extends Node
 
 const DIR := "res://assets/audio/"
 const EFFECTS: Array[String] = [
-	"anvil", "bite", "cast", "catch", "chop0", "chop1", "chop2", "click", "dig", "fail", "gain", "goat",
+	"alarm", "anvil", "bite", "bless", "cast", "catch", "chop0", "chop1", "chop2", "click", "coin", "dig", "fail", "gain", "goat",
 	"harvest", "hover", "jump", "land", "milk", "quest", "rank", "shear", "sheep0", "sheep1", "splash",
 	"step_grass0", "step_grass1", "step_grass2", "step_grass3", "step_wood0", "step_wood1", "step_wood2",
 	"step_wood3", "swim0", "swim1", "swim2", "talk", "tree_fall",

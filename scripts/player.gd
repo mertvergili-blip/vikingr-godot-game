@@ -30,6 +30,8 @@ var _swimming := false
 var _touch_move := Vector2.ZERO
 var _axe: Node3D
 var _stride := 0.0
+## Set while the key that closed a window is still down, so it cannot reopen it.
+var _await_release := false
 
 @onready var rig: CharacterRig = $Rig
 @onready var pivot: Node3D = $CameraPivot
@@ -55,6 +57,7 @@ func _ready() -> void:
 
 func set_enabled(on: bool) -> void:
 	enabled = on
+	_await_release = on
 	if not on:
 		_cancel_work()
 
@@ -104,9 +107,11 @@ func _process(delta: float) -> void:
 	hud.set_prompt(target.prompt_text if target else "", target == null or target.can_interact())
 	hud.set_work(_work_t / _work.work_time if _work else -1.0)
 	hud.set_stamina(stamina)
+	if not Input.is_action_pressed("interact"):
+		_await_release = false
 	if _work:
 		_tick_work(delta)
-	elif target and target.can_interact() and not _swimming and is_on_floor() and (Input.is_action_just_pressed("interact") or (target.repeats and Input.is_action_pressed("interact"))):
+	elif not _await_release and target and target.can_interact() and not _swimming and is_on_floor() and (Input.is_action_just_pressed("interact") or (target.repeats and Input.is_action_pressed("interact"))):
 		if target.work_time > 0.0:
 			_start_work(target)
 		else:
@@ -174,13 +179,13 @@ func _physics_process(delta: float) -> void:
 		Sound.play("splash", -5.0)
 
 	var sprinting := enabled and Input.is_action_pressed("sprint") and dir != Vector3.ZERO and not _exhausted and not _swimming
-	stamina = clampf(stamina + delta * (-0.16 if sprinting else 0.22), 0.0, 1.0)
+	stamina = clampf(stamina + delta * (-0.16 / (1 + Perks.tools["boots"]) if sprinting else 0.22), 0.0, 1.0)
 	if stamina <= 0.0:
 		_exhausted = true
 	elif stamina > 0.3:
 		_exhausted = false
 
-	var speed := SWIM if _swimming else (SPRINT if sprinting else JOG)
+	var speed := (SWIM if _swimming else (SPRINT if sprinting else JOG)) * Perks.speed()
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(dir * speed, ACCEL * delta * (1.0 if is_on_floor() or _swimming else 0.35))
 	velocity.x = flat.x
 	velocity.z = flat.z

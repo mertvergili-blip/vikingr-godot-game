@@ -36,6 +36,13 @@ func get_title() -> String:
 	return title
 
 
+func threshold(title: String) -> int:
+	for entry in TITLES:
+		if entry[1] == title:
+			return entry[0]
+	return 0
+
+
 ## Fame needed for the next title (or the last threshold reached).
 func next_goal() -> int:
 	for entry in TITLES:

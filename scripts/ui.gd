@@ -84,6 +84,7 @@ static func button(text: String, primary := false) -> Button:
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", hover)
 	b.add_theme_stylebox_override("focus", hover)
+	b.add_theme_stylebox_override("disabled", normal)
 	b.add_theme_color_override("font_color", TEXT)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.mouse_entered.connect(Sound.play.bind("hover", -10.0))

@@ -55,6 +55,8 @@ func save() -> bool:
 		"quest": QuestManager.current_index,
 		"raid": QuestManager.raid_completed,
 		"time": GameClock.time_of_day,
+		"day": GameClock.day,
+		"perks": Perks.to_data(),
 		"player": [at.x, at.y, at.z, player.get_yaw()],
 		"fields": fields,
 	}
@@ -73,6 +75,7 @@ func start_new() -> void:
 		DirAccess.remove_absolute(PATH)
 	Fame.steinar_fame = 20.0
 	GameClock.time_of_day = GameClock.START_TIME
+	GameClock.day = 0
 	active = true
 	save()
 
@@ -86,6 +89,9 @@ func continue_saved() -> void:
 	QuestManager.current_index = int(data["quest"])
 	QuestManager.raid_completed = bool(data["raid"])
 	GameClock.time_of_day = float(data["time"])
+	# Saves from before the villagers had services lack these.
+	GameClock.day = int(data.get("day", 0))
+	Perks.from_data(data.get("perks", {}))
 	for field in get_tree().get_nodes_in_group("source_wheat"):
 		if data["fields"].has(String(field.name)):
 			field.set_state(data["fields"][String(field.name)])

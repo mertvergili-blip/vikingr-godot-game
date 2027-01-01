@@ -78,12 +78,29 @@ func _turn(d: Vector2, delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.y), 1.0 - exp(-6.0 * delta))
 
 
+## Rows for the service window; villagers without any just talk.
+func services() -> Array:
+	return []
+
+
+func panel_text() -> String:
+	return ""
+
+
+func panel_closed() -> void:
+	_line += 1
+	_end_talk()
+
+
 func interact(player: Node) -> void:
 	if _talking:
 		_end_talk()
 		return
 	_talking = true
 	_listener = player
+	if not services().is_empty():
+		hud(self).open_panel(self)
+		return
 	prompt_text = "Kapat"
 	hud(self).show_dialogue(npc_name, npc_title, _next_line())
 

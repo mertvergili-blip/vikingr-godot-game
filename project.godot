@@ -57,6 +57,7 @@ Inventory="*res://scripts/inventory.gd"
 Fame="*res://scripts/fame.gd"
 QuestManager="*res://scripts/quest_manager.gd"
 Sound="*res://scripts/sound.gd"
+Perks="*res://scripts/perks.gd"
 SaveGame="*res://scripts/save_game.gd"
 
 [display]

@@ -45,6 +45,7 @@ static func hud(node: Node) -> Node:
 
 
 func gain(resource: String, amount: int) -> void:
+	amount = Perks.yield_of(amount)
 	Inventory.add(resource, amount)
 	Sound.play("gain", -9.0)
 	hud(self).pop_gain(resource, amount, global_position + Vector3.UP * 1.7)

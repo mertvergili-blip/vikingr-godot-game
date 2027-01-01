@@ -234,7 +234,7 @@ static func smithy() -> Node3D:
 	_solid(root, Vector3(4.0, 3, 0.3), Vector3(0, 1.2, -1.65))
 	var stone := Mats.textured("rock", Color.WHITE, 0.6, true)
 	kit.box(stone, Transform3D(Basis(), Vector3(-0.9, 0.35, -0.9)), Vector3(1.5, 0.95, 1.0))
-	kit.box(Mats.flat(Color(1.0, 0.32, 0.06), 1.0, 0.0, 2.5), Transform3D(Basis(), Vector3(-0.9, 0.83, -0.9)), Vector3(1.0, 0.04, 0.6))
+	kit.box(Mats.flat(Color(0.9, 0.2, 0.03), 1.0, 0.0, 1.0), Transform3D(Basis(), Vector3(-0.9, 0.83, -0.9)), Vector3(1.0, 0.04, 0.6))
 	_solid(root, Vector3(1.5, 1.6, 1.0), Vector3(-0.9, 0.4, -0.9))
 	kit.tube(Mats.textured("bark"), [Vector3(0.8, -0.1, 0.3), Vector3(0.8, 0.55, 0.3)], [0.3, 0.27], 10)
 	kit.box(_iron(), Transform3D(Basis(), Vector3(0.8, 0.63, 0.3)), Vector3(0.24, 0.16, 0.2))

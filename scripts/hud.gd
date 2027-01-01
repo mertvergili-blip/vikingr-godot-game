@@ -31,6 +31,10 @@ var _marker: VBoxContainer
 var _marker_text: Label
 var _marker_arrow: Label
 var _last_title := ""
+var _panel := ServicePanel.new()
+var _blessing: Label
+var _alert: Node3D
+var _alert_text := ""
 
 
 func _ready() -> void:
@@ -48,6 +52,13 @@ func _ready() -> void:
 	_toasts.custom_minimum_size.x = 500
 	_root.add_child(_toasts)
 	_ignore_mouse()
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(_panel)
+	_root.add_child(center)
+	_root.move_child(_toasts, -1)
+	_panel.closed.connect(func() -> void: get_tree().call_group("menu", "close_panel"))
 	Inventory.resource_changed.connect(_on_resource_changed)
 	QuestManager.quest_advanced.connect(func(_i: int) -> void: _refresh_quest())
 	Fame.player_fame_changed.connect(func(_v: int) -> void: _refresh_fame())
@@ -102,6 +113,8 @@ func _build_standing() -> void:
 	_quest_rows = VBoxContainer.new()
 	q.add_child(_quest_rows)
 	col.add_child(quest)
+	_blessing = UI.label("", 18, UI.GOLD)
+	col.add_child(_blessing)
 	_place(col, Control.PRESET_TOP_LEFT)
 
 	_stamina = UI.bar(Color(0.62, 0.74, 0.40), 220, 6)
@@ -205,11 +218,33 @@ func _build_marker() -> void:
 
 func _process(_delta: float) -> void:
 	_update_marker()
+	_blessing.text = "" if Perks.blessing == "" else "%s kutsaması  %d:%02d" % ["Bereket" if Perks.blessing == "bounty" else "Rüzgâr", int(Perks.blessing_left) / 60, int(Perks.blessing_left) % 60]
 	var hours := GameClock.time_of_day * 24.0
 	_clock.text = "%s  %02d:%02d" % ["Gece" if GameClock.get_period() == "night" else "Gündüz", int(hours), int(fmod(hours, 1.0) * 6.0) * 10]
 
 
+func open_panel(npc: Node) -> void:
+	get_tree().call_group("menu", "open_panel")
+	_panel.open(npc)
+
+
+func close_panel() -> void:
+	_panel.close()
+
+
+## Points the marker at something urgent instead of the quest.
+func set_alert(target: Node3D, text: String) -> void:
+	_alert = target
+	_alert_text = text
+
+
+func clear_alert() -> void:
+	_alert = null
+
+
 func _objective(player: Node3D) -> Array:
+	if _alert:
+		return [_alert, _alert_text]
 	if not QuestManager.is_active() or QuestManager.current_quest().has("manual"):
 		return []
 	var missing := QuestManager.next_missing()
@@ -236,6 +271,7 @@ func _update_marker() -> void:
 	if dist < 3.5:
 		return
 	_marker.visible = true
+	_marker.modulate = Color(1.0, 0.45, 0.35) if _alert else Color.WHITE
 	_marker_text.text = "%s  %d m" % [goal[1], int(dist)]
 	var size := _root.size
 	var local := cam.global_transform.affine_inverse() * at
@@ -266,9 +302,11 @@ func _refresh_fame() -> void:
 	_rival_text.text = "Steinar  %d" % int(Fame.steinar_fame)
 	_rival_bar.value = clampf(Fame.steinar_fame / goal, 0.0, 1.0)
 	if Fame.get_title() != _last_title:
+		var rose := Fame.threshold(Fame.get_title()) > Fame.threshold(_last_title)
 		_last_title = Fame.get_title()
-		toast("Yeni unvan: %s" % _last_title)
-		Sound.play("rank", -5.0)
+		if rose:
+			toast("Yeni unvan: %s" % _last_title)
+			Sound.play("rank", -5.0)
 
 
 func _refresh_quest() -> void:

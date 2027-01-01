@@ -46,7 +46,7 @@ func _process(delta: float) -> void:
 		_set_state(State.IDLE)
 	elif _left <= 0.0:
 		if _state == State.WAITING:
-			_left = bite_window
+			_left = bite_window * (1.5 if Perks.allied else 1.0)
 			_set_state(State.BITE)
 			hud(self).toast("Balık vurdu, çek!")
 			Sound.play("bite", 0.0)
@@ -68,5 +68,5 @@ func interact(player: Node) -> void:
 			_set_state(State.IDLE)
 		State.BITE:
 			Sound.play("catch", -4.0)
-			gain("fish", 2 if randf() < 0.25 else 1)
+			gain("fish", (2 if randf() < 0.25 else 1) + Perks.tools["hook"])
 			_set_state(State.IDLE)

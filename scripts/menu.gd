@@ -2,7 +2,7 @@ extends CanvasLayer
 
 ## Title screen and pause menu. Owns mouse capture.
 
-enum Mode { TITLE, PLAYING, PAUSED }
+enum Mode { TITLE, PLAYING, PAUSED, PANEL }
 
 const SETTINGS := "user://settings.cfg"
 
@@ -22,6 +22,7 @@ var _effects := 0.9
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group("menu")
 	_touch = DisplayServer.is_touchscreen_available()
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) == OK:
@@ -60,15 +61,33 @@ func _open(to: Mode) -> void:
 
 
 func _play() -> void:
-	mode = Mode.PLAYING
 	get_tree().paused = false
 	_shade.visible = false
 	_box.queue_free()
 	_box = null
 	_player().camera.make_current()
 	_apply_settings()
-	_player().set_enabled(true)
 	get_tree().call_group("hud", "set_playing", true)
+	_take_control()
+
+
+## A villager's window needs the pointer; the world keeps running behind it.
+func open_panel() -> void:
+	mode = Mode.PANEL
+	_player().set_enabled(false)
+	get_tree().call_group("touch_controls", "set_playing", false)
+	Input.emulate_mouse_from_touch = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func close_panel() -> void:
+	if mode == Mode.PANEL:
+		_take_control()
+
+
+func _take_control() -> void:
+	mode = Mode.PLAYING
+	_player().set_enabled(true)
 	get_tree().call_group("touch_controls", "set_playing", _touch)
 	_was_locked = false
 	# Otherwise every look-drag would also count as a left click (interact).
@@ -235,6 +254,14 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Browsers may refuse to lock the pointer until the next click.
+	if mode == Mode.PLAYING and not _touch and event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if mode == Mode.PANEL:
+		if event.is_action_pressed("pause") or (event is InputEventKey and event.is_action_pressed("interact")):
+			get_tree().call_group("hud", "close_panel")
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("pause"):
 		if mode == Mode.PLAYING:
 			_open(Mode.PAUSED)

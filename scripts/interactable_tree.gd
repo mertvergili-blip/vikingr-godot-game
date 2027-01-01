@@ -73,7 +73,7 @@ func interact(player: Node) -> void:
 	var away: Vector3 = (global_position - player.global_position) * Vector3(1, 0, 1)
 	_chips.position = to_local(global_position - away.normalized() * 0.3 + Vector3.UP)
 	_chips.restart()
-	if _hits < hits_needed:
+	if _hits < hits_needed - Perks.tools["axe"]:
 		var tw := create_tween()
 		tw.tween_property(_tree, "rotation:z", 0.035, 0.06)
 		tw.tween_property(_tree, "rotation:z", -0.02, 0.09)
@@ -88,7 +88,7 @@ func interact(player: Node) -> void:
 	var start := _tree.basis
 	var fall := create_tween()
 	fall.tween_method(func(a: float) -> void: _tree.basis = Basis(axis, a) * start, 0.0, PI * 0.49, 1.25).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	fall.tween_callback(gain.bind("wood", yield_amount))
+	fall.tween_callback(func() -> void: gain("wood", yield_amount + (2 if Perks.tools["axe"] > 1 else 0)))
 	fall.tween_interval(1.2)
 	fall.tween_property(_tree, "position:y", -1.6, 1.0)
 	fall.tween_callback(_tree.hide)

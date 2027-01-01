@@ -10,10 +10,14 @@ signal time_changed(time_of_day: float)
 const START_TIME := 0.36
 
 var time_of_day: float = START_TIME
+var day := 0
 
 
 func _process(delta: float) -> void:
-	time_of_day = fmod(time_of_day + delta / day_length_seconds, 1.0)
+	time_of_day += delta / day_length_seconds
+	if time_of_day >= 1.0:
+		time_of_day -= 1.0
+		day += 1
 	time_changed.emit(time_of_day)
 
 
