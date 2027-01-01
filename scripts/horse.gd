@@ -8,7 +8,7 @@ enum Mode { WILD, TRUST, TEST, TAME, RIDDEN }
 
 const PASTURE := Vector2(-52, -4)
 ## Where it waits at home.
-const HITCH := Vector2(-4.0, 8.5)
+const HITCH := Vector2(-2.8, 9.4)
 const GRAIN := 3
 const HOLD := 9.0
 ## Height of the rider's hips over the ground.
@@ -34,6 +34,9 @@ var _use: InteractPoint
 var _solid := StaticBody3D.new()
 var _shown := false
 var _away := 0.0
+## Stands still while someone gets on.
+var steady := false
+var _dip := 0.0
 
 
 func _stature(_male: bool) -> float:
@@ -145,6 +148,13 @@ func _process(delta: float) -> void:
 	_solid.process_mode = Node.PROCESS_MODE_DISABLED if mode in [Mode.TEST, Mode.RIDDEN] else Node.PROCESS_MODE_INHERIT
 	visible = far < 130.0
 	_tail.rotation = Vector3(-0.10 - 0.55 * smoothstep(3.0, 9.0, _speed), 0, sin(_t * 1.9) * 0.14 * (1.0 if sin(_t * 0.7) > 0.0 else 0.2))
+	_dip = maxf(_dip - delta * 0.35, 0.0)
+	if steady:
+		state = State.ALERT
+		_heading = _yaw
+		_travel(0.0, delta, false, true)
+		_body.position.y -= _dip
+		return
 	match mode:
 		Mode.WILD, Mode.TRUST:
 			_wild(hero, far, delta)
@@ -259,9 +269,9 @@ func _touched() -> void:
 			Sound.play_at("snort", global_position, 2.0)
 			Interactable.hud(self).toast("Elinden yedi. Nefesi sıcak")
 		Mode.TRUST:
-			_begin_test()
+			_hero().leap_on(self, _begin_test)
 		Mode.TAME:
-			_hero().ride(self)
+			_hero().leap_on(self, func() -> void: _hero().ride(self))
 
 
 # --- Staying on ---------------------------------------------------------
@@ -391,6 +401,7 @@ func follow(hero: Node3D, yaw: float, pace: float, delta: float) -> void:
 		_hunt.print_hoof(Vector2(at.x, at.z), yaw)
 		Sound.play_any("hoof", 3, -7.0 if pace > 4.0 else -12.0)
 	_move_limbs(delta)
+	_body.position.y -= _dip
 	_carry(hero)
 
 
@@ -399,8 +410,22 @@ func _carry(hero: Node3D) -> void:
 	if mode == Mode.TEST:
 		hero.global_position = global_position
 		hero.velocity = Vector3.ZERO
-	var seat := _body.global_transform * Vector3(0, SADDLE - 0.10, 0.07)
-	hero.rig.seat(seat, _body.global_basis.orthonormalized())
+	hero.rig.seat(seat(), _body.global_basis.orthonormalized())
+
+
+## Where a rider's hips rest.
+func seat() -> Vector3:
+	return _body.global_transform * Vector3(0, SADDLE - 0.10, 0.07)
+
+
+## Mane and croup, for the hands of someone getting on.
+func holds() -> Array:
+	return [_body.global_transform * Vector3(0, SADDLE + 0.02, -0.42), _body.global_transform * Vector3(0, SADDLE - 0.06, 0.30)]
+
+
+## The back gives under a weight that lands on it.
+func sink() -> void:
+	_dip = 0.07
 
 
 func struck(_a: Vector3, _b: Vector3, _ease: float) -> String:

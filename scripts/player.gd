@@ -104,7 +104,17 @@ var _led: Array[Vector3] = []
 var _led_yaw := 0.0
 var _led_time := 0.0
 var _led_free := false
+var _led_stuck := 0.0
+## Whether the view turns along.
+var _led_turn := true
 var _reaching := 0.0
+var _gave_up := false
+## On the way up to a horse's back or down from it; see leap_on.
+var _vault: Horse
+var _vault_k := 0.0
+var _vault_up := true
+var _vault_spot := Vector3.ZERO
+var _vault_done := Callable()
 var _limit := WORLD_RADIUS
 ## Bow: seconds the string has been held, below zero when it is not.
 var _pull := -1.0
@@ -312,7 +322,127 @@ func ride(horse: Horse, own := true) -> void:
 	Sound.play("land", -10.0)
 
 
+const VAULT_UP := 0.95
+const VAULT_DOWN := 0.75
+
+
+## Steps up beside the horse, takes the mane and leaps onto its back.
+func leap_on(horse: Horse, done: Callable) -> void:
+	if _vault or mount or is_led():
+		return
+	_cancel_work()
+	stand()
+	sneaking = false
+	horse.steady = true
+	var side := -1.0 if horse.to_local(global_position).x < 0.0 else 1.0
+	var spot := _beside(horse, side, 0.98)
+	if not _open_way(horse, spot):
+		spot = _beside(horse, -side, 0.98)
+	var to := horse.global_position - spot
+	var came: bool = await lead([spot], atan2(-to.x, -to.z), true, false)
+	if not is_inside_tree() or not is_instance_valid(horse):
+		return
+	var off := global_position.distance_to(horse.global_position)
+	if not came or off > 2.6 or mount or _fallen or boat or not enabled:
+		horse.steady = false
+		return
+	_vault_done = done
+	_start_vault(horse, global_position, true)
+
+
+func _beside(horse: Horse, side: float, off: float) -> Vector3:
+	var p := horse.global_transform * Vector3(side * off, 0, 0.0)
+	return Vector3(p.x, maxf(terrain.get_height(p.x, p.z), horse.global_position.y - 0.3), p.z)
+
+
+func _open_way(horse: Horse, spot: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(horse.global_position + Vector3.UP, spot + Vector3.UP, 1)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _start_vault(horse: Horse, spot: Vector3, up: bool) -> void:
+	_vault = horse
+	_vault_up = up
+	_vault_k = 0.0 if up else 1.0
+	_vault_spot = spot
+	_await_release = true
+	velocity = Vector3.ZERO
+	horse.steady = true
+	rig.vault_left = horse.to_local(spot).x < 0.0
+	rig.riding = false
+	rig.grounded = false
+	rig.twist = 0.0
+	rig.play("Idle")
+	if up:
+		Sound.play("jump", -12.0)
+	_tick_vault(0.0)
+
+
+## Hips go from standing height over the back; the body turns on the way.
+func _tick_vault(delta: float) -> void:
+	_vault_k += delta / VAULT_UP if _vault_up else -delta / VAULT_DOWN
+	var k := clampf(_vault_k, 0.0, 1.0)
+	var to := (_vault.global_position - _vault_spot) * Vector3(1, 0, 1)
+	var facing := atan2(-to.x, -to.z)
+	var seat := _vault.seat()
+	var across := smoothstep(0.30, 0.86, k)
+	var hips := _vault_spot.lerp(seat, across)
+	var stand := _vault_spot.y + rig.hip_height() - 0.015 - 0.17 * sin(PI * clampf(k / 0.34, 0.0, 1.0))
+	hips.y = lerpf(stand, seat.y, smoothstep(0.22, 0.66, k)) + 0.20 * sin(PI * clampf((k - 0.34) / 0.62, 0.0, 1.0))
+	var yaw := lerp_angle(facing, _vault.rotation.y, smoothstep(0.34, 0.92, k))
+	var lean := 0.42 * sin(PI * smoothstep(0.12, 0.96, k))
+	global_position = Vector3(hips.x, lerpf(_vault_spot.y, _vault.global_position.y, across), hips.z) if k > 0.0 else _vault_spot
+	rig.vault = k
+	var side := Vector3(cos(facing), 0, -sin(facing)) * 0.13
+	rig.vault_feet = [_vault_spot - side + Vector3.UP * 0.09, _vault_spot + side + Vector3.UP * 0.09]
+	var holds := _vault.holds()
+	rig.vault_hands = holds if rig.vault_left else [holds[1], holds[0]]
+	rig.seat(hips, Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -lean))
+	if (_vault_up and _vault_k >= 1.0) or (not _vault_up and _vault_k <= 0.0):
+		_end_vault(facing)
+
+
+func _end_vault(facing: float) -> void:
+	var horse := _vault
+	_vault = null
+	rig.vault = -1.0
+	horse.steady = false
+	if _vault_up:
+		# The weight, the sound and the sag of the back come together.
+		horse.sink()
+		rig.press(0.10)
+		_vault_done.call()
+		return
+	rig.position = Vector3.ZERO
+	rig.rotation = Vector3(0, facing, 0)
+	rig.scale = Hero.build()
+	global_position = _vault_spot + Vector3.UP * 0.02
+	rig.press(0.16)
+	Sound.play("land", -9.0)
+
+
+## Swings a leg back over and slides down.
+func climb_down() -> void:
+	var horse := mount
+	if horse == null or _vault:
+		return
+	var side := -1.0
+	var spot := _beside(horse, side, 0.95)
+	if not _open_way(horse, _beside(horse, side, 1.3)):
+		spot = _beside(horse, 1.0, 0.95)
+		if not _open_way(horse, _beside(horse, 1.0, 1.3)):
+			dismount()
+			return
+	dismount()
+	_start_vault(horse, spot, false)
+
+
 func dismount(thrown := false) -> void:
+	if _vault:
+		# Called away in mid leap.
+		_vault_up = false
+		_vault_spot = _beside(_vault, -1.0 if rig.vault_left else 1.0, 1.0)
+		_end_vault(rig.global_rotation.y)
 	if mount == null:
 		return
 	var horse := mount
@@ -537,7 +667,7 @@ func _on_horseback(delta: float, hud: CanvasLayer) -> void:
 			stray.interact(self)
 		# A click of the mouse is meant as a blow, not as getting down.
 		elif slow and not Input.is_action_just_pressed("attack"):
-			dismount()
+			climb_down()
 
 
 ## A runaway close enough for the rope.
@@ -617,12 +747,13 @@ const LED_WALK := 2.1
 
 
 func is_led() -> bool:
-	return not _led.is_empty() or _reaching > 0.0
+	return not _led.is_empty() or _reaching > 0.0 or _vault != null
 
 
 ## Walks through the spots with the view turning to `yaw`. Returns when he is
-## there, when he gives up on an obstacle, or when the player takes over.
-func lead(spots: Array, yaw: float, free := false) -> void:
+## there, when he gives up on an obstacle, or (false) when the player takes over.
+func lead(spots: Array, yaw: float, free := false, turn := true) -> bool:
+	_led_turn = turn
 	_cancel_work()
 	sneaking = false
 	_pull = -1.0
@@ -630,18 +761,23 @@ func lead(spots: Array, yaw: float, free := false) -> void:
 	_led_yaw = yaw
 	_led_time = 0.0
 	_led_free = free
+	_gave_up = false
 	while not _led.is_empty() and is_inside_tree():
 		await get_tree().physics_frame
 	if not is_inside_tree():
-		return
+		return false
 	if not free:
 		rig.global_rotation.y = yaw
+	return not _gave_up
 
 
 func _follow_lead(delta: float) -> Vector3:
 	_led_time += delta
 	var to := (_led[0] - global_position) * Vector3(1, 0, 1)
-	if to.length() < 0.16 or _led_time > 2.6:
+	# Pushing against something: this is as far as it goes.
+	_led_stuck = _led_stuck + delta if _led_time > 0.2 and get_real_velocity().length() < 0.35 else 0.0
+	if to.length() < 0.16 or _led_time > 2.6 or _led_stuck > 0.2:
+		_led_stuck = 0.0
 		_led.pop_front()
 		_led_time = 0.36 if _led_free else 0.0
 		if _led.is_empty():
@@ -664,6 +800,7 @@ func get_yaw() -> float:
 func place(at: Vector3, yaw: float) -> void:
 	dismount()
 	_led.clear()
+	_gave_up = true
 	if boat:
 		boat.leave()
 	global_position = at
@@ -1140,13 +1277,13 @@ func _update_camera(delta: float) -> void:
 	Interactable.hud(self).set_aim(_aim if _pull >= 0.0 else 0.0, _strength(), Hero.arrows)
 	# Over the right shoulder while aiming.
 	arm.position.x = lerpf(arm.position.x, 0.52 * _aim, 1.0 - exp(-12.0 * delta))
-	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (1.25 if boat else 2.45 if mount else 0.95 if _swimming else (1.1 if sneaking or seated else 1.6)), 1.0 - exp(-16.0 * delta))
+	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (1.25 if boat else lerpf(1.6, 2.45, clampf(_vault_k, 0.0, 1.0)) if _vault else 2.45 if mount else 0.95 if _swimming else (1.1 if sneaking or seated else 1.6)), 1.0 - exp(-16.0 * delta))
 	pivot.rotation = Vector3(_pitch, _yaw, 0)
 	var back := minf(_zoom, 2.3) if Indoors.holds(global_position) else lerpf(_zoom + (2.2 if boat else 0.5 if mount else 0.0), 1.75, _aim)
 	# Close behind in a doorway, so that the wall never cuts the view short.
 	back = minf(back, lerpf(back, 1.5, Indoors.tightness(global_position)))
 	arm.spring_length = lerpf(arm.spring_length, back, 1.0 - exp(-9.0 * delta))
-	if is_led():
+	if is_led() and _vault == null and _led_turn:
 		_yaw = lerp_angle(_yaw, _led_yaw, 1.0 - exp(-5.0 * delta))
 		_pitch = lerpf(_pitch, -0.14, 1.0 - exp(-5.0 * delta))
 	var wide := 74.0 if Vector2(velocity.x, velocity.z).length() > JOG + 1.0 else 66.0
@@ -1164,6 +1301,9 @@ func _physics_process(delta: float) -> void:
 	if mount:
 		_ride(delta)
 		return
+	if _vault:
+		_tick_vault(delta)
+		return
 	var input := Vector2.ZERO
 	if enabled and not _fallen:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back", 0.2)
@@ -1173,6 +1313,7 @@ func _physics_process(delta: float) -> void:
 		leave_pose.call()
 	if not _led.is_empty() and _led_free and input.length() > 0.4 and _led_time > 0.35:
 		_led.clear()
+		_gave_up = true
 	if _work and input.length() > 0.3 and _work_t > 0.1:
 		_cancel_work()
 	if _work:

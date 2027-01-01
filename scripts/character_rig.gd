@@ -53,6 +53,12 @@ var rod: Node3D
 var _arms: Array = []
 ## On horseback: legs hang on either side and the hands hold the reins.
 var riding := false
+## Getting on a horse: 0 standing beside it, 1 in the saddle, below zero when
+## neither. Feet and hands are places in the world, left one first.
+var vault := -1.0
+var vault_left := true
+var vault_feet := [Vector3.ZERO, Vector3.ZERO]
+var vault_hands := [Vector3.ZERO, Vector3.ZERO]
 ## In the saddle: how far the chest is turned, and whether the right hand has
 ## let go of the reins.
 var twist := 0.0
@@ -349,6 +355,8 @@ func _adjust() -> void:
 		_look_around()
 	if boat:
 		_pull_oars()
+	elif vault >= 0.0:
+		_leap_over()
 	elif riding:
 		_straddle()
 	elif grounded and _current in STANDING:
@@ -696,6 +704,11 @@ func _draw_bow() -> void:
 	_bend_arm(_arms[1], _bow.transform * _bow.nock() - d * 0.06 - side * 0.02, -d * 0.8 - side + Vector3(0, 0.25, 0), k)
 
 
+## How high the hips are carried in the present pose.
+func hip_height() -> float:
+	return _skeleton.get_bone_global_pose(_bones["pelvis"]).origin.y * scale.y
+
+
 ## Puts the hips at a place in the world, leaning with the back beneath them.
 func seat(at: Vector3, lean: Basis) -> void:
 	var size := scale
@@ -760,6 +773,42 @@ func _grip(i: int, way: Vector3, inward: Vector3) -> void:
 				_fist[_skeleton.find_bone(bone)] = clip.rotation_track_interpolate(t, 0.0)
 	for b: int in _fist:
 		_skeleton.set_bone_pose_rotation(b, _fist[b])
+
+
+## Hands on mane and back, off with both feet, and the far leg comes round
+## behind and over the croup.
+func _leap_over() -> void:
+	for l: Dictionary in _legs:
+		l.held = false
+		l.slip = Vector3.ZERO
+		l.down = false
+	var to := _skeleton.global_transform.affine_inverse()
+	var hip := _skeleton.get_bone_global_pose(_bones["pelvis"]).origin
+	var up := smoothstep(0.22, 0.55, vault)
+	var down := smoothstep(0.60, 0.96, vault)
+	var bow := sin(PI * smoothstep(0.05, 0.98, vault))
+	for part: Array in [["spine_01", 0.16], ["spine_02", 0.14], ["spine_03", 0.10]]:
+		_turn_bone(_bones[part[0]], Quaternion(Vector3.RIGHT, bow * part[1]))
+	_turn_bone(_bones["neck_01"], Quaternion(Vector3.RIGHT, -bow * 0.25))
+	for i in 2:
+		var s := 1.0 if i == 0 else -1.0
+		var l: Dictionary = _legs[i]
+		var far := (i == 1) == vault_left
+		var stand: Vector3 = to * (vault_feet[i] as Vector3) - hip
+		var over := Vector3(s * 0.44, -0.04, -0.58) if far else Vector3(s * 0.06, -0.82, -0.20)
+		var goal := stand.lerp(over, up).lerp(Vector3(s * 0.37, -0.66, 0.10), down)
+		var knee := Vector3(s * 0.15, 0.1, 1.0).lerp(Vector3(s * 1.0, 0.5, 0.25) if far else Vector3(s * 0.1, 0.0, 1.0), up).lerp(Vector3(s * 0.55, 0.25, 1.0), down)
+		# The sole lies flat as in the clip until it leaves the ground.
+		var flat := (_skeleton.get_bone_global_pose(l.ball).origin - _skeleton.get_bone_global_pose(l.foot).origin).normalized()
+		_bend_arm([l.thigh, l.calf, l.foot], hip + goal, knee, 1.0)
+		var heel := _skeleton.get_bone_global_pose(l.foot).origin
+		var toe := (_skeleton.get_bone_global_pose(l.ball).origin - heel).normalized()
+		var point := flat.lerp(Vector3(s * 0.2, -1.0, 0.15), up).lerp(Vector3(s * 0.25, -0.30, 1.0), down)
+		_turn_bone(l.foot, Quaternion(toe, point.normalized()))
+		var hold := smoothstep(0.0, 0.16, vault)
+		var reins := smoothstep(0.72, 1.0, vault)
+		var hand := (to * (vault_hands[i] as Vector3)).lerp(hip + Vector3(s * 0.085, 0.20, 0.42), reins)
+		_bend_arm(_arms[i], hand, Vector3(s * 0.8, -0.5, -0.6), hold)
 
 
 func _straddle() -> void:
