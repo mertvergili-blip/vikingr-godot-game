@@ -26,6 +26,13 @@ const SWING_END := 1.05
 ## Clip speed while chopping and building.
 const AXE_PACE := 1.25
 const REACH := 2.3
+## Where a held stroke waits, and how long until it is at its heaviest.
+const RAISED := 0.27
+const CHARGE := 0.75
+## Harm, breath, how far round it bites (least dot), and how long a foe reels.
+const BLOWS := {
+	"over": [1.0, 0.11, 0.3, 0.0], "back": [0.9, 0.10, 0.1, 0.0], "side": [1.3, 0.13, -0.1, 0.75],
+	"leap": [1.45, 0.17, 0.2, 0.8], "low": [0.75, 0.09, -0.1, 1.3]}
 const ROLL_TIME := 0.62
 const ROLL_SPEED := 7.4
 ## A guard raised this recently turns the blow back on the attacker.
@@ -72,6 +79,15 @@ var _probe: PhysicsShapeQueryParameters3D
 var _swing := -1.0
 var _struck := false
 var _queued := false
+## The stroke under way, its place in the chain, and what went before it.
+var strike := "over"
+var crushing := false
+var _chain := 0
+var _since := 9.0
+var _charge := 0.0
+var _heavy := false
+var _ran := 9.0
+var _rolled := 9.0
 var _rolling := 0.0
 var _roll_dir := Vector3.ZERO
 var _guarding := 0.0
@@ -473,6 +489,10 @@ func _fight_mounted(delta: float) -> void:
 			_show_weapon(armed)
 
 
+## Every blow that is carried through, for those who watch and learn.
+signal struck_out(kind: String, heavy: bool)
+
+
 func is_alive() -> bool:
 	return Hero.health > 0.0
 
@@ -553,6 +573,11 @@ func _process(delta: float) -> void:
 	# A daze wears off with or without a weapon in hand.
 	_reel = maxf(_reel - delta, 0.0)
 	_rolling = maxf(_rolling - delta, 0.0)
+	if _rolling > 0.0:
+		_rolled = 0.0
+	if _swing < 0.0:
+		rig.cut = ""
+		_charge = 0.0
 	if _shake > 0.0:
 		camera.h_offset = randf_range(-1, 1) * _shake * 0.09
 		camera.v_offset = randf_range(-1, 1) * _shake * 0.09
@@ -585,7 +610,7 @@ func _process(delta: float) -> void:
 		_pull = -1.0
 	var target: Interactable = _work if _work else (null if arena.z > 0.0 or _pull >= 0.0 else zone.get_best(-rig.global_basis.z))
 	hud.set_prompt(target.prompt_text if target else "", target == null or target.can_interact())
-	hud.set_work(_work_t / _work.work_time if _work else -1.0)
+	hud.set_work(_work_t / _work.work_time if _work else (minf(_charge / CHARGE, 1.0) if _charge > 0.15 else -1.0))
 	hud.set_stamina(stamina)
 	if not Input.is_action_pressed("interact"):
 		_await_release = false
@@ -717,6 +742,12 @@ func _fight(delta: float) -> void:
 	rig.guard = move_toward(rig.guard, 1.0 if guard and _shield else 0.0, delta * 9.0)
 	if Input.is_action_just_pressed("attack"):
 		_queued = true
+	_since += delta
+	_ran += delta
+	_rolled += delta
+	# A blow that follows on starts before the last one is quite over.
+	if _queued and _swing > 0.80 and not _heavy:
+		_end_swing()
 	if _queued and _swing < 0.0 and _rolling <= 0.0 and _reel <= 0.0 and _work == null:
 		_queued = false
 		if stamina > 0.08:
@@ -724,28 +755,81 @@ func _fight(delta: float) -> void:
 	if Input.is_action_just_pressed("jump") and _rolling <= 0.0 and stamina > 0.2 and is_on_floor():
 		_start_roll()
 	if _swing >= 0.0:
-		_swing += delta * SWING_SPEED
+		var pace := SWING_SPEED
+		if strike == "leap":
+			pace = 1.3
+		if _swing < RAISED and _swing + delta * pace >= RAISED and strike != "leap" and Input.is_action_pressed("attack") and _charge < CHARGE + 1.2:
+			# Held back, and heavier for every moment of it.
+			_charge += delta
+			pace = 0.0
+			if _charge >= CHARGE and not _heavy:
+				_heavy = true
+				stamina = maxf(stamina - 0.12, 0.0)
+				Sound.play("clang0", -14.0)
+				shake(0.25)
+		elif _charge > 0.0:
+			if _heavy:
+				Sound.play("grunt", -9.0)
+			_charge = 0.0
+		_swing += delta * pace
+		rig.anim.speed_scale = pace if rig.cut == "" else 1.0
+		rig.cut_t = _swing
 		if not _struck and _swing >= SWING_HIT:
 			_struck = true
 			_land_blow()
 		if _swing >= SWING_END:
-			_swing = -1.0
-			_show_weapon(armed)
+			_end_swing()
+
+
+func _end_swing() -> void:
+	_swing = -1.0
+	_since = 0.0
+	_show_weapon(armed)
+
+
+## Which stroke follows from what the hero was doing.
+func _choose_strike() -> String:
+	if mount:
+		return "over"
+	if _rolled < 0.4:
+		_chain = 0
+		return "low"
+	if _ran < 0.35 and is_on_floor():
+		_chain = 0
+		return "leap"
+	_chain = (_chain + 1) % 3 if _since < 0.5 else 0
+	return ["over", "back", "side"][_chain]
 
 
 func _start_swing() -> void:
+	strike = _choose_strike()
 	_swing = 0.0
+	_heavy = false
+	_charge = 0.0
 	_struck = false
 	sneaking = false
-	stamina = maxf(stamina - 0.11, 0.0)
-	rig.replay("Sword_Attack", SWING_SPEED)
+	stamina = maxf(stamina - BLOWS[strike][1], 0.0)
+	rig.cut_t = 0.0
+	rig.cut = strike if strike in ["side", "back", "low"] else ""
+	if rig.cut != "":
+		rig.play("Sword_Idle")
+	else:
+		rig.replay("Sword_Attack", SWING_SPEED)
 	Sound.play_any("swing", 2, -7.0)
 	# Turn to the nearest foe in front, so blows go where the player means.
-	var foe := _nearest_foe(3.4)
+	var foe := _nearest_foe(5.5 if strike == "leap" else 3.4)
+	if strike == "leap":
+		if foe:
+			face(foe.global_position)
+		var go := -rig.global_basis.z.normalized()
+		# Far enough to land in front of them, not behind.
+		var pace := clampf((_gap(foe) - 1.3) / 0.32, 2.0, 9.0) if foe else 8.0
+		velocity = Vector3(go.x * pace, 2.9, go.z * pace)
+		Sound.play("jump", -6.0)
 	if foe and not mount:
 		face(foe.global_position)
 		# Close in on a beast that is down: that is work for the knife.
-		if foe is Predator and foe.broken:
+		if foe is Predator and foe.broken and rig.cut == "":
 			_axe.visible = false
 			_sword.visible = false
 			_knife.visible = true
@@ -780,7 +864,10 @@ func _nearest_foe(reach: float) -> Node3D:
 
 
 func _land_blow() -> void:
-	var power := ((26.0 if Hero.sword else 17.0) + Hero.might * 1.5) * Perks.damage()
+	var blow: Array = BLOWS[strike]
+	var power: float = ((26.0 if Hero.sword else 17.0) + Hero.might * 1.5) * Perks.damage() * blow[0] * (2.2 if _heavy else 1.0)
+	crushing = _heavy
+	struck_out.emit(strike, _heavy)
 	var mark: Node3D = null
 	if mount:
 		# One foe, on either side, and the speed of the horse behind the blow.
@@ -788,14 +875,16 @@ func _land_blow() -> void:
 		power *= 1.0 + Vector2(velocity.x, velocity.z).length() * 0.05
 	for f: Node3D in _foes():
 		var to := (f.global_position - global_position) * Vector3(1, 0, 1)
-		if f == mark or (not mount and f.is_alive() and _gap(f) < REACH and to.normalized().dot(-rig.global_basis.z.normalized()) > 0.3):
+		if f == mark or (not mount and f.is_alive() and _gap(f) < REACH and to.normalized().dot(-rig.global_basis.z.normalized()) > blow[2]):
 			var final: bool = f.broken
 			f.hit(power, self)
-			shake(1.0 if final else 0.5)
+			if blow[3] > 0.0 and f is Fighter and f.is_alive() and not f.broken and not f.just_blocked and (f.champion == "" or f.state != Fighter.State.SWING):
+				f.reel(blow[3] * (0.6 if f.champion != "" else 1.0))
+			shake(1.0 if final or _heavy else 0.5)
 			if final:
 				_slow(0.55, 0.25)
 			else:
-				_slow(0.07, 0.06)
+				_slow(0.13 if _heavy else 0.07, 0.06)
 
 
 ## Holds the world for a moment so a blow has weight.
@@ -954,6 +1043,8 @@ func _physics_process(delta: float) -> void:
 	var sprinting := enabled and Input.is_action_pressed("sprint") and dir != Vector3.ZERO and not _exhausted and not _swimming and _guarding <= 0.0 and _swing < 0.0 and _pull < 0.0
 	if sprinting or _swimming:
 		sneaking = false
+	if sprinting:
+		_ran = 0.0
 	stamina = clampf(stamina + delta * (-0.16 / (1 + Perks.tools["boots"]) if sprinting else (0.05 if _guarding > 0.0 else 0.24)), 0.0, 1.0)
 	if stamina <= 0.0:
 		_exhausted = true
@@ -969,6 +1060,9 @@ func _physics_process(delta: float) -> void:
 		speed = minf(speed, 1.3)
 	if _swing >= 0.0:
 		speed *= 0.3
+		if strike == "leap" and not is_on_floor():
+			dir = Vector3(velocity.x, 0, velocity.z).normalized()
+			speed = Vector2(velocity.x, velocity.z).length()
 	if _reel > 0.0:
 		speed = 0.0
 	if _rolling > 0.12:

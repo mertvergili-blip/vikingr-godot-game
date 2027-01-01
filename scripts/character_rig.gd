@@ -55,6 +55,11 @@ var riding := false
 ## let go of the reins.
 var twist := 0.0
 var free_hand := 0.0
+## A stroke the clips do not have ("side", "back", "low") and how far it has
+## come, on the same clock as Sword_Attack: raised at 0.27, home at 0.42.
+var cut := ""
+var cut_t := 0.0
+var _sink := 0.0
 ## Left forearm held out for the falcon.
 var perch := 0.0
 
@@ -114,7 +119,7 @@ func setup(outfit: Dictionary) -> void:
 		_legs.append({"thigh": _skeleton.find_bone(l[0]), "calf": _skeleton.find_bone(l[1]), "foot": _skeleton.find_bone(l[2]), "ball": _skeleton.find_bone(l[3]),
 			"down": true, "held": false, "lock": Vector3.ZERO, "slip": Vector3.ZERO, "lift": 0.0, "tilt": Vector3.UP})
 	_clean.clear()
-	for b: String in ["spine_01", "spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]:
+	for b: String in ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]:
 		var i := _skeleton.find_bone(b)
 		_clean[i] = _skeleton.get_bone_pose_rotation(i)
 		_mine[i] = _clean[i]
@@ -272,6 +277,9 @@ func _adjust() -> void:
 	if riding and absf(twist) > 0.01:
 		for part: Array in [["spine_01", 0.3], ["spine_02", 0.35], ["spine_03", 0.35]]:
 			_turn_bone(_bones[part[0]], Quaternion(Vector3.UP, twist * part[1]))
+	_sink = 0.0
+	if cut != "":
+		_wind()
 	if _bow:
 		_stand_to_shoot()
 	else:
@@ -293,8 +301,60 @@ func _adjust() -> void:
 		_wield_spear()
 	if rod:
 		_hold_rod()
+	if cut != "":
+		_swing_round()
 	if perch > 0.01:
 		_bend_arm(_arms[0], _skeleton.get_bone_global_pose(_bones["spine_03"]).origin + Vector3(0.20, -0.09, 0.33), Vector3(0.9, -1.0, -0.3), smoothstep(0.0, 1.0, perch))
+
+
+## Where the weapon hand is on its way round, 0 straight ahead and positive to
+## the left; and how much of the stroke shows.
+func _sweep() -> Vector2:
+	var t := cut_t
+	var a := lerpf(-0.5, -1.75, smoothstep(0.0, 0.25, t))
+	if t > 0.27:
+		a = lerpf(-1.75, 1.45, smoothstep(0.27, 0.56, t))
+	if cut == "back":
+		a = -a * 0.82 - 0.12
+	return Vector2(a, smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.72, 1.0, t)))
+
+
+## Hips, back and knees go with the stroke.
+func _wind() -> void:
+	var w := _sweep()
+	var turn := w.x * 0.50 * w.y
+	for part: Array in [["pelvis", 0.25], ["spine_01", 0.25], ["spine_02", 0.25], ["spine_03", 0.25]]:
+		_turn_bone(_bones[part[0]], Quaternion(Vector3.UP, turn * part[1]))
+	_turn_bone(_bones["spine_01"], Quaternion(Vector3.RIGHT, (0.55 if cut == "low" else 0.16) * w.y))
+	_sink = (0.27 if cut == "low" else 0.07) * w.y
+
+
+func _swing_round() -> void:
+	var w := _sweep()
+	var chest := _skeleton.get_bone_global_pose(_bones["spine_03"]).origin
+	var go := clampf(inverse_lerp(-1.75, 1.45, w.x), 0.0, 1.0)
+	var way := 1.0
+	var high := lerpf(0.16, -0.12, go)
+	if cut == "back":
+		# From below the left hip up past the right shoulder.
+		way = -1.0
+		high = lerpf(0.30, -0.34, go)
+	elif cut == "low":
+		high = lerpf(-0.10, -0.46, sin(go * PI))
+	var out := Vector3(sin(w.x), 0, cos(w.x))
+	# The arm is bent at either end and long when the blow lands.
+	var far := lerpf(0.34, 0.60, sin(go * PI))
+	_bend_arm(_arms[1], chest + Vector3(-0.06, high, 0.02) + out * far, Vector3(-0.8, -0.9, -0.5), w.y)
+	# The head of the weapon trails the hand, then whips past it.
+	var lag := lerpf(-1.25, 0.9, smoothstep(0.0, 1.0, go)) if way > 0.0 else lerpf(-0.9, 1.25, smoothstep(0.0, 1.0, go))
+	var b := w.x + lag * 0.8
+	var point := Vector3(sin(b), lerpf(0.55, -0.1, sin(go * PI)) if cut != "low" else -0.22, cos(b)).normalized()
+	var edge := Vector3(cos(b), 0, -sin(b)) * way
+	edge = (edge - point * edge.dot(point)).normalized()
+	var hand: int = _arms[1][2]
+	var now := _skeleton.get_bone_global_pose(hand).basis.get_rotation_quaternion()
+	var want := Basis(edge, point, edge.cross(point)).get_rotation_quaternion()
+	_turn_bone(hand, now.slerp(want, w.y) * now.inverse())
 
 
 ## Where a bird's feet come down on the left wrist.
@@ -386,7 +446,7 @@ func _plant() -> void:
 		goals.append([inside * at, clampf(1.0 - tip / 0.25, 0.0, 1.0)])
 	# The hips sink so the lower foot can reach, and to take a landing.
 	_drop = lerpf(_drop, lowest * 0.9, 1.0 - exp(-12.0 * _dt))
-	var down := clampf(-_drop + _dip, -0.03, 0.42) / size + absf(_warp - 1.0) * 0.035
+	var down := clampf(-_drop + _dip + _sink, -0.03, 0.42) / size + absf(_warp - 1.0) * 0.035
 	if absf(down) > 0.002:
 		var i: int = _bones["pelvis"]
 		var g := _skeleton.get_bone_global_pose(i).origin - Vector3(0, down, 0)

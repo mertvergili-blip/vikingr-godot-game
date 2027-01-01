@@ -297,6 +297,8 @@ func _chase() -> Vector3:
 
 
 var _windup := 0.5
+## Caught the last blow on the shield.
+var just_blocked := false
 
 
 func _start_swing(windup: float) -> void:
@@ -304,7 +306,9 @@ func _start_swing(windup: float) -> void:
 	state = State.SWING
 	_clip = 0.0
 	_struck = false
-	if weapon == "spear":
+	rig.cut_t = 0.0
+	rig.cut = ["side", "back"].pick_random() if weapon != "spear" and randf() < 0.45 else ""
+	if weapon == "spear" or rig.cut != "":
 		rig.play("Sword_Idle")
 	else:
 		rig.replay("Sword_Attack", windup)
@@ -332,6 +336,8 @@ func _swing(delta: float) -> void:
 	if weapon == "spear":
 		# Back while the eye has time to read it, then out to full length.
 		rig.thrust = -smoothstep(0.0, 0.25, _clip) if not fast else (lerpf(-1.0, 1.0, smoothstep(0.27, CLIP_HIT, _clip)) if _clip < CLIP_HIT else lerpf(1.0, 0.0, smoothstep(CLIP_HIT + 0.1, 1.0, _clip)))
+	elif rig.cut != "":
+		rig.cut_t = _clip
 	else:
 		rig.anim.speed_scale = pace
 	if not fast and is_instance_valid(_target):
@@ -342,6 +348,7 @@ func _swing(delta: float) -> void:
 		if is_instance_valid(_target) and _target.is_alive() and _flat(_target).length() < reach and _flat(_target).normalized().dot(-global_basis.z) > 0.4:
 			_target.hit(power, self)
 	if _clip >= 1.1:
+		rig.cut = ""
 		state = State.CHASE
 		_lunge = false
 		_cool = randf_range(0.3, 0.9) if furious else randf_range(0.7, 1.7)
@@ -359,6 +366,7 @@ func reel(time: float) -> void:
 	if state == State.DEAD:
 		return
 	state = State.REEL
+	rig.cut = ""
 	_t = time
 	rig.replay("Hit_Head", 0.43 / time)
 
@@ -371,7 +379,15 @@ func hit(amount: float, from: Node3D) -> void:
 		Sound.play_at("block", global_position, -6.0)
 		return
 	var by_hero := not from is Fighter
-	if by_hero and state == State.CHASE and not broken and randf() < defence:
+	just_blocked = by_hero and state == State.CHASE and not broken and randf() < defence
+	if just_blocked and from.get("crushing"):
+		# No shield holds against that.
+		Sound.play_at("block", global_position, 1.0)
+		_hurt(amount * 0.45, from, by_hero)
+		if is_alive():
+			reel(1.1)
+		return
+	if just_blocked:
 		Sound.play_at("block", global_position, -3.0)
 		_lunge = false
 		_start_swing(0.85)
@@ -445,6 +461,7 @@ func _burst() -> void:
 
 func _die() -> void:
 	state = State.DEAD
+	rig.cut = ""
 	rig.guard = 0.0
 	rig.drop_spear()
 	rig.replay("Death01", 1.3)
