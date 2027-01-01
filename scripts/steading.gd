@@ -177,15 +177,17 @@ func _stand(n: Node3D, root: Node3D, at: Vector3, yaw := 0.0) -> void:
 func _raise_house(root: Node3D, stage: int) -> void:
 	var at := _ground(Vector2(8.9, 14.0))
 	if stage == 0:
-		root.add_child(Yard.rope_ring(_corners(Rect2(5.2, 11.7, 7.2, 4.6))))
+		root.add_child(Yard.rope_ring(_corners(Rect2(4.5, 10.8, 8.8, 6.4))))
 		return
-	_terrain.tread(Rect2(4.4, 11.0, 8.6, 6.0), 0.55)
+	_terrain.tread(Rect2(4.0, 10.4, 9.8, 7.4), 0.55)
 	_terrain.tread(Rect2(1.6, 12.9, 3.6, 2.2), 0.85)
-	_stand(Structures.longhouse(7.0, 4.4, false, "daub") if stage == 3 else Yard.frame(7.0, 4.4, 2.0, stage), root, at, -PI * 0.5)
 	if stage == 3:
-		_stand(Structures.barrel(), root, _ground(Vector2(4.9, 16.2)))
-		_stand(Structures.crate(0.7), root, _ground(Vector2(5.1, 11.6)), 0.4)
-		_stand(Structures.log_pile(), root, _ground(Vector2(9.2, 17.5)), PI * 0.5)
+		at.y = Homes.floor_over(_terrain, Vector3(at.x, at.z, -PI * 0.5))
+	_stand(Homes.raise("Toke", "daub", "Toke'nin evine gir") if stage == 3 else Yard.frame(8.7, 6.3, 2.0, stage), root, at, -PI * 0.5)
+	if stage == 3:
+		_stand(Structures.barrel(), root, _ground(Vector2(4.3, 16.6)))
+		_stand(Structures.crate(0.7), root, _ground(Vector2(4.3, 11.5)), 0.4)
+		_stand(Structures.log_pile(), root, _ground(Vector2(9.2, 18.1)), PI * 0.5)
 
 
 func _raise_hut(root: Node3D, stage: int) -> void:

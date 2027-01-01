@@ -7,7 +7,7 @@ extends Node3D
 const TRAIL: Array[Vector2] = [Vector2(23.5, -24.0), Vector2(27.0, -33.0), Vector2(31.5, -43.0)]
 const TRACES := ["Küçük ayak izleri. Koşuyormuş.", "Dalda yün ipliği. Ragnhild'in boyası bu.", "Tahta bir kılıç. Yanında kurt izi var."]
 const LOST := Vector2(36, -54)
-const RAGNHILD_DOOR := Vector2(-9.5, -13.0)
+const RAGNHILD_DOOR := Vector2(-8.2, -13.6)
 ## Where the thief left signs: [flag, place, prompt, what is seen].
 const SIGNS := [
 	["theft_a", Vector2(9.6, -11.2), "Ambarın önündeki izlere bak", "Çamurda iz var. Sağ ayak derin, sol ayak sürünmüş. Topallayan biri."],

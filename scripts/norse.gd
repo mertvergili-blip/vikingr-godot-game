@@ -224,7 +224,7 @@ static func timber_log(kit: MeshKit, a: Vector3, b: Vector3, r := LOG, tone := 1
 			kit.quad(sheet("logend"), q, w)
 
 
-static func _log_walls(kit: MeshKit, profile: Array, w: float, l: float, wall: float, over: float) -> void:
+static func _log_walls(kit: MeshKit, profile: Array, w: float, l: float, wall: float, over: float, door := Vector2.ZERO) -> void:
 	var gap := LOG * 1.82
 	var rows := int((wall + 0.1) / gap)
 	for r in rows:
@@ -241,7 +241,13 @@ static func _log_walls(kit: MeshKit, profile: Array, w: float, l: float, wall: f
 		if half < 0.25:
 			break
 		for s: float in [-1.0, 1.0]:
-			timber_log(kit, Vector3(-half, y, s * l), Vector3(half, y, s * l), LOG, 0.9 + 0.14 * sin(i * 3.1 + s))
+			var tone := 0.9 + 0.14 * sin(i * 3.1 + s)
+			if s > 0.0 and y - LOG < door.y:
+				# Sawn through for the doorway.
+				for e: float in [-1.0, 1.0]:
+					timber_log(kit, Vector3(e * half, y, l), Vector3(e * (door.x * 0.5 + 0.08), y, l), LOG, tone)
+				continue
+			timber_log(kit, Vector3(-half, y, s * l), Vector3(half, y, s * l), LOG, tone)
 		y += gap
 		i += 1
 
@@ -336,11 +342,11 @@ static func house(length: float, width: float, grand := false, build := "", room
 	roof(kit, snow, profile, over, {"hall": "shingle", "reed": "reed", "log": "turf", "daub": "straw"}[build], length)
 	match build:
 		"log":
-			_gable(kit, timber(), profile, w, l - 0.02, 1.0, over)
+			_gable(kit, timber(), profile, w, l - 0.02, 1.0, over, gap)
 			_gable(kit, timber(), profile, w, -l + 0.02, -1.0, over)
 			_side(kit, timber(), 1.0, w - 0.02, wall, l)
 			_side(kit, timber(), -1.0, w - 0.02, wall, l)
-			_log_walls(kit, profile, w, l, wall, over)
+			_log_walls(kit, profile, w, l, wall, over, gap)
 			_barge(kit, profile, over, false, ridge)
 			front = l + 0.16
 			for s: float in [-1.0, 1.0]:

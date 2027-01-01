@@ -21,15 +21,15 @@ func fixed() -> Array:
 
 func _ready() -> void:
 	_terrain = get_node(terrain_path)
-	# These two can be walked into.
+	# All of them can be walked into.
 	_stand(Structures.longhouse(17.7, 9.9, true, "", Interior.HALL), Transform3D(Basis(), Rites.HALL))
 	_stand(Structures.longhouse(10.5, 7.5, false, "daub", Interior.HOME), Life.HOME)
-	_put(Structures.longhouse(9.0, 5.0), -16, -5, 1.25)
-	_put(Structures.longhouse(9.0, 5.0, false, "log"), 15, -9, -0.75)
-	_put(Structures.longhouse(8.0, 4.6), -29, -17, 0.9)
-	# Ragnhild and Ulf to the north-west, Gunnar and Sigrid by the fields.
-	_put(Structures.longhouse(7.0, 4.4, false, "log"), -12.5, -17.5, 0.55)
-	_put(Structures.longhouse(7.0, 4.4, false, "daub"), 23.5, 1.5, -1.9)
+	for who: String in Homes.VILLAGE:
+		var h: Dictionary = Homes.VILLAGE[who]
+		var n := Homes.raise(who, h.build, h.into)
+		n.position = Vector3(h.at.x, Homes.floor_over(_terrain, h.at), h.at.y)
+		n.rotation.y = h.at.z
+		add_child(n)
 	_put(Structures.smithy(), 13.5, 3.0, -1.35)
 	_put(Structures.campfire(), 0, 0, 0.0)
 	for i in 4:
@@ -64,7 +64,7 @@ func _ready() -> void:
 	for p: Array in [[-5.0, -8.8, 0.2, 0.85], [-5.9, -8.5, 0.7, 0.6], [0.2, s - 6.1, 0.6, 0.75], [-10.8, 0.7, 0.3, 0.7]]:
 		_put(Structures.crate(p[3]), p[0], p[1], p[2])
 	_put(Structures.log_pile(), -8.2, -6.6, 0.5)
-	_put(Structures.log_pile(), 9.6, -5.4, 1.2)
+	_put(Structures.log_pile(), 8.9, -7.2, 1.2)
 	_put(Structures.signpost(), 3.9, 6.4, 0.3)
 	_put(old_boat, -4.6, s - 3.4, 0.5)
 	_put(Structures.boat(), -7.4, s - 4.6, 0.9)

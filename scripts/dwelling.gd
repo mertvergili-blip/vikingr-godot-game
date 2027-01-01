@@ -54,8 +54,14 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	SaveGame.loaded.connect(_on_loaded)
-	get_tree().call_group("vegetation", "clear_house", global_transform, Vector2(room.out.x + 0.3, room.out.y + 1.2))
+	# The village stands before the grass has grown.
+	_clear_ground.call_deferred()
+	_shade()
 	_show()
+
+
+func _clear_ground() -> void:
+	get_tree().call_group("vegetation", "clear_house", global_transform, Vector2(room.out.x + 0.3, room.out.y + 1.2))
 
 
 func holds(at: Vector3) -> bool:
@@ -144,6 +150,7 @@ func _process(delta: float) -> void:
 		var turn := smoothstep(0.0, 1.0, open) * WIDE
 		for i in _leaves.size():
 			_leaves[i].rotation.y = turn * (1.0 if i == 0 else -1.0)
+		_shade()
 		if is_shut():
 			Sound.play_at("land", to_global(Vector3(0, 1.0, room.half.y)), -4.0)
 	_bar.process_mode = Node.PROCESS_MODE_INHERIT if is_shut() else Node.PROCESS_MODE_DISABLED
@@ -159,6 +166,12 @@ func _process(delta: float) -> void:
 		if not now:
 			emptied.emit()
 	_show()
+
+
+## A shut door lies in the wall and throws no shadow of its own.
+func _shade() -> void:
+	for leaf in _leaves:
+		(leaf.get_child(0) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if is_shut() else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 ## The room is only there to be drawn and heard while it can be seen.

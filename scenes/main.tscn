@@ -164,7 +164,7 @@ npc_name = "Steinar"
 npc_title = "Reislik peşinde"
 dialogue_lines = Array[String](["Halvard yaşlandı. Köyün güçlü bir kola ihtiyacı var. Benimkine.", "Odun taşıyarak reis olunmaz, çiftçi."])
 day_zone = Vector3(-22, -7.5, 2.0)
-night_zone = Vector3(-24.5, -12.5, 1.0)
+night_zone = Vector3(-23.2, -14.2, 0.7)
 outfit = {"cast": "steinar", "tunic": Color(0.13, 0.14, 0.15, 1), "trim": Color(0.45, 0.45, 0.47, 1), "hair": Color(0.10, 0.08, 0.07, 1), "beard": 0.8, "helmet": true, "fur": true, "armor": 2, "leather": Color(0.16, 0.13, 0.12, 1)}
 
 [node name="Freydis" parent="." instance=ExtResource("npc")]

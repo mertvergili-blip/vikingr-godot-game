@@ -16,6 +16,8 @@ static func join(host: Node3D, things: Array) -> int:
 		for m: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
 			if m.get_script() or m.skin or m.material_override or not m.is_visible_in_tree() or not m.mesh is ArrayMesh or m.visibility_range_end > 0.0:
 				continue
+			if _in_house(m, thing):
+				continue
 			var at := (m.global_transform * m.get_aabb()).get_center()
 			var patch := Vector2i((Vector2(at.x, at.z) / PATCH).round())
 			for s in m.mesh.get_surface_count():
@@ -51,3 +53,13 @@ static func join(host: Node3D, things: Array) -> int:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		host.add_child(mi)
 	return used
+
+
+## Doors swing and rooms come and go: a house keeps those for itself.
+static func _in_house(m: Node, top: Node) -> bool:
+	var n := m
+	while n and n != top:
+		if n is Dwelling:
+			return true
+		n = n.get_parent()
+	return n is Dwelling
