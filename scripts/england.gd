@@ -128,6 +128,13 @@ func _chest(i: int) -> void:
 		box.position.y = _terrain.get_height(0, -21.5) + 0.13
 	var p := _point("%s: aç" % c[4], box.position, 1.0, _open_chest.bind(i, box), 2.0, "Fixing_Kneeling")
 	p.set_meta("open", false)
+	# First the lid, then what lies inside.
+	p.reaches = 2
+	p.grasp = func(_who: Node3D, n: int) -> Vector3: return box.global_position + Vector3.UP * (0.55 - 0.15 * n)
+	p.touched = func(n: int) -> void:
+		if n == 0 and box.get_node("Lid").rotation.x > -0.1:
+			Sound.play("chop0", -8.0)
+			box.create_tween().tween_property(box.get_node("Lid"), "rotation:x", -1.7, 0.5).set_trans(Tween.TRANS_BACK)
 	p.available = func() -> bool: return not p.get_meta("open")
 	p.add_to_group("chest")
 	box.set_meta("point", p)
@@ -140,7 +147,6 @@ func _open_chest(i: int, box: Node3D) -> void:
 	Journey.add_loot(gold)
 	_opened += 1
 	Sound.play("coin", -4.0)
-	box.create_tween().tween_property(box.get_node("Lid"), "rotation:x", -1.7, 0.5).set_trans(Tween.TRANS_BACK)
 	Interactable.hud(self).pop_gain("gold", gold, box.global_position + Vector3.UP)
 	Inventory.add("iron", 2)
 	if i == 4 and not Hero.has("ring_found"):

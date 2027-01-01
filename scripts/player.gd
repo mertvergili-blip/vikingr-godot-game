@@ -116,6 +116,13 @@ var _vault_up := true
 var _vault_spot := Vector3.ZERO
 var _vault_done := Callable()
 var _limit := WORLD_RADIUS
+## The hand on its way to something; see take.
+var _grab: Interactable
+var _grab_step := -1
+var _grab_t := 0.0
+var _grab_n := 0
+var _grab_from := Vector3.ZERO
+var _grab_then := Callable()
 ## Bow: seconds the string has been held, below zero when it is not.
 var _pull := -1.0
 var _loosed := 0.0
@@ -793,12 +800,117 @@ func reach_out(at: Vector3) -> void:
 	rig.replay("Interact", 1.5)
 
 
+# --- Picking up ---------------------------------------------------------
+
+## Seconds on the way down, closed round it, up to the belt, and letting go.
+const GRAB := [0.40, 0.09, 0.34, 0.26]
+
+
+## Goes up to it, stoops, and takes it with the hand.
+func take(what: Interactable) -> void:
+	_await_release = true
+	var at: Vector3 = what.grasp.call(self, 0)
+	var off := (at - global_position) * Vector3(1, 0, 1)
+	if off.length() > 0.72:
+		await lead([at * Vector3(1, 0, 1) - off.normalized() * 0.56 + Vector3.UP * global_position.y], atan2(-off.x, -off.z), true, false)
+		if _gave_up or not is_instance_valid(what) or not what.can_interact() or not enabled or _fallen or mount or boat or _reel > 0.0 or _work:
+			return
+	_work = what
+	_work_t = 0.0
+	_grab = what
+	_grab_n = 0
+	_grab_then = Callable()
+	rig.play("Crouch_Idle" if sneaking else "Idle")
+	if what.work_sound != "":
+		Sound.play(what.work_sound, -4.0)
+	_reach_for(what.grasp.call(self, 0))
+
+
+## A quick hand down to something in passing; `then` runs as it is touched.
+func scoop(at: Vector3, then: Callable) -> bool:
+	if _grab_step >= 0 or _work or _swing >= 0.0 or _pull >= 0.0 or _rolling > 0.0 or _reel > 0.0 or _fallen or mount or boat or seated or _swimming or _vault:
+		return false
+	_grab = null
+	_grab_then = then
+	_reach_for(at)
+	return true
+
+
+func _reach_for(at: Vector3) -> void:
+	_grab_step = 0
+	_grab_t = 0.0
+	_grab_from = Vector3(rig.stoop, rig.grab, rig.stow)
+	rig.grab_at = at
+
+
+func _tick_grab(delta: float) -> void:
+	if _grab_step < 0:
+		return
+	if _grab_step < 3 and (_swing >= 0.0 or _rolling > 0.0 or _reel > 0.0 or _fallen or mount or boat or _vault or (_grab != null and _work != _grab)):
+		_let_go()
+	_grab_t += delta
+	var k := smoothstep(0.0, 1.0, _grab_t / GRAB[_grab_step])
+	var goal: Vector3 = [Vector3(1, 1, 0), Vector3(1, 1, 0), Vector3(0.25, 1, 1), Vector3(0, 0, 1)][_grab_step]
+	var now := _grab_from.lerp(goal, k)
+	rig.stoop = now.x
+	rig.grab = now.y
+	rig.stow = now.z
+	if _grab_t < GRAB[_grab_step]:
+		return
+	_grab_t = 0.0
+	_grab_from = goal
+	match _grab_step:
+		0:
+			_grab_step = 1
+			_touch()
+		1: _grab_step = 2
+		2:
+			rig.carry(null)
+			if _grab and _work == _grab and is_instance_valid(_grab) and _grab.can_interact():
+				_grab_n += 1
+				_reach_for(_grab.grasp.call(self, _grab_n))
+			else:
+				_grab_step = 3
+		3:
+			_grab_step = -1
+			rig.stow = 0.0
+
+
+## The moment the fingers close: what is taken leaves its place now.
+func _touch() -> void:
+	if _grab == null:
+		_grab_then.call()
+		return
+	if not is_instance_valid(_grab):
+		_cancel_work()
+		return
+	var what := _grab
+	if what.held.is_valid() and not armed:
+		rig.carry(what.held.call())
+	if what.touched.is_valid():
+		what.touched.call(_grab_n)
+	if _grab_n >= what.reaches - 1:
+		_cancel_work()
+		_grab = null
+		what.interact(self)
+
+
+func _let_go() -> void:
+	rig.carry(null)
+	_grab = null
+	_grab_step = 3
+	_grab_t = 0.0
+	_grab_from = Vector3(rig.stoop, rig.grab, rig.stow)
+
+
 func get_yaw() -> float:
 	return _yaw
 
 
 func place(at: Vector3, yaw: float) -> void:
 	dismount()
+	if _grab:
+		_cancel_work()
 	_led.clear()
 	_gave_up = true
 	if boat:
@@ -855,6 +967,7 @@ func _process(delta: float) -> void:
 		camera.h_offset = 0.0
 		camera.v_offset = 0.0
 	var hud := Interactable.hud(self)
+	_tick_grab(delta)
 	if not enabled:
 		hud.set_prompt("")
 		return
@@ -889,14 +1002,17 @@ func _process(delta: float) -> void:
 		_pull = -1.0
 	var target: Interactable = _work if _work else (null if arena.z > 0.0 or _pull >= 0.0 or is_led() else zone.get_best(-rig.global_basis.z))
 	hud.set_prompt(target.prompt_text if target else "", target == null or target.can_interact())
-	hud.set_work(_work_t / _work.work_time if _work else (minf(_charge / CHARGE, 1.0) if _charge > 0.15 else -1.0))
+	hud.set_work(-1.0 if _grab else _work_t / _work.work_time if _work else (minf(_charge / CHARGE, 1.0) if _charge > 0.15 else -1.0))
 	hud.set_stamina(stamina)
 	if not Input.is_action_pressed("interact"):
 		_await_release = false
 	if _work:
-		_tick_work(delta)
+		if _grab == null:
+			_tick_work(delta)
 	elif not _await_release and target and target.can_interact() and not _swimming and is_on_floor() and _swing < 0.0 and _rolling <= 0.0 and not _fallen and (Input.is_action_just_pressed("interact") or (target.repeats and Input.is_action_pressed("interact"))):
-		if target.work_time > 0.0:
+		if target.grasp.is_valid():
+			take(target)
+		elif target.work_time > 0.0:
 			_start_work(target)
 		else:
 			target.interact(self)
@@ -1314,7 +1430,7 @@ func _physics_process(delta: float) -> void:
 	if not _led.is_empty() and _led_free and input.length() > 0.4 and _led_time > 0.35:
 		_led.clear()
 		_gave_up = true
-	if _work and input.length() > 0.3 and _work_t > 0.1:
+	if _work and input.length() > 0.3 and (_work_t > 0.1 or _grab):
 		_cancel_work()
 	if _work:
 		input = Vector2.ZERO

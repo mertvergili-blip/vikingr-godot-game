@@ -68,10 +68,28 @@ func _refresh() -> void:
 		State.EMPTY:
 			prompt_text = "Toprak donmuş, baharı bekle" if _frozen else "Buğday ek"
 			work_sound = "dig"
+			reaches = 2
+			grasp = func(who: Node3D, n: int) -> Vector3: return at_hand(who, global_position, 0.12, 0.3 * n - 0.15)
+			held = Callable()
 		State.READY:
 			prompt_text = "Hasat et"
 			work_sound = "harvest"
+			reaches = 3
+			grasp = func(who: Node3D, n: int) -> Vector3: return at_hand(who, global_position, 0.42, 0.22 * (n - 1))
+			held = _sheaf
 		_: prompt_text = "Büyüyor  %%%d" % int(_grown * 100)
+
+
+static func _sheaf() -> Node3D:
+	var kit := MeshKit.new()
+	var straw := Mats.flat(Color(0.82, 0.66, 0.32), 0.9)
+	var ear := Mats.flat(Color(0.90, 0.72, 0.36), 0.9)
+	for i in 9:
+		var out := Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * sqrt(float(i)) * 0.014
+		var top := out * 3.0 + Vector3(0, 0.38 + 0.03 * sin(i * 3.1), 0)
+		kit.tube(straw, [out * 1.6 - Vector3(0, 0.20, 0), out, top], [0.004, 0.004, 0.003], 4)
+		kit.tube(ear, [top, top + Vector3(0, 0.04, 0) + out * 0.3, top + Vector3(0, 0.10, 0) + out], [0.005, 0.012, 0.002], 5)
+	return Mats.instance(kit.commit())
 
 
 func get_state() -> Array:

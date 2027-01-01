@@ -73,6 +73,14 @@ var perch := 0.0
 ## The right arm straight up, fist closed: a vote, a cheer.
 var hail := 0.0
 
+## Picking something up: how far the body stoops, how much of the right arm
+## goes along, the place in the world, and 0..1 the way from there to the belt.
+var stoop := 0.0
+var grab := 0.0
+var grab_at := Vector3.ZERO
+var stow := 0.0
+var _in_hand: Node3D
+
 var _bones: Dictionary = {}
 var _legs: Array = []
 ## The boat being rowed: back and arms follow its oars.
@@ -117,6 +125,7 @@ func setup(outfit: Dictionary) -> void:
 	_guard_pose.clear()
 	_fist.clear()
 	_bow = null
+	_in_hand = null
 	_slung = null
 	_spear = null
 	rod = null
@@ -349,6 +358,8 @@ func _adjust() -> void:
 	_sink = 0.0
 	if cut != "":
 		_wind()
+	elif stoop > 0.01:
+		_stoop_down()
 	if _bow:
 		_stand_to_shoot()
 	else:
@@ -376,10 +387,47 @@ func _adjust() -> void:
 		_hold_rod()
 	if cut != "":
 		_swing_round()
+	if grab > 0.01 and not riding and boat == null:
+		_take()
 	if perch > 0.01:
 		_bend_arm(_arms[0], _skeleton.get_bone_global_pose(_bones["spine_03"]).origin + Vector3(0.20, -0.09, 0.33), Vector3(0.9, -1.0, -0.3), smoothstep(0.0, 1.0, perch))
 	if hail > 0.01:
 		_bend_arm(_arms[1], _skeleton.get_bone_global_pose(_arms[1][0]).origin + Vector3(-0.10, 0.52, 0.12), Vector3(-1.0, 0.0, -0.4), smoothstep(0.0, 1.0, hail))
+
+
+## Knees and back share the way down to what lies there.
+func _stoop_down() -> void:
+	var low := 1.0 - clampf((_skeleton.global_transform.affine_inverse() * grab_at).y / 1.05, 0.0, 1.0)
+	_sink = 0.46 * low * stoop
+	for part: Array in [["pelvis", 0.22], ["spine_01", 0.26], ["spine_02", 0.28], ["spine_03", 0.24]]:
+		_turn_bone(_bones[part[0]], Quaternion(Vector3.RIGHT, (0.12 + 0.95 * low) * part[1] * stoop) * Quaternion(Vector3.UP, 0.30 * low * part[1] * stoop))
+	_turn_bone(_bones["neck_01"], Quaternion(Vector3.RIGHT, -0.20 * low * stoop))
+
+
+func _take() -> void:
+	var hip := _skeleton.get_bone_global_pose(_bones["pelvis"])
+	var belt := hip.origin + Vector3(-0.19, 0.06, 0.13)
+	# The wrist stops short of the thing, the fingers go round it.
+	var goal := _skeleton.global_transform.affine_inverse() * grab_at
+	var from := _skeleton.get_bone_global_pose(_arms[1][0]).origin
+	goal -= (goal - from).normalized() * 0.09
+	_bend_arm(_arms[1], goal.lerp(belt, stow) + Vector3(0, 0.0, 0.16) * sin(PI * stow), Vector3(-0.8, -0.2, -0.7), smoothstep(0.0, 1.0, grab))
+
+
+## Something small between the fingers of the right hand; null lets go of it.
+func carry(item: Node3D) -> void:
+	if _in_hand:
+		_in_hand.get_parent().queue_free()
+		_in_hand = null
+	if item:
+		hold("hand_r", item)
+		# Stands in the fist the way it stood before.
+		var size := item.scale
+		var fist := (_skeleton.global_basis * _skeleton.get_bone_global_pose(_arms[1][2]).basis).orthonormalized()
+		item.basis = fist.inverse() * Basis(Vector3.UP, global_rotation.y)
+		item.scale = size
+		item.position = Vector3(0, 0.09, 0.03)
+		_in_hand = item
 
 
 ## Where the weapon hand is on its way round, 0 straight ahead and positive to
@@ -521,7 +569,7 @@ func _plant() -> void:
 		goals.append([inside * at, clampf(1.0 - tip / 0.25, 0.0, 1.0)])
 	# The hips sink so the lower foot can reach, and to take a landing.
 	_drop = lerpf(_drop, lowest * 0.9, 1.0 - exp(-12.0 * _dt))
-	var down := clampf(-_drop + _dip + _sink, -0.03, 0.42) / size + absf(_warp - 1.0) * 0.035
+	var down := clampf(-_drop + _dip + _sink, -0.03, 0.50) / size + absf(_warp - 1.0) * 0.035
 	if absf(down) > 0.002:
 		var i: int = _bones["pelvis"]
 		var g := _skeleton.get_bone_global_pose(i).origin - Vector3(0, down, 0)

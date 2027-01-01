@@ -14,6 +14,15 @@ var uses_axe := false
 ## Sound played when the work starts.
 var work_sound := ""
 
+## Taken by hand: gives the place in the world the hand closes on, for the hero
+## and the how-manieth reach. interact() fires when the last one touches.
+var grasp := Callable()
+var reaches := 1
+## What is seen in the hand afterwards, as a function that makes it.
+var held := Callable()
+## Called with the number of every reach as the hand arrives.
+var touched := Callable()
+
 
 func _init() -> void:
 	collision_layer = 4
@@ -49,3 +58,10 @@ func gain(resource: String, amount: int) -> void:
 	Inventory.add(resource, amount)
 	Sound.play("gain", -9.0)
 	hud(self).pop_gain(resource, amount, global_position + Vector3.UP * 1.7)
+
+
+## A place on the ground an arm's length ahead of the hero, towards `goal`.
+static func at_hand(hero: Node3D, goal: Vector3, up: float, aside := 0.0) -> Vector3:
+	var to := (goal - hero.global_position) * Vector3(1, 0, 1)
+	to = to.normalized() if to.length() > 0.25 else -(hero.get("rig") as Node3D).global_basis.z.normalized()
+	return hero.global_position + to * 0.58 + to.cross(Vector3.UP) * aside + Vector3.UP * up

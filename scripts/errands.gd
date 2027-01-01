@@ -289,6 +289,8 @@ func _set_chest() -> void:
 		z += 0.5
 	var p := InteractPoint.create("Sandığı aç", 1.3, _open_chest, 1.4, "Fixing_Kneeling")
 	p.work_sound = "chop0"
+	p.reaches = 2
+	p.grasp = func(_who: Node3D, n: int) -> Vector3: return p.global_position + Vector3.UP * (0.62 - 0.14 * n)
 	var box := Structures.crate(0.7)
 	box.rotation = Vector3(0.16, x, 0.10)
 	p.add_child(box)
@@ -314,6 +316,11 @@ func _set_herbs() -> void:
 		var at := _room(_spot() + Vector2.from_angle(i * TAU / 3.0 + 0.5) * 7.0, 1.0)
 		var p := InteractPoint.create("Civanperçemi topla", 1.2, _pick.bind(i), 1.0, "Fixing_Kneeling")
 		p.add_child(_yarrow())
+		p.grasp = func(_who: Node3D, _n: int) -> Vector3: return p.global_position + Vector3.UP * 0.16
+		p.held = func() -> Node3D:
+			var bunch := _yarrow()
+			bunch.scale = Vector3.ONE * 0.6
+			return bunch
 		_put(p, at)
 		p.set_meta("herb", i)
 

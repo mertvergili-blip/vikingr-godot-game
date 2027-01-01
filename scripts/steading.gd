@@ -493,11 +493,16 @@ func _keep_hens() -> void:
 		if _nest == null:
 			_nest = InteractPoint.create("", 0.95, _gather)
 			_nest.available = func() -> bool: return eggs() > 0
+			_nest.grasp = func(_who: Node3D, _n: int) -> Vector3:
+				return _eggs.back().global_position if not _eggs.is_empty() else _nest.global_position
+			_nest.held = func() -> Node3D: return Mats.instance(Yard.egg_mesh())
 			_made["hut"].add_child(_nest)
 			_nest.global_position = _ground(NEST + Vector2(0.25, 0.75))
 	if built("hut") and _feed == null:
 		_feed = InteractPoint.create("", 0.95, _scatter, 1.2, "Interact")
 		_feed.work_sound = "harvest"
+		_feed.grasp = func(_who: Node3D, n: int) -> Vector3: return _ground(TROUGH) + Vector3(0.12 * n, 0.50, 0)
+		_feed.reaches = 2
 		_feed.available = func() -> bool: return hens() > 0 and not _fed() and Inventory.get_amount("wheat") > 0
 		_made["hut"].add_child(_feed)
 		_feed.global_position = _ground(TROUGH + Vector2(0.1, 0.6))

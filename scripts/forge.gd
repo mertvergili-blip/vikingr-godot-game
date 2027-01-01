@@ -47,6 +47,12 @@ func _lay_pools() -> void:
 		pool.add_child(ore)
 		var p := InteractPoint.create("Demir çıkar", 1.5, _dig.bind(i), 2.4, "PickUp_Table")
 		p.work_sound = "dig"
+		p.reaches = 3
+		p.grasp = func(who: Node3D, n: int) -> Vector3: return Interactable.at_hand(who, p.global_position, 0.06, (n - 1) * 0.20)
+		p.held = _lump
+		p.touched = func(n: int) -> void:
+			if n > 0:
+				Sound.play("dig", -8.0)
 		p.available = func() -> bool: return fresh(i)
 		pool.add_child(p)
 		_pools.append([pool, ore, p])
@@ -153,6 +159,12 @@ func _lumps(at: Vector2, i: int) -> ArrayMesh:
 		var c := _rel(at, cos(a) * r, sin(a) * r, 0.0)
 		kit.tube(rust, [c + Vector3(0, -0.05, 0), c + Vector3(0.01, s * 0.35, 0), c + Vector3(-0.01, s * 0.8, 0.01), c + Vector3(0, s, 0)], [s * 1.1, s * 1.2, s * 0.75, 0.01], 7)
 	return kit.commit()
+
+
+static func _lump() -> Node3D:
+	var kit := MeshKit.new()
+	kit.tube(Mats.textured("rock", Color(1.05, 0.48, 0.25), 1.5, true), [Vector3(0, -0.04, 0), Vector3(0.006, -0.01, 0), Vector3(-0.005, 0.03, 0.005), Vector3(0, 0.05, 0)], [0.02, 0.055, 0.045, 0.005], 7)
+	return Mats.instance(kit.commit())
 
 
 static func fresh(i: int) -> bool:

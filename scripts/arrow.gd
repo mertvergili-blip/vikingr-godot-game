@@ -106,7 +106,12 @@ func _stick(wall: Dictionary) -> void:
 func _lie() -> void:
 	if _age > LAST:
 		queue_free()
-	elif _age > 0.4 and is_instance_valid(_shooter) and _shooter.global_position.distance_to(global_position - Vector3.UP * 0.5) < 1.7:
-		Hero.arrows = mini(Hero.arrows + 1, Hero.MAX_ARROWS)
-		Sound.play("gain", -12.0)
-		queue_free()
+	elif _age > 0.4 and is_instance_valid(_shooter) and _shooter.global_position.distance_to(global_position - Vector3.UP * 0.5) < 1.2:
+		# The hand goes down for it in passing.
+		_shooter.scoop(global_position, _taken)
+
+
+func _taken() -> void:
+	Hero.arrows = mini(Hero.arrows + 1, Hero.MAX_ARROWS)
+	Sound.play("gain", -12.0)
+	queue_free()
