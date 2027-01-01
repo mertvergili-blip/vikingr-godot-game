@@ -10,6 +10,20 @@ an,ab,_=a.bones()
 un,ub,_=u.bones()
 A={n:m[:3,3].copy() for n,m in zip(an,ab)}; U={n:m[:3,3].copy() for n,m in zip(un,ub)}
 A["Head"]=A["head"]
+R_={}
+if name=="heroine":    # its rig came back without names: read them off the places
+    for s_,w,c in(("l","047",(72,76,80,84,88)),("r","043",(52,56,60,64,68))):
+        R_["Bone_"+w]="hand_"+s_
+        for f,k in zip(("thumb","pinky","ring","index","middle"),c):
+            for i in range(4): R_[f"Bone_{k-i:03d}"]=f"{f}_0{min(i+1,3)}_{s_}"+("_end" if i==3 else "")
+    R_.update({"Bone_046":"lowerarm_l","Bone_045":"lowerarm_l","Bone_042":"lowerarm_r","Bone_041":"lowerarm_r","Bone_040":"clavicle_l","Bone_039":"clavicle_l","Bone_036":"clavicle_r","Bone_035":"clavicle_r"})
+    for k,v in R_.items():
+        if v[:5]!="hand_" and "arm" not in v and "clav" not in v: A[v]=A[k]
+lost=[s_ for s_ in "lr" if f"middle_01_{s_}" not in A]
+for s_ in lost:         # a hand without fingers takes the other hand's, mirrored
+    o="lr"["rl".index(s_)]
+    for k in list(A):
+        if k.endswith("_"+o) and k.split("_")[0] in("thumb","index","middle","ring","pinky"): A[k[:-1]+s_]=A["hand_"+s_]+(A[k]-A["hand_"+o])*[-1,1,1]
 unit=lambda v:v/np.linalg.norm(v)
 def rot(p,q):
     p,q=unit(p),unit(q); v=np.cross(p,q); c=p@q; k=np.array([[0,-v[2],v[1]],[v[2],0,-v[0]],[-v[1],v[0],0]]); return np.eye(3)+k+k@k/(1+c)
@@ -56,14 +70,27 @@ pr=a.j["meshes"][0]["primitives"][0]; at=pr["attributes"]
 P,N,UV,J,W=[a.acc(at[k]) for k in("POSITION","NORMAL","TEXCOORD_0","JOINTS_0","WEIGHTS_0")]; I=a.acc(pr["indices"]).astype(np.uint32).ravel()
 def target(n):
     if n in U: return n
+    if n in R_: return target(R_[n])
     if n.startswith("head"): return "Head"
     return n.replace("_end","") 
 M=np.zeros((len(an),len(un)))
 for i,q in enumerate(an):
-    if q.startswith("Bone_"):   # skirt: hangs from the belt, pushed by the thighs
-        x,y=ab[i][0,3],ab[i][1,3]; k=np.clip((1.06-y)/.30,0,1)*.6; l=.5+np.clip(x/.2,-.5,.5); M[i,un.index("pelvis")]=1-k; M[i,un.index("thigh_l")]=k*l; M[i,un.index("thigh_r")]=k*(1-l)
+    if q.startswith("Bone_") and q not in R_:   # skirt: hangs from the belt, pushed by the thighs
+        x,y=ab[i][0,3],ab[i][1,3]
+        if y>1.25: M[i,un.index("Head")]=1; continue   # loose locks of hair
+        k=np.clip((1.06-y)/.30,0,1)*.6; l=.5+np.clip(x/.2,-.5,.5); M[i,un.index("pelvis")]=1-k; M[i,un.index("thigh_l")]=k*l; M[i,un.index("thigh_r")]=k*(1-l)
     else: M[i,un.index(target(q))]=1
-W=W.astype(float); full=np.einsum("vk,vkb->vb",W,M[J]); J2=np.argsort(-full,1)[:,:4]; W=np.take_along_axis(full,J2,1); W/=W.sum(1,keepdims=True); J2[W==0]=0
+W=W.astype(float); full=np.einsum("vk,vkb->vb",W,M[J]); 
+for s_ in lost:
+    from scipy.spatial import cKDTree
+    o="lr"["rl".index(s_)]; hi=[i for i,n in enumerate(un) if n.endswith("_"+s_) and n.split("_")[0]=="hand"][0]; ho=un.index("hand_"+o)
+    mine=np.where(full[:,hi]>.5)[0]; src=np.where(full[:,[i for i,n in enumerate(un) if n.endswith("_"+o) and n.split("_")[0] in("hand","thumb","index","middle","ring","pinky")]].sum(1)>.5)[0]
+    q=cKDTree(P[src]).query((P[mine]-A["hand_"+s_])*[-1,1,1]+A["hand_"+o])[1]; ot=full[src[q]].copy(); sw=[un.index(n[:-1]+(s_ if n[-1]==o else o)) if n[-2:] in("_l","_r") and n[:-1]+(s_ if n[-1]==o else o) in un else i for i,n in enumerate(un)]; full[mine]=ot[:,sw]
+ss=lambda a,b,x:(lambda k:k*k*(3-2*k))(np.clip((x-a)/(b-a),0,1))
+if len(sys.argv)>5:   # a long dress: its cloth follows the thighs only, soft across the middle
+    hem=float(sys.argv[5]); y=P[:,1]; on=ss(hem-.012,hem+.012,y)*(1-ss(.92,1.04,y)); arm=full[:,[i for i,n in enumerate(un) if any(t in n for t in("arm","hand","index","middle","ring","pinky","thumb"))]].sum(1)>.05; on[arm]=0
+    k=(1-ss(.62,1.0,y))*.88; l=ss(-.16,.16,P[:,0]); D=np.zeros_like(full); D[:,un.index("pelvis")]=1-k; D[:,un.index("thigh_l")]=k*l; D[:,un.index("thigh_r")]=k*(1-l); full=full*(1-on)[:,None]+D*on[:,None]
+J2=np.argsort(-full,1)[:,:4]; W=np.take_along_axis(full,J2,1); W/=W.sum(1,keepdims=True); J2[W==0]=0
 IB=np.stack([np.linalg.inv(ub[i])@T.get(n,np.eye(4)) for i,n in enumerate(un)]).transpose(0,2,1).astype("f4")
 print("used",sorted({un[i] for i in np.unique(J2[W>0])}))
 import pickle; pickle.dump((P,N,UV,J2,W,I,T,un,ub,IB),open("meshy/"+name+".pkl","wb"))

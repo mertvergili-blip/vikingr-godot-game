@@ -75,7 +75,7 @@ func _crew() -> void:
 		var rig := CharacterRig.new()
 		rig.name = "Crew%d" % i
 		_ship.add_child(rig)
-		rig.setup({"tunic": l[0], "hair": l[1], "long_hair": l[2], "beard": 0.0 if l[2] else 1.0, "fur": i % 2 == 1})
+		rig.setup({"cast": "freydis" if i == 0 else "", "tunic": l[0], "hair": l[1], "long_hair": l[2], "beard": 0.0 if l[2] else 1.0, "fur": i % 2 == 1})
 		rig.position = Vector3(0.62 if i % 2 == 0 else -0.62, 0.08, 2.35 - int(i / 2) * 2.6)
 		# Rowers face the stern, and so the hero.
 		rig.rotation.y = PI

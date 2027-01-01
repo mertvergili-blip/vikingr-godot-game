@@ -6,7 +6,7 @@ extends Node3D
 ## day and night zones as (x, z, radius).
 const NEW := {
 	"Torstein": {"title": "Yaşlı balıkçı", "day": Vector3(-1.8, 17.5, 1.3), "night": Vector3(-4.2, 2.6, 0.6), "build": Vector3(0.95, 0.96, 0.95), "speed": 0.9,
-		"outfit": {"tunic": Color(0.25, 0.30, 0.33), "trim": Color(0.5, 0.47, 0.4), "hair": Color(0.74, 0.73, 0.70), "beard": 1.6, "braid": true, "hood": true},
+		"outfit": {"cast": "torstein", "tunic": Color(0.25, 0.30, 0.33), "trim": Color(0.5, 0.47, 0.4), "hair": Color(0.74, 0.73, 0.70), "beard": 1.6, "braid": true, "hood": true},
 		"lines": ["Deniz kimseye ait değil. Biz ona aitiz.", "Kış uzarsa gökyüzüne değil ambara bak."]},
 	"Ragnhild": {"title": "Dokumacı", "day": Vector3(-7.6, -11.6, 1.0), "night": Vector3(-9.0, -12.2, 0.7), "build": Vector3(0.87, 0.94, 0.89), "speed": 1.2,
 		"outfit": {"tunic": Color(0.40, 0.20, 0.26), "trim": Color(0.78, 0.70, 0.55), "hair": Color(0.34, 0.20, 0.11), "beard": 0.0, "long_hair": true, "apron": true},
