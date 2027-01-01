@@ -3,19 +3,48 @@ class_name Saxon
 ## Stone church, walls, huts, graves and chests of the English coast.
 
 
-static func _stone(tint := Color(1.25, 1.18, 1.05)) -> Material: return Mats.textured("rock", tint, 0.45)
+static func _stone(tint := Color(1.25, 1.18, 1.05)) -> Material: return Norse.sheet("masonry", tint)
 static func _dark() -> Material: return Mats.textured("planks", Color(0.5, 0.45, 0.42))
 
 
 static func _block(kit: MeshKit, root: Node3D, size: Vector3, at: Vector3, mat: Material = null) -> void:
-	kit.box(mat if mat else _stone(), Transform3D(Basis(), at), size)
+	if mat:
+		kit.box(mat, Transform3D(Basis(), at), size)
+	else:
+		kit.box(_stone(), Transform3D(Basis(), at), size, 1, 1.0)
 	Structures._solid(root, size, at)
 
 
 static func _gable_roof(kit: MeshKit, w: float, l: float, wall: float, ridge: float, mat: Material) -> void:
-	var slope := atan2(ridge - wall, w)
+	# Laid out on a slant so the courses run down both sides.
+	var out := Vector2(ridge - wall, w).normalized()
+	var eaves := Vector2(w + 0.6, wall - 0.6 * (ridge - wall) / w)
+	var deep := Vector2(0, ridge).distance_to(eaves)
+	var dark := Norse.timber()
+	var n := maxi(int(l / 2.0), 2)
 	for s: float in [-1.0, 1.0]:
-		kit.box(mat, Transform3D(Basis(Vector3.BACK, -s * slope), Vector3(s * (w + 0.3) * 0.5, (ridge + wall) * 0.5 + 0.02, 0)), Vector3((w + 0.6) / cos(slope), 0.24, l), 0)
+		for i in n:
+			var z0 := lerpf(-l * 0.5, l * 0.5, float(i) / n)
+			var z1 := lerpf(-l * 0.5, l * 0.5, float(i + 1) / n)
+			var at := func(t: float, off: float, z: float) -> Vector3:
+				var p := Vector2(0, ridge + 0.14).lerp(eaves, t) + out * off
+				return Vector3(p.x * s if t > 0.0 else 0.0, p.y, z)
+			for r in 4:
+				var t0 := r / 4.0
+				var t1 := (r + 1) / 4.0
+				Norse._slab(kit, mat, s, [at.call(t0, 0.0, z0), at.call(t0, 0.0, z1), at.call(t1, 0.1, z1), at.call(t1, 0.1, z0)], [Vector2(z0, t0 * deep), Vector2(z1, t0 * deep), Vector2(z1, t1 * deep), Vector2(z0, t1 * deep)], [Norse._tint(0.82), Norse._tint(0.82), Color.WHITE, Color.WHITE])
+				var low := -0.2 if r == 3 else 0.0
+				Norse._slab(kit, mat, s, [at.call(t1, 0.1, z0), at.call(t1, 0.1, z1), at.call(t1, low, z1), at.call(t1, low, z0)], [Vector2(z0, t1 * deep - 0.2), Vector2(z1, t1 * deep - 0.2), Vector2(z1, t1 * deep), Vector2(z0, t1 * deep)], [Norse._tint(0.66), Norse._tint(0.66), Norse._tint(0.38), Norse._tint(0.38)], Vector3(s, 0.7, 0).normalized())
+			Norse._slab(kit, dark, -s, [at.call(0.0, -0.2, z0), at.call(0.0, -0.2, z1), at.call(1.0, -0.2, z1), at.call(1.0, -0.2, z0)], [Vector2(z0, 0) * 0.4, Vector2(z1, 0) * 0.4, Vector2(z1, deep) * 0.4, Vector2(z0, deep) * 0.4], [Norse._tint(0.75), Norse._tint(0.75), Norse._tint(0.75), Norse._tint(0.75)])
+		for e: float in [-1.0, 1.0]:
+			kit.beam(dark, Vector3(eaves.x * s, eaves.y, e * l * 0.5), Vector3(0, ridge + 0.1, e * l * 0.5), 0.14, 0.36)
+	kit.beam(dark, Vector3(0, ridge + 0.2, -l * 0.5), Vector3(0, ridge + 0.2, l * 0.5), 0.2)
+
+
+## Pointed end wall above `low`, its face towards `out` along Z.
+static func _gable(kit: MeshKit, mat: Material, w: float, low: float, ridge: float, z: float, out: float) -> void:
+	var p := [Vector3(0, ridge, z), Vector3(0, ridge, z), Vector3(w, low, z), Vector3(-w, low, z)]
+	Norse._slab(kit, mat, -out, p, p.map(func(v: Vector3) -> Vector2: return Vector2(v.x * out, -v.y)), [Norse._tint(0.6), Norse._tint(0.6), Color.WHITE, Color.WHITE])
 
 
 ## Hollow nave along Z, door at +Z; 9 wide, 18 long.
@@ -30,19 +59,17 @@ static func church() -> Node3D:
 	for s: float in [-1.0, 1.0]:
 		# Side walls with tall, narrow window gaps.
 		_block(kit, root, Vector3(0.7, 2.2, l * 2), Vector3(s * w, 1.2, 0))
-		kit.box(_stone(), Transform3D(Basis(), Vector3(s * w, h - 0.35, 0)), Vector3(0.7, 0.9, l * 2))
+		kit.box(_stone(), Transform3D(Basis(), Vector3(s * w, h - 0.35, 0)), Vector3(0.7, 0.9, l * 2), 1, 1.0)
 		for i in 6:
 			_block(kit, root, Vector3(0.7, 2.6, 2.1), Vector3(s * w, 3.3, -l + 1.05 + i * (l * 2 - 2.1) / 5.0))
-			kit.box(_stone(Color(1.0, 0.95, 0.85)), Transform3D(Basis(), Vector3(s * (w + 0.5), 1.9, -l + 1.05 + i * (l * 2 - 2.1) / 5.0)), Vector3(0.6, 3.8, 0.7))
+			kit.box(_stone(Color(1.0, 0.95, 0.85)), Transform3D(Basis(), Vector3(s * (w + 0.5), 1.9, -l + 1.05 + i * (l * 2 - 2.1) / 5.0)), Vector3(0.6, 3.8, 0.7), 1, 1.0)
 		_block(kit, root, Vector3(w - 1.0, h, 0.7), Vector3(s * (w + 1.0) * 0.5, h * 0.5, l))
 	_block(kit, root, Vector3(w * 2, h, 0.7), Vector3(0, h * 0.5, -l))
-	kit.box(_stone(), Transform3D(Basis(), Vector3(0, 4.0, l)), Vector3(2.2, 2.0, 0.7))
+	kit.box(_stone(), Transform3D(Basis(), Vector3(0, 4.0, l)), Vector3(2.2, 2.0, 0.7), 1, 1.0)
 	for s: float in [-1.0, 1.0]:
-		for i in 9:
-			var y := h + i * (ridge - h) / 9.0
-			var half := w * (1.0 - (y - h) / (ridge - h))
-			kit.box(_stone(), Transform3D(Basis(), Vector3(0, y + 0.22, s * l)), Vector3(half * 2, 0.5, 0.66))
-	_gable_roof(kit, w, l * 2 + 1.0, h - 0.1, ridge, Mats.textured("planks", Color(0.55, 0.5, 0.48)))
+		_gable(kit, _stone(), w, h - 0.1, ridge, s * (l + 0.33), s)
+		_gable(kit, _stone(), w, h - 0.1, ridge, s * (l - 0.33), -s)
+	_gable_roof(kit, w, l * 2 + 1.0, h - 0.1, ridge, Norse.sheet("shingle"))
 	for i in 5:
 		var z := -l + 1.8 + i * 3.6
 		kit.beam(_dark(), Vector3(-w, h - 0.2, z), Vector3(w, h - 0.2, z), 0.24)
@@ -72,10 +99,10 @@ static func tower() -> Node3D:
 	var kit := MeshKit.new()
 	for s: float in [-1.0, 1.0]:
 		_block(kit, root, Vector3(0.6, 9, 3.4), Vector3(s * 1.5, 4.4, 0))
-		kit.box(_stone(), Transform3D(Basis(), Vector3(s * 1.5, 10.5, 1.45)), Vector3(0.6, 3.2, 0.6))
-		kit.box(_stone(), Transform3D(Basis(), Vector3(s * 1.5, 10.5, -1.45)), Vector3(0.6, 3.2, 0.6))
+		kit.box(_stone(), Transform3D(Basis(), Vector3(s * 1.5, 10.5, 1.45)), Vector3(0.6, 3.2, 0.6), 1, 1.0)
+		kit.box(_stone(), Transform3D(Basis(), Vector3(s * 1.5, 10.5, -1.45)), Vector3(0.6, 3.2, 0.6), 1, 1.0)
 	_block(kit, root, Vector3(3.6, 9, 0.6), Vector3(0, 4.4, -1.5))
-	kit.box(_stone(), Transform3D(Basis(), Vector3(0, 6.0, 1.5)), Vector3(3.0, 5.8, 0.6))
+	kit.box(_stone(), Transform3D(Basis(), Vector3(0, 6.0, 1.5)), Vector3(3.0, 5.8, 0.6), 1, 1.0)
 	for i in 5:
 		kit.box(Mats.textured("planks", Color(0.5, 0.45, 0.44)), Transform3D(Basis(), Vector3(0, 12.2 + i * 0.5, 0)), Vector3(4.2 - i * 0.85, 0.52, 4.2 - i * 0.85))
 	var bronze := Mats.flat(Color(0.62, 0.42, 0.18), 0.35, 0.85)
@@ -95,8 +122,8 @@ static func wall(a: Vector3, b: Vector3, height := 2.6) -> Node3D:
 		var p := a.lerp(b, (i + 0.5) / n)
 		var len := a.distance_to(b) / n + 0.05
 		var h := height + sin(i * 2.7) * 0.12
-		kit.box(_stone(), Transform3D(Basis(Vector3.UP, yaw), p + Vector3(0, h * 0.5 - 0.5, 0)), Vector3(0.7, h + 1.0, len))
-		kit.box(_stone(Color(0.95, 0.9, 0.82)), Transform3D(Basis(Vector3.UP, yaw), p + Vector3(0, h + 0.05, 0)), Vector3(0.92, 0.2, len))
+		kit.box(_stone(), Transform3D(Basis(Vector3.UP, yaw), p + Vector3(0, h * 0.5 - 0.5, 0)), Vector3(0.7, h + 1.0, len), 1, 1.0)
+		kit.box(_stone(Color(0.95, 0.9, 0.82)), Transform3D(Basis(Vector3.UP, yaw), p + Vector3(0, h + 0.05, 0)), Vector3(0.92, 0.2, len), 1, 1.0)
 	root.add_child(Mats.instance(kit.commit()))
 	Structures._solid(root, Vector3(0.75, height + 3.0, a.distance_to(b)), (a + b) * 0.5 + Vector3(0, height * 0.5, 0), yaw)
 	return root
@@ -117,19 +144,18 @@ static func rubble(a: Vector3, b: Vector3) -> Node3D:
 static func hut(length := 6.0, width := 4.4) -> Node3D:
 	var root := Node3D.new()
 	var kit := MeshKit.new()
-	var daub := Mats.textured("dirt", Color(1.9, 1.75, 1.5), 0.6)
+	var daub := Norse.sheet("daub")
 	var w := width * 0.5
 	var l := length * 0.5
-	_block(kit, root, Vector3(width, 2.2, length), Vector3(0, 0.95, 0), daub)
+	kit.box(daub, Transform3D(Basis(), Vector3(0, 0.95, 0)), Vector3(width, 2.2, length), 1, 1.0)
+	Structures._solid(root, Vector3(width, 2.2, length), Vector3(0, 0.95, 0))
 	for s: float in [-1.0, 1.0]:
 		for i in 4:
 			kit.beam(_dark(), Vector3(s * (w + 0.03), -0.2, -l + i * length / 3.0), Vector3(s * (w + 0.03), 2.05, -l + i * length / 3.0), 0.16)
-		for i in 6:
-			var y := 2.0 + i * 0.4
-			kit.box(daub, Transform3D(Basis(), Vector3(0, y + 0.2, s * (l - 0.08))), Vector3(width * (1.0 - i / 6.3), 0.42, 0.16))
+		_gable(kit, daub, w, 1.95, 4.3, s * l, s)
 		kit.beam(_dark(), Vector3(s * w * 0.55, 0, l + 0.04), Vector3(s * w * 0.55, 2.0, l + 0.04), 0.12)
 	kit.box(_dark(), Transform3D(Basis(), Vector3(0, 0.85, l + 0.05)), Vector3(1.0, 1.8, 0.08))
-	_gable_roof(kit, w + 0.35, length + 1.0, 1.8, 4.5, Mats.textured("thatch", Color(1.0, 0.92, 0.75)))
+	_gable_roof(kit, w + 0.35, length + 1.0, 1.8, 4.5, Norse.sheet("reed", Color(1.25, 1.15, 1.0)))
 	Structures._solid(root, Vector3(width + 1.0, 2.0, length + 1.0), Vector3(0, 3.1, 0))
 	root.add_child(Mats.instance(kit.commit()))
 	root.add_child(Structures.smoke(Vector3(0, 4.5, 0), 0.6))
@@ -140,8 +166,8 @@ static func grave(tall := false) -> Node3D:
 	var root := Node3D.new()
 	var kit := MeshKit.new()
 	var h := 1.7 if tall else 1.0
-	kit.box(_stone(), Transform3D(Basis(), Vector3(0, h * 0.5 - 0.1, 0)), Vector3(0.18, h + 0.2, 0.13))
-	kit.box(_stone(), Transform3D(Basis(), Vector3(0, h * 0.72, 0)), Vector3(h * 0.5, 0.17, 0.13))
+	kit.box(_stone(), Transform3D(Basis(), Vector3(0, h * 0.5 - 0.1, 0)), Vector3(0.18, h + 0.2, 0.13), 1, 1.0)
+	kit.box(_stone(), Transform3D(Basis(), Vector3(0, h * 0.72, 0)), Vector3(h * 0.5, 0.17, 0.13), 1, 1.0)
 	kit.box(Mats.textured("dirt"), Transform3D(Basis(), Vector3(0, 0.03, 0.95)), Vector3(0.75, 0.2, 1.6))
 	root.add_child(Mats.instance(kit.commit()))
 	return root

@@ -1,6 +1,7 @@
 shader_type spatial;
 uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D dirt_tex : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D floor_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D rock_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D sand_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D grass_n : hint_normal, filter_linear_mipmap;
@@ -28,6 +29,9 @@ void fragment() {
 	vec3 grass = mix(texture(grass_tex, uv * 0.33).rgb, texture(grass_tex, uv.yx * 0.071).rgb, 0.45);
 	grass *= mix(vec3(0.72, 0.80, 0.66), vec3(1.12, 1.02, 0.80), smoothstep(0.3, 0.75, n1.r));
 	grass = mix(grass, grass * vec3(1.45, 1.02, 0.55), autumn * (0.45 + 0.4 * n1.g));
+	// Moss and fallen needles in patches, out under the trees.
+	float woods = smoothstep(0.42, 0.62, n1.b * 0.75 + n2.g * 0.25) * smoothstep(34.0, 52.0, length(uv)) * smoothstep(1.6, 3.0, wpos.y);
+	grass = mix(grass, texture(floor_tex, uv * 0.24).rgb * 1.15, woods * 0.8);
 	vec3 dirt = texture(dirt_tex, uv * 0.28).rgb * (0.85 + 0.4 * n1.g);
 	vec3 w = pow(abs(wnrm), vec3(4.0));
 	w /= w.x + w.y + w.z;

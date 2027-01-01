@@ -27,6 +27,11 @@ func quad(mat: Material, p: Array, uv: Array, color := Color.WHITE, normal := Ve
 		st.add_vertex(p[i])
 
 
+## Like quad, with a shade for each corner.
+func sheet(mat: Material, p: Array, uv: Array, tone: Array, facing := Vector3.ZERO) -> void:
+	_face(mat, p, uv, tone, facing if facing != Vector3.ZERO else (p[2] - p[0] as Vector3).cross(p[1] - p[0]).normalized())
+
+
 ## Boxes get chamfered edges that catch the light, and long ones darken towards
 ## their ends, where timbers meet. grain: the box axis (0..2) that the
 ## texture's vertical direction follows.

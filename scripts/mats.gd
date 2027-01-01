@@ -51,6 +51,16 @@ static func textured(base: String, tint := Color.WHITE, uv_scale := 1.0, triplan
 	return _cache[key]
 
 
+## Sheet laid out in metres: one tile covers `size` across and down.
+static func sheet(base: String, tint: Color, size: Vector2) -> StandardMaterial3D:
+	var key := "sheet%s%s" % [base, tint]
+	if not _cache.has(key):
+		var m: StandardMaterial3D = textured(base, tint).duplicate()
+		m.uv1_scale = Vector3(1.0 / size.x, 1.0 / size.y, 1.0)
+		_cache[key] = m
+	return _cache[key]
+
+
 static func flat(color: Color, roughness := 0.9, metallic := 0.0, glow := 0.0) -> StandardMaterial3D:
 	var key := "flat%s%s%s%s" % [color, roughness, metallic, glow]
 	if not _cache.has(key):

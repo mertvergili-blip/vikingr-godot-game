@@ -71,8 +71,8 @@ func _build_market() -> void:
 	_put(Structures.longhouse(11.0, 6.4, true), m, 0, 12.5, PI)
 	var house := Structures.longhouse(8.0, 4.6)
 	_put(house, m, -14.0, 3.0, PI * 0.5)
-	_put(house.duplicate(), m, 14.0, 3.5, -PI * 0.5)
-	_put(house.duplicate(), m, -12.5, -7.5, PI * 0.42)
+	_put(Structures.longhouse(8.0, 4.6, false, "daub"), m, 14.0, 3.5, -PI * 0.5)
+	_put(Structures.longhouse(8.0, 4.6, false, "log"), m, -12.5, -7.5, PI * 0.42)
 	_put(house.duplicate(), m, 11.5, 12.5, -PI * 0.75)
 	_dock(m, Vector2(0, -1), 12.0)
 	var near := _fine[0]
@@ -106,7 +106,7 @@ func _build_market() -> void:
 
 func _build_isle() -> void:
 	var m := ISLE
-	var house := Structures.longhouse(7.0, 4.4)
+	var house := Structures.longhouse(7.0, 4.4, false, "log")
 	_put(house, m, 1.5, 9.0, PI * 0.85)
 	_put(house.duplicate(), m, -6.5, -7.5, PI * 0.28)
 	_dock(m, Vector2(0.62, -0.78).normalized(), 9.0)

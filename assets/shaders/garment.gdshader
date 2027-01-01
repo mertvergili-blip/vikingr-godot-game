@@ -2,9 +2,10 @@ shader_type spatial;
 render_mode cull_disabled;
 // Everything worn, in one draw. UV2.x: how loosely it hangs. UV2.y: what it is
 // made of: 0 wool, 1 embroidered band, 2 leather, 3 steel, 4 leg wraps, 5 brass,
-// 6 quilted leather, 7 ring mail.
+// 6 quilted leather, 7 ring mail, 8 pelt.
 uniform sampler2D weave : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D pelt : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 pull = vec3(0.0);
 uniform bool fine = true;
 varying vec3 tone;
@@ -81,6 +82,12 @@ void fragment() {
 		rough = 0.42;
 		metal = 0.75 * ring;
 		shine = 0.5;
+	} else if (kind == 8) {
+		float f = texture(pelt, UV).g;
+		c *= 0.35 + 2.4 * f;
+		height = f * 2.0;
+		rough = 1.0;
+		shine = 0.05;
 	} else {
 		// Hammered metal.
 		float dent = texture(noise_tex, UV * 1.3).g;

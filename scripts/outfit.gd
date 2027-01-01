@@ -25,6 +25,7 @@ const WRAP := 4.0
 const BRASS := 5.0
 const QUILT := 6.0
 const MAIL := 7.0
+const PELT := 8.0
 const GOLD := Color(0.80, 0.60, 0.28)
 const FUR := Color(0.37, 0.28, 0.21)
 
@@ -78,6 +79,8 @@ func _build(mi: MeshInstance3D, o: Dictionary) -> ArrayMesh:
 	_body(mi.mesh, names, o, "boots")
 	_clothes(o)
 	_extras(sculpt, o)
+	if o.fur and not o.pelt:
+		_mantle()
 	_flush(mesh, _shader("garment"))
 	_hair(sculpt, o)
 	if o.pelt:
@@ -96,6 +99,7 @@ static func _shader(file: String) -> ShaderMaterial:
 		m.shader = load("res://assets/shaders/%s.gdshader" % file)
 		if file == "garment":
 			m.set_shader_parameter("weave", Mats.tex("cloth.jpg"))
+			m.set_shader_parameter("pelt", Mats.tex("fur.jpg"))
 			m.set_shader_parameter("noise_tex", Mats.tex("noise.jpg"))
 			m.set_shader_parameter("fine", not Mats.plain)
 		elif file == "hair":
@@ -930,6 +934,23 @@ func _bearskin() -> void:
 				path.append(Vector3(s * lerpf(0.150, 0.125, q), lerpf(1.455, 1.145, q), lerpf(0.105, 0.172, minf(q * 2.0, 1.0))) + out * lerpf(0.040, 0.030, q) * Vector3(1, 1, 0.6))
 				face.append(out)
 			_lock(path, face, 0.050, tone.lerp(Color(0.52, 0.37, 0.24), _rng.randf() * 0.4), [_named([["spine_03", 0.8], ["spine_02", 0.2]])], 0.0, k % 2)
+
+
+## The hide the tufts grow from, open at the throat.
+func _mantle() -> void:
+	var rows: Array = []
+	var cols := 16 if Mats.plain else 24
+	for r in 6:
+		var t := lerpf(-0.45, 1.0, r / 5.0)
+		var row: Array = []
+		for k in cols + 1:
+			var a := lerpf(0.36, TAU - 0.36, float(k) / cols)
+			var front := maxf(cos(a), 0.0)
+			var p := Vector3(sin(a) * lerpf(0.225, 0.120, t), lerpf(1.465, 1.535, t) - front * 0.030, -0.030 + cos(a) * lerpf(0.158, 0.088, t))
+			p += Vector3(sin(a), 0.4, cos(a)) * 0.008
+			row.append([p, FUR.lightened(0.05), _near(p), Vector2(a * 0.32, t * 0.22), Vector2(0, PELT)])
+		rows.append(row)
+	_grid(rows, false)
 
 
 ## Wolf fur around the shoulders: short tufts, each row over the last.

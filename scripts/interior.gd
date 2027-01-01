@@ -34,7 +34,7 @@ static func hall() -> Node3D:
 		kit.box(dark, Transform3D(Basis(), Vector3(s * 0.66, 1.05, L - 0.06)), Vector3(0.18, 2.1, 0.16))
 	kit.box(dark, Transform3D(Basis(), Vector3(0, 2.12, L - 0.06)), Vector3(1.5, 0.18, 0.16), 0)
 	# Bed with furs.
-	var fur := Mats.textured("cloth", Color(0.52, 0.42, 0.33))
+	var fur := Mats.textured("fur", Color(0.60, 0.46, 0.34))
 	kit.box(dark, Transform3D(Basis(), Vector3(-2.45, 0.28, -3.3)), Vector3(1.5, 0.5, 2.5))
 	kit.box(Mats.textured("thatch", Color(1.1, 1.0, 0.8)), Transform3D(Basis(), Vector3(-2.45, 0.56, -3.3)), Vector3(1.36, 0.12, 2.36))
 	kit.box(fur, Transform3D(Basis(Vector3.RIGHT, 0.02), Vector3(-2.42, 0.66, -2.95)), Vector3(1.48, 0.13, 1.7))

@@ -37,102 +37,9 @@ static func shield(kit: MeshKit, xf: Transform3D, color: Color, r := 0.42) -> vo
 	kit.box(rim, xf * Transform3D(Basis(Vector3.FORWARD, PI / 4), Vector3(0, 0, 0.07)), Vector3(0.14, 0.14, 0.1))
 
 
-## Longhouse along Z with its door at +Z. Roof ridge sags like a ship's keel.
-static func longhouse(length: float, width: float, grand := false) -> Node3D:
-	var root := Node3D.new()
-	root.add_to_group("roof", true)
-	var kit := MeshKit.new()
-	var wall := 2.5 if grand else 2.0
-	var ridge := wall + width * 0.62
-	var w := width * 0.5
-	var l := length * 0.5
-	kit.box(Mats.textured("rock", Color.WHITE, 0.5, true), Transform3D(Basis(), Vector3(0, -0.2, 0)), Vector3(width + 0.4, 1.1, length + 0.4))
-	for s: float in [-1.0, 1.0]:
-		kit.box(_wood(), Transform3D(Basis(), Vector3(s * w, wall * 0.5 + 0.2, 0)), Vector3(0.2, wall, length))
-		var posts := int(length / 2.2)
-		for i in posts + 1:
-			var z := -l + length * i / posts
-			kit.beam(_dark(), Vector3(s * (w + 0.75), -0.4, z), Vector3(s * (w + 0.08), wall + 0.15, z), 0.2)
-	var snow := MeshKit.new()
-	# Roof: curved profile extruded along Z.
-	var profile := [Vector2(0.0, ridge), Vector2(w * 0.35, ridge - (ridge - wall) * 0.44), Vector2(w * 0.72, ridge - (ridge - wall) * 0.78), Vector2(w + 0.95, wall - 0.28)]
-	var segs := 8
-	var over := l + 0.9
-	for s: float in [-1.0, 1.0]:
-		for i in segs:
-			var z0 := lerpf(-over, over, float(i) / segs)
-			var z1 := lerpf(-over, over, float(i + 1) / segs)
-			for k in 3:
-				var run := k * 0.45
-				var pts: Array = []
-				for e: Array in [[k, z0], [k, z1], [k + 1, z1], [k + 1, z0]]:
-					var pr: Vector2 = profile[e[0]]
-					var lift: float = pow(absf(e[1]) / over, 2.0) * 0.55 * (1.0 - e[0] / 3.0)
-					pts.append(Vector3(pr.x * s, pr.y + lift, e[1]))
-				var uv := [Vector2(z0 * 0.3, run), Vector2(z1 * 0.3, run), Vector2(z1 * 0.3, run + 0.45), Vector2(z0 * 0.3, run + 0.45)]
-				var under: Array = pts.map(func(p: Vector3) -> Vector3: return p - Vector3(0, 0.26, 0))
-				var flipped := uv.duplicate()
-				flipped.reverse()
-				# Snow lies on top, thicker towards the eaves, with a lip at the edge.
-				var deep: Array = [0.1, 0.1, 0.1, 0.1]
-				for e in 4:
-					deep[e] = pts[e] + Vector3(0, 0.15, 0)
-				if s >= 0.0:
-					deep.reverse()
-				snow.quad(Mats.snow(), deep, uv)
-				if k == 2:
-					var lip := [deep[2], deep[3], deep[3] - Vector3(0, 0.2, 0), deep[2] - Vector3(0, 0.2, 0)] if s < 0.0 else [deep[0], deep[1], deep[1] - Vector3(0, 0.2, 0), deep[0] - Vector3(0, 0.2, 0)]
-					snow.quad(Mats.snow(), lip, uv)
-					lip.reverse()
-					snow.quad(Mats.snow(), lip, uv)
-				if s < 0.0:
-					under.reverse()
-					kit.quad(_thatch(), pts, uv)
-					kit.quad(_dark(), under, flipped)
-				else:
-					pts.reverse()
-					kit.quad(_thatch(), pts, flipped)
-					kit.quad(_dark(), under, uv)
-				if k == 2:
-					var a := Vector3(profile[3].x * s, profile[3].y - 0.13, z0)
-					kit.box(_thatch(), Transform3D(Basis(), a + Vector3(0, 0, (z1 - z0) * 0.5)), Vector3(0.05, 0.28, z1 - z0), 2)
-	kit.beam(_dark(), Vector3(0, ridge + 0.5, -over), Vector3(0, ridge + 0.08, -over * 0.45), 0.24)
-	kit.beam(_dark(), Vector3(0, ridge + 0.08, -over * 0.45), Vector3(0, ridge + 0.08, over * 0.45), 0.24)
-	kit.beam(_dark(), Vector3(0, ridge + 0.08, over * 0.45), Vector3(0, ridge + 0.5, over), 0.24)
-	# Gables: walls, barge boards crossing into carved heads.
-	for s: float in [-1.0, 1.0]:
-		var z := s * l
-		var steps := 10
-		for i in steps:
-			var x0 := lerpf(-w, w, float(i) / steps)
-			var x1 := lerpf(-w, w, float(i + 1) / steps)
-			var h := _roof_y(profile, maxf(absf(x0), absf(x1))) - 0.05
-			kit.box(_wood(), Transform3D(Basis(), Vector3((x0 + x1) * 0.5, h * 0.5 + 0.1, z)), Vector3(x1 - x0, h, 0.2))
-		for side: float in [-1.0, 1.0]:
-			var zz := s * (over + 0.02)
-			for k in 3:
-				kit.beam(_dark(), Vector3(profile[k + 1].x * side, profile[k + 1].y + 0.42 * (1.0 - (k + 1) / 3.0), zz), Vector3(profile[k].x * side, profile[k].y + 0.5 * (1.0 - k / 3.0), zz), 0.13, 0.34)
-			var base := Vector3(0, ridge + 0.5, zz)
-			kit.tube(_dark(), [base, base + Vector3(-side * 0.45, 0.5, 0), base + Vector3(-side * 0.6, 1.0, 0), base + Vector3(-side * 0.95, 1.25, 0), base + Vector3(-side * 1.25, 1.1, 0)], [0.13, 0.13, 0.11, 0.13, 0.03], 6)
-	# Door and frame.
-	var dh := 2.3 if grand else 1.9
-	var dw := 1.7 if grand else 1.1
-	kit.box(Mats.textured("planks", Color(0.34, 0.27, 0.24)), Transform3D(Basis(), Vector3(0, dh * 0.5 + 0.3, l + 0.1)), Vector3(dw, dh, 0.1))
-	for s: float in [-1.0, 1.0]:
-		kit.box(_dark(), Transform3D(Basis(), Vector3(s * (dw * 0.5 + 0.12), dh * 0.5 + 0.3, l + 0.16)), Vector3(0.26, dh + 0.1, 0.22))
-		kit.box(_iron(), Transform3D(Basis(), Vector3(0, dh * 0.5 + 0.3 + s * dh * 0.28, l + 0.17)), Vector3(dw, 0.07, 0.03))
-	kit.box(_dark(), Transform3D(Basis(), Vector3(0, dh + 0.42, l + 0.18)), Vector3(dw + 0.8, 0.28, 0.28), 0)
-	kit.box(Mats.textured("rock", Color.WHITE, 0.5, true), Transform3D(Basis(), Vector3(0, 0.05, l + 0.75)), Vector3(dw + 0.9, 0.42, 1.1))
-	if grand:
-		for s: float in [-1.0, 1.0]:
-			shield(kit, Transform3D(Basis(), Vector3(s * 1.75, 2.1, l + 0.13)), Color(1.5, 0.45, 0.35) if s < 0.0 else Color(0.4, 0.7, 1.1), 0.46)
-			shield(kit, Transform3D(Basis(), Vector3(s * 0.85, 3.45, l + 0.13)), Color(0.45, 0.75, 1.0) if s < 0.0 else Color(1.5, 0.45, 0.35), 0.4)
-	root.add_child(Mats.instance(kit.commit()))
-	root.add_child(Mats.snow_cap(snow))
-	_solid(root, Vector3(width + 0.5, 5.0, length + 0.4), Vector3(0, 2.0, 0))
-	_solid(root, Vector3(width + 1.9, ridge - wall + 0.6, length + 1.8), Vector3(0, (ridge + wall) * 0.5, 0))
-	root.add_child(smoke(Vector3(0, ridge + 0.3, 0), 0.8))
-	return root
+## Houses are built in Norse; `build` picks hall, reed, log or daub.
+static func longhouse(length: float, width: float, grand := false, build := "") -> Node3D:
+	return Norse.house(length, width, grand, build)
 
 
 static func _roof_y(profile: Array, x: float) -> float:
@@ -236,23 +143,39 @@ static func smithy() -> Node3D:
 			_solid(root, Vector3(0.3, 3, 0.3), Vector3(x, 1.2, z))
 	for z: float in [-1.6, 1.6]:
 		kit.beam(_dark(), Vector3(-2.5, 2.5, z), Vector3(2.5, 2.5, z), 0.2)
+	var drop := Vector3(0, -1.65, 2.5)
 	for s: float in [-1.0, 1.0]:
-		var p := [Vector3(-2.8, 3.9, 0), Vector3(2.8, 3.9, 0), Vector3(2.8, 2.25, s * 2.5), Vector3(-2.8, 2.25, s * 2.5)]
+		var run := Vector3(0, drop.y, drop.z * s)
+		var out := Vector3(0, 2.5, 1.65 * s).normalized()
+		var top := Vector3(0, 3.9, 0)
+		for r in 3:
+			var a := top + run * (r / 3.0)
+			var b := top + run * ((r + 1) / 3.0) + out * 0.1
+			var under := top + run * ((r + 1) / 3.0) - out * (0.22 if r == 2 else 0.0)
+			for part: Array in [[a, b, r * 1.0, r * 1.0 + 1.0, 0.75, 1.0], [b, under, r + 0.9, r + 1.0, 0.6, 0.3]]:
+				var q := [part[0] + Vector3(-2.8, 0, 0), part[0] + Vector3(2.8, 0, 0), part[1] + Vector3(2.8, 0, 0), part[1] + Vector3(-2.8, 0, 0)]
+				var uq := [Vector2(-2.8, part[2]), Vector2(2.8, part[2]), Vector2(2.8, part[3]), Vector2(-2.8, part[3])]
+				var tone := [Norse._tint(part[4]), Norse._tint(part[4]), Norse._tint(part[5]), Norse._tint(part[5])]
+				if s < 0.0:
+					q.reverse()
+					uq.reverse()
+					tone.reverse()
+				kit.sheet(Norse.sheet("reed"), q, uq, tone, Vector3(0, 0.8, s).normalized() if part[4] < 0.7 else Vector3.ZERO)
+		var p := [top + Vector3(-2.8, 0, 0), top + Vector3(2.8, 0, 0), top + run + Vector3(2.8, 0, 0), top + run + Vector3(-2.8, 0, 0)]
 		var uv := [Vector2(0, 0), Vector2(1.7, 0), Vector2(1.7, 1.1), Vector2(0, 1.1)]
-		var q: Array = p.duplicate()
-		q.reverse()
-		var uq := uv.duplicate()
-		uq.reverse()
-		kit.quad(_thatch() if s > 0.0 else _dark(), p, uv)
-		kit.quad(_dark() if s > 0.0 else _thatch(), q, uq)
-		var deep: Array = (p if s > 0.0 else q).map(func(v: Vector3) -> Vector3: return v + Vector3(0, 0.12, 0))
-		snow.quad(Mats.snow(), deep, uv)
+		var down: Array = p.map(func(v: Vector3) -> Vector3: return v - out * 0.1)
+		if s < 0.0:
+			p.reverse()
+		else:
+			down.reverse()
+		kit.quad(_dark(), down, uv)
+		snow.quad(Mats.snow(), p.map(func(v: Vector3) -> Vector3: return v + Vector3(0, 0.2, 0)), uv)
+		for x: float in [-2.84, 2.84]:
+			kit.beam(Norse.timber(), Vector3(x, 4.02, 0), Vector3(x, 4.02, 0) + run * 1.03, 0.1, 0.34)
 	kit.beam(_dark(), Vector3(-3.0, 3.95, 0), Vector3(3.0, 3.95, 0), 0.22)
-	kit.box(_wood(), Transform3D(Basis(), Vector3(0, 1.1, -1.65)), Vector3(4.0, 2.4, 0.12))
+	kit.box(Norse.sheet("tar", Color(1.3, 1.2, 1.12)), Transform3D(Basis(), Vector3(0, 1.1, -1.65)), Vector3(4.0, 2.4, 0.12), 1, 1.0)
 	_solid(root, Vector3(4.0, 3, 0.3), Vector3(0, 1.2, -1.65))
-	var stone := Mats.textured("rock", Color.WHITE, 0.6, true)
-	kit.box(stone, Transform3D(Basis(), Vector3(-0.9, 0.35, -0.9)), Vector3(1.5, 0.95, 1.0))
-	kit.box(Mats.flat(Color(0.9, 0.2, 0.03), 1.0, 0.0, 1.0), Transform3D(Basis(), Vector3(-0.9, 0.83, -0.9)), Vector3(1.0, 0.04, 0.6))
+	_hearth(kit, Vector3(-0.9, 0, -0.9))
 	_solid(root, Vector3(1.5, 1.6, 1.0), Vector3(-0.9, 0.4, -0.9))
 	kit.tube(Mats.textured("bark"), [Vector3(0.8, -0.1, 0.3), Vector3(0.8, 0.55, 0.3)], [0.3, 0.27], 10)
 	kit.box(_iron(), Transform3D(Basis(), Vector3(0.8, 0.63, 0.3)), Vector3(0.24, 0.16, 0.2))
@@ -265,6 +188,32 @@ static func smithy() -> Node3D:
 	root.add_child(fire_light(Vector3(-0.9, 1.5, -0.6), 5.0, 1.6))
 	root.add_child(smoke(Vector3(-0.9, 1.2, -0.9), 0.5))
 	return root
+
+
+## Stone forge: a sooty trough of coals on a mortared base, bellows behind.
+static func _hearth(kit: MeshKit, at: Vector3) -> void:
+	var soot := Mats.textured("rock", Color(0.26, 0.24, 0.23), 0.6, true)
+	kit.box(Norse.sheet("stones"), Transform3D(Basis(), at + Vector3(0, 0.25, 0)), Vector3(1.5, 0.9, 1.0), 1, 1.0)
+	for s: float in [-1.0, 1.0]:
+		kit.tube(soot, [at + Vector3(-0.78, 0.76, s * 0.42), at + Vector3(0, 0.78, s * 0.46), at + Vector3(0.78, 0.76, s * 0.42)], [0.13, 0.15, 0.13], 7)
+		kit.tube(soot, [at + Vector3(s * 0.7, 0.76, -0.45), at + Vector3(s * 0.7, 0.76, 0.45)], [0.14, 0.14], 7)
+	kit.box(Mats.flat(Color(0.95, 0.24, 0.03), 1.0, 0.0, 1.4), Transform3D(Basis(), at + Vector3(0, 0.74, 0)), Vector3(1.1, 0.05, 0.64))
+	for i in 15:
+		var a := i * 2.4
+		var r := 0.09 + 0.026 * i
+		var p := at + Vector3(cos(a) * r * 1.25, 0.79, sin(a) * r * 0.68)
+		kit.box(Mats.flat(Color(0.05, 0.045, 0.045)), Transform3D(Basis.from_euler(Vector3(i * 1.3, a, i * 0.7)), p), Vector3(0.13, 0.07, 0.08))
+	# Bellows on their stand.
+	var b := at + Vector3(-1.02, 0.95, 0)
+	var hide := Norse.sheet("hide")
+	kit.tube(hide, [b + Vector3(0.36, -0.1, 0), b + Vector3(0.22, -0.06, 0), b + Vector3(0.05, 0, 0), b + Vector3(-0.14, 0.03, 0), b + Vector3(-0.34, 0.05, 0), b + Vector3(-0.36, 0.05, 0)], [0.05, 0.12, 0.25, 0.22, 0.30, 0.02], 10, 1.0)
+	for x: Array in [[0.05, 0.262, 0.0], [-0.33, 0.312, 0.05]]:
+		kit.tube(_iron(), [b + Vector3(x[0] - 0.02, x[2], 0), b + Vector3(x[0] + 0.02, x[2], 0)], [x[1], x[1]], 10)
+	kit.beam(Norse.timber(true), b + Vector3(-0.4, -1.0, 0), b + Vector3(-0.4, 0.42, 0), 0.11)
+	for y: float in [0.25, -0.1]:
+		kit.tube(Norse.timber(true), [b + Vector3(-0.4, y, 0), b + Vector3(-0.68, y, 0)], [0.035, 0.04], 6)
+	for s: float in [-1.0, 1.0]:
+		kit.beam(Norse.timber(true), b + Vector3(-0.4, -0.62, 0), b + Vector3(-0.1, -0.26, s * 0.2), 0.07)
 
 
 static func campfire() -> Node3D:

@@ -181,7 +181,7 @@ func _raise_house(root: Node3D, stage: int) -> void:
 		return
 	_terrain.tread(Rect2(4.4, 11.0, 8.6, 6.0), 0.55)
 	_terrain.tread(Rect2(1.6, 12.9, 3.6, 2.2), 0.85)
-	_stand(Structures.longhouse(7.0, 4.4) if stage == 3 else Yard.frame(7.0, 4.4, 2.0, stage), root, at, -PI * 0.5)
+	_stand(Structures.longhouse(7.0, 4.4, false, "daub") if stage == 3 else Yard.frame(7.0, 4.4, 2.0, stage), root, at, -PI * 0.5)
 	if stage == 3:
 		_stand(Structures.barrel(), root, _ground(Vector2(4.9, 16.2)))
 		_stand(Structures.crate(0.7), root, _ground(Vector2(5.1, 11.6)), 0.4)

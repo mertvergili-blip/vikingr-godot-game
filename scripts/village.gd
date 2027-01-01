@@ -18,12 +18,12 @@ func _ready() -> void:
 	_terrain = get_node(terrain_path)
 	_put(Structures.longhouse(15.0, 7.4, true), 0, -17, 0.0)
 	_put(Structures.longhouse(9.0, 5.0), -16, -5, 1.25)
-	_put(Structures.longhouse(8.5, 4.8), -12, 7.5, 2.1)
-	_put(Structures.longhouse(9.0, 5.0), 15, -9, -0.75)
+	_put(Structures.longhouse(8.5, 4.8, false, "daub"), -12, 7.5, 2.1)
+	_put(Structures.longhouse(9.0, 5.0, false, "log"), 15, -9, -0.75)
 	_put(Structures.longhouse(8.0, 4.6), -29, -17, 0.9)
 	# Ragnhild and Ulf to the north-west, Gunnar and Sigrid by the fields.
-	_put(Structures.longhouse(7.0, 4.4), -12.5, -17.5, 0.55)
-	_put(Structures.longhouse(7.0, 4.4), 23.5, 1.5, -1.9)
+	_put(Structures.longhouse(7.0, 4.4, false, "log"), -12.5, -17.5, 0.55)
+	_put(Structures.longhouse(7.0, 4.4, false, "daub"), 23.5, 1.5, -1.9)
 	_put(Structures.smithy(), 13.5, 3.0, -1.35)
 	_put(Structures.campfire(), 0, 0, 0.0)
 	for i in 4:

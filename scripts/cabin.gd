@@ -14,7 +14,7 @@ var _busy := false
 func _ready() -> void:
 	add_to_group("cabin")
 	_terrain = get_node("../Terrain")
-	var hut := Structures.longhouse(6.0, 4.4)
+	var hut := Structures.longhouse(6.0, 4.4, false, "log")
 	hut.position = _ground(AT) - Vector3.UP * 0.12
 	add_child(hut)
 	hut.add_child(Structures.smoke(Vector3(0, 4.4, 0), 0.6))
@@ -46,7 +46,7 @@ func _rack() -> Node3D:
 		kit.tube(wood, [Vector3(s, -0.2, 0), Vector3(s, 2.0, 0)], [0.05, 0.04], 6)
 	kit.tube(wood, [Vector3(-1.2, 1.85, 0), Vector3(1.2, 1.85, 0)], [0.035, 0.035], 6)
 	kit.tube(wood, [Vector3(-1.1, 0.45, 0), Vector3(1.1, 0.45, 0)], [0.03, 0.03], 6)
-	var hide := Mats.textured("cloth", Color(0.55, 0.38, 0.25))
+	var hide := Mats.textured("fur", Color(0.60, 0.42, 0.28))
 	kit.box(hide, Transform3D(Basis(), Vector3(-0.42, 1.15, 0)), Vector3(0.72, 1.2, 0.02))
 	kit.box(hide, Transform3D(Basis(), Vector3(0.48, 1.22, 0)), Vector3(0.6, 1.0, 0.02))
 	var n := Mats.instance(kit.commit())

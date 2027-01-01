@@ -180,7 +180,7 @@ func _build_ground() -> void:
 
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://assets/shaders/terrain.gdshader")
-	for t: String in ["grass", "dirt", "rock", "sand"]:
+	for t: String in ["grass", "dirt", "rock", "sand", "floor"]:
 		mat.set_shader_parameter(t + "_tex", Mats.tex(t + ".jpg"))
 	for t: String in ["grass", "dirt", "rock"]:
 		mat.set_shader_parameter(t + "_n", Mats.tex(t + "_n.jpg"))

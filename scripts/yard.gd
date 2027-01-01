@@ -101,12 +101,12 @@ static func hut() -> Node3D:
 	kit.box(Mats.textured("rock", Color.WHITE, 0.5, true), Transform3D(Basis(), Vector3(0, -0.2, 0)), Vector3(w * 2 + 0.3, 0.8, l * 2 + 0.3))
 	for s: float in [-1.0, 1.0]:
 		for r in 6:
-			kit.tube(Mats.textured("bark", Color(1.0, 0.86, 0.72)), [Vector3(s * w, 0.3 + r * 0.24, -l - 0.18), Vector3(s * w, 0.3 + r * 0.24, l + 0.18)], [0.135, 0.13], 7)
-			kit.tube(Mats.textured("bark", Color(0.95, 0.82, 0.68)), [Vector3(-w - 0.18, 0.42 + r * 0.24, -l), Vector3(w + 0.18, 0.42 + r * 0.24, -l)], [0.135, 0.13], 7)
+			Norse.timber_log(kit, Vector3(s * w, 0.3 + r * 0.24, -l - 0.18), Vector3(s * w, 0.3 + r * 0.24, l + 0.18), 0.135)
+			Norse.timber_log(kit, Vector3(-w - 0.18, 0.42 + r * 0.24, -l), Vector3(w + 0.18, 0.42 + r * 0.24, -l), 0.135)
 			if r == 5:
-				kit.tube(Mats.textured("bark"), [Vector3(-w - 0.18, 0.42 + r * 0.24, l), Vector3(w + 0.18, 0.42 + r * 0.24, l)], [0.135, 0.13], 7)
+				Norse.timber_log(kit, Vector3(-w - 0.18, 0.42 + r * 0.24, l), Vector3(w + 0.18, 0.42 + r * 0.24, l), 0.135)
 			else:
-				kit.tube(Mats.textured("bark"), [Vector3(s * 0.52, 0.42 + r * 0.24, l), Vector3(s * (w + 0.18), 0.42 + r * 0.24, l)], [0.135, 0.13], 7)
+				Norse.timber_log(kit, Vector3(s * 0.52, 0.42 + r * 0.24, l), Vector3(s * (w + 0.18), 0.42 + r * 0.24, l), 0.135)
 		for g in 4:
 			var y := 1.85 + g * 0.22
 			var half := w * (1.0 - (y - wall) / (ridge - wall)) + 0.06
@@ -121,12 +121,12 @@ static func hut() -> Node3D:
 		var at := Vector3(s * (w + 0.5) * 0.5, (ridge + wall - 0.34) * 0.5 + 0.1, 0)
 		for k in 3:
 			var t := (k - 1.0) * run.length() / 3.0
-			kit.box(Structures._thatch(), Transform3D(turn, at + turn * Vector3(s * t, 0.03 * (1 - k), 0)), Vector3(run.length() / 3.0 + 0.12, 0.2, l * 2 + 0.8 - k * 0.04), 0)
+			kit.box(Norse.sheet("straw"), Transform3D(turn * Basis(Vector3.BACK, s * 0.06), at + turn * Vector3(s * t, 0.03 * (1 - k), 0)), Vector3(run.length() / 3.0 + 0.12, 0.2, l * 2 + 0.8 - k * 0.04), 0, 1.0)
 		kit.box(Structures._dark(), Transform3D(turn, at - turn * Vector3(0, 0.13, 0)), Vector3(run.length(), 0.05, l * 2 + 0.6), 0)
 		snow.box(Mats.snow(), Transform3D(turn, at + turn * Vector3(0, 0.14, 0)), Vector3(run.length() + 0.05, 0.12, l * 2 + 0.84), 0)
 		for z: float in [-l - 0.42, l + 0.42]:
 			kit.beam(Structures._dark(), Vector3(s * (w + 0.52), wall - 0.3, z), Vector3(-s * 0.25, ridge + 0.42, z), 0.08, 0.16)
-	kit.tube(Structures._thatch(), [Vector3(0, ridge + 0.14, -l - 0.4), Vector3(0, ridge + 0.14, l + 0.4)], [0.17, 0.17], 8)
+	kit.tube(Norse.sheet("straw", Color(0.9, 0.84, 0.76)), [Vector3(0, ridge + 0.14, -l - 0.4), Vector3(0, ridge + 0.14, l + 0.4)], [0.17, 0.17], 8, 1.0)
 	root.add_child(Mats.instance(kit.commit()))
 	root.add_child(Mats.snow_cap(snow))
 	Structures._solid(root, Vector3(w * 2 + 0.5, 3.4, l * 2 + 0.4), Vector3(0, 1.4, 0))
@@ -179,7 +179,11 @@ static func nest() -> Node3D:
 	kit.box(Structures._wood(), Transform3D(Basis(), Vector3(0, 0.28, 0)), Vector3(1.48, 0.05, 0.62), 0)
 	kit.box(Structures._wood(), Transform3D(Basis(), Vector3(0, 0.48, -0.3)), Vector3(1.48, 0.42, 0.05), 0)
 	kit.box(Structures._wood(), Transform3D(Basis(), Vector3(0, 0.36, 0.3)), Vector3(1.48, 0.16, 0.05), 0)
-	kit.box(Structures._thatch(), Transform3D(Basis(Vector3.RIGHT, 0.36), Vector3(0, 1.2, 0)), Vector3(1.85, 0.12, 1.0), 0)
+	for s: float in [-1.0, 1.0]:
+		kit.box(Norse.sheet("wicker"), Transform3D(Basis(), Vector3(s * 0.77, 0.68, 0)), Vector3(0.05, 0.72, 0.6), 1, 1.0)
+	kit.box(Norse.sheet("wicker"), Transform3D(Basis(), Vector3(0, 0.82, -0.31)), Vector3(1.5, 0.62, 0.04), 1, 1.0)
+	kit.box(Norse.sheet("straw"), Transform3D(Basis(Vector3.RIGHT, 0.36), Vector3(0, 1.2, 0)), Vector3(1.85, 0.16, 1.0), 2, 1.0)
+	kit.tube(Norse.sheet("straw", Color(0.9, 0.84, 0.76)), [Vector3(-0.95, 1.42, -0.46), Vector3(0.95, 1.42, -0.46)], [0.09, 0.09], 7, 1.0)
 	var straw := Mats.textured("thatch", Color(1.35, 1.2, 0.8))
 	for s: float in [-1.0, 1.0]:
 		kit.tube(straw, [Vector3(s * 0.36, 0.3, 0), Vector3(s * 0.36, 0.42, 0), Vector3(s * 0.36, 0.43, 0), Vector3(s * 0.36, 0.36, 0)], [0.27, 0.27, 0.2, 0.02], 12)
