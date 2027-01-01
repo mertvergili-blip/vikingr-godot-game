@@ -45,6 +45,10 @@ const TREES := {
 		"trick": {"t": "Güzel. El sıkışalım. Elin terliyor, {name}. Heyecandan olmalı.", "c": [["Heyecandan.", "", {}]]},
 		"refuse": {"t": "Herkesin önünde mi? Bunu unutmayacağım. Geceleri kapını iyi kapat.", "c": [["Kapım açık, Steinar.", "", {}]]},
 	},
+	"steinar_duel": {
+		"start": {"t": "Herkes senden söz ediyor, {name}. Sözden sıkıldım. Dört fındık dalı, bir ip, iki silah. Halkadan çıkan kaybeder, düşen daha çok kaybeder.", "c": [
+			["Halkayı kurun. (Düello)", "", {"duel": true}], ["Bugün değil.", "later", {}]]},
+		"later": {"t": "Yarın da burada olacağım. Sen olur musun, bilmem.", "c": [["Görürüz.", "", {}]]}},
 	"stranger": {
 		"start": {"t": "...su... Lütfen. Gemimiz battı. Ben Kenneth. Denizciyim, savaşçı değil. Beni öldürecek misin?", "c": [
 			["Ona süt ver ve ateşin yanına götür", "help", {"milk": -1, "honor": 2, "fame": 5, "flag": "stranger_done", "also": "stranger_saved", "saga": "Kıyıda yarı ölü bir yabancı buldum. Ona süt ve ateş verdim. Adı Kenneth."}, {"milk": 1}],

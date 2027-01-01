@@ -22,6 +22,8 @@ var _rig := CharacterRig.new()
 ## Evening place at the fire as (x, z, yaw); unset for loners.
 @export var seat := Vector3.ZERO
 var _bark_wait := 2.0
+## While set, stands still and watches this spot (x, z).
+var watching := Vector2.INF
 
 
 func _ready() -> void:
@@ -39,6 +41,8 @@ func _ready() -> void:
 	cs.position.y = 0.9
 	body.add_child(cs)
 	body.sync_to_physics = false
+	# Solid to people, invisible to the camera arm.
+	body.collision_layer = 2
 	add_child(body)
 	prompt_text = "%s ile konuş" % npc_name
 	_pick_target()
@@ -54,6 +58,10 @@ func _pick_target() -> void:
 
 func _process(delta: float) -> void:
 	position.y = _terrain.get_height(position.x, position.z)
+	if watching.is_finite():
+		_turn(watching - Vector2(position.x, position.z), delta)
+		_rig.play("Idle")
+		return
 	_maybe_bark(delta)
 	if _talking:
 		var to := _listener.global_position - global_position

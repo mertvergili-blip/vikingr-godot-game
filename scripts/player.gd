@@ -59,6 +59,8 @@ var _reel := 0.0
 var _fallen := false
 var _shake := 0.0
 var _limit := WORLD_RADIUS
+## Duelling ring as (x, z, radius); nobody leaves it. Zero radius means none.
+var arena := Vector3.ZERO
 ## Out of the fight for good.
 var beaten := false
 ## One chance per raid to get back up.
@@ -76,8 +78,7 @@ var _rise_time := 0.0
 
 func _ready() -> void:
 	add_to_group("player")
-	if Journey.arriving == "england":
-		add_to_group("norse")
+	add_to_group("norse")
 	collision_mask |= 2
 	arm.collision_mask = 1
 	armed = Journey.arriving == "england"
@@ -127,6 +128,28 @@ func face(at: Vector3) -> void:
 	var d := at - global_position
 	if Vector2(d.x, d.z).length() > 0.05:
 		rig.global_rotation.y = atan2(-d.x, -d.z)
+
+
+## Draws the weapon for a duel inside `ring`, or puts it away again.
+func set_dueling(on: bool, ring := Vector3.ZERO) -> void:
+	stand()
+	_cancel_work()
+	armed = on
+	arena = ring
+	sneaking = false
+	beaten = false
+	_fallen = false
+	# A duel ends with the first fall.
+	_last_stand = false
+	_rise_time = 0.0
+	_reel = 0.0
+	_rolling = 0.0
+	_guarding = 0.0
+	_swing = -1.0
+	rig.guard = 0.0
+	stamina = 1.0
+	_bind_mouse()
+	dress()
 
 
 func is_alive() -> bool:
@@ -212,7 +235,7 @@ func _process(delta: float) -> void:
 		sneaking = not sneaking
 	if armed:
 		_fight(delta)
-	var target: Interactable = _work if _work else zone.get_best(-rig.global_basis.z)
+	var target: Interactable = _work if _work else (null if arena.z > 0.0 else zone.get_best(-rig.global_basis.z))
 	hud.set_prompt(target.prompt_text if target else "", target == null or target.can_interact())
 	hud.set_work(_work_t / _work.work_time if _work else -1.0)
 	hud.set_stamina(stamina)
@@ -496,6 +519,11 @@ func _physics_process(delta: float) -> void:
 	var r := Vector2(global_position.x, global_position.z)
 	if r.length() > _limit:
 		r = r.normalized() * _limit
+		global_position.x = r.x
+		global_position.z = r.y
+	if arena.z > 0.0:
+		var c := Vector2(arena.x, arena.y)
+		r = c + (Vector2(global_position.x, global_position.z) - c).limit_length(arena.z)
 		global_position.x = r.x
 		global_position.z = r.y
 	var ground: float = terrain.get_height(global_position.x, global_position.z)

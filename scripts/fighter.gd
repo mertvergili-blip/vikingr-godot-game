@@ -28,6 +28,8 @@ var rig := CharacterRig.new()
 
 ## A named champion: tougher, with a second wind and a charging blow.
 var champion := ""
+## Chance to catch the hero's blow on the shield and answer at once.
+var defence := 0.0
 ## Guard knocked aside; the next blow ends it.
 var broken := false
 var full_health := 46.0
@@ -331,6 +333,11 @@ func hit(amount: float, from: Node3D) -> void:
 		Sound.play_at("block", global_position, -6.0)
 		return
 	var by_hero := not from is Fighter
+	if by_hero and state == State.CHASE and not broken and randf() < defence:
+		Sound.play_at("block", global_position, -3.0)
+		_lunge = false
+		_start_swing(0.85)
+		return
 	if broken and by_hero:
 		amount = 60.0 if champion != "" else 999.0
 	elif champion != "" and not by_hero:

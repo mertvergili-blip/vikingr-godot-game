@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://scripts/audur_npc.gd" id="audur"]
 [ext_resource type="Script" path="res://scripts/freydis_npc.gd" id="freydis"]
 [ext_resource type="Script" path="res://scripts/steinar_npc.gd" id="steinar"]
+[ext_resource type="Script" path="res://scripts/duel.gd" id="duel"]
 
 [ext_resource type="Script" path="res://scripts/life.gd" id="life"]
 [ext_resource type="Script" path="res://scripts/weather.gd" id="weather"]
@@ -167,6 +168,9 @@ position = Vector3(0.6, 2, 7.5)
 [node name="Life" type="Node3D" parent="."]
 script = ExtResource("life")
 terrain_path = NodePath("../Terrain")
+
+[node name="Duel" type="Node3D" parent="."]
+script = ExtResource("duel")
 
 [node name="Weather" type="Node3D" parent="."]
 script = ExtResource("weather")

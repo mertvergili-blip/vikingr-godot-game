@@ -34,7 +34,17 @@ func pending(who: String) -> String:
 				return "steinar_meet"
 			if Fame.player_fame >= 40 and not h.has("steinar_offer"):
 				return "steinar_offer"
+			if duel_open():
+				return "steinar_duel"
 	return ""
+
+
+## Steinar accepts one challenge a day, in daylight, from a proven warrior.
+func duel_open() -> bool:
+	var h := Hero
+	return h.has("met_steinar") and h.has("steinar_offer") and not h.has("duel_won") \
+		and Fame.player_fame >= Fame.threshold("Savaşçı") and int(h.flags.get("duel_day", -1)) != GameClock.day \
+		and GameClock.time_of_day > 0.27 and GameClock.time_of_day < 0.72
 
 
 ## Loose threads, as short lines for the interface.
@@ -52,6 +62,8 @@ func rumors() -> Array[String]:
 		out.append("Auður'a dön")
 	if h.has("ring_found") and not h.has("ring_returned"):
 		out.append("Torvald'ın halkasını Björn'e götür")
+	if duel_open():
+		out.append("Steinar'a meydan okuyabilirsin")
 	return out
 
 
@@ -97,6 +109,7 @@ func apply(e: Dictionary) -> void:
 			"sword": Hero.sword = true
 			"health": Hero.health = maxf(Hero.health + v, 10.0)
 			"loot": Journey.add_loot(v)
+			"duel": get_tree().call_group.call_deferred("duel", "begin")
 			"sail": Journey.set_sail.call_deferred()
 			_: Inventory.add(key, v)
 	Hero.changed.emit()

@@ -339,6 +339,12 @@ func set_mission(title: String, rows: Array) -> void:
 	UI.clickthrough(_quest_rows)
 
 
+func end_mission() -> void:
+	_mission = false
+	_mission_goal = null
+	_refresh_quest()
+
+
 func set_goal(target: Node3D, text: String) -> void:
 	_mission_goal = target
 	_mission_text = text
