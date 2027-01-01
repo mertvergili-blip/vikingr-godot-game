@@ -134,7 +134,7 @@ static func heart(who: String) -> float:
 		"Steinar":
 			return -99.0
 		"Halvard":
-			sum += 6.0
+			sum += 8.0
 		"Bjorn":
 			sum += 10.0 if Hero.has("ring_returned") else 0.0
 		"Audur":
