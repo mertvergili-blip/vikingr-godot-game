@@ -2,7 +2,7 @@ extends "res://scripts/npc.gd"
 
 ## Smith and trader: buys goods for gold, sells better tools.
 
-const PRICES := {"wood": 1, "wheat": 2, "fish": 3, "milk": 4, "egg": 3, "wool": 5, "meat": 4, "hide": 9}
+const PRICES := {"wood": 1, "wheat": 2, "fish": 3, "milk": 4, "egg": 3, "wool": 5, "meat": 4, "hide": 9, "iron": 3}
 ## [name, effect, gold] per level.
 const TOOLS := {
 	"axe": [["Keskin balta", "Ağaçlar 4 yerine 3 vuruşta devrilir", 30], ["Usta baltası", "2 vuruş yeter, her ağaçtan 2 fazla odun", 80]],
@@ -35,13 +35,10 @@ func services() -> Array:
 		if level < TOOLS[tool].size():
 			var t: Array = TOOLS[tool][level]
 			rows.append({"icon": TOOL_ICONS[tool], "title": t[0], "detail": t[1], "buttons": [["%d altın" % _price(t[2]), Inventory.get_amount("gold") >= _price(t[2]), _buy.bind(tool, t)]]})
-	if not Hero.shield:
-		var known: bool = Fame.player_fame >= 50
-		rows.append({"icon": "wood", "title": "Yuvarlak kalkan", "detail": "Akında darbeleri karşılar" if known else "Önce Savaşçı ol (50 şöhret)", "buttons": [["%d altın" % _price(60), known and Inventory.get_amount("gold") >= _price(60), _arm.bind("shield", _price(60), "Kalkan")]]})
 	if not Hero.sword:
 		var worthy: bool = Fame.player_fame >= 120
-		rows.append({"icon": "gold", "title": "Kılıç", "detail": "Baltadan yarı yarıya güçlü vurur" if worthy else "Önce Reis Adayı ol (120 şöhret)", "buttons": [["%d altın" % _price(120), worthy and Inventory.get_amount("gold") >= _price(120), _arm.bind("sword", _price(120), "Kılıç")]]})
-	return Folk.rows(self) + rows
+		rows.append({"icon": "gold", "title": "Kılıç", "detail": "Hafif ve keskin. 26 vuruş gücü" if worthy else "Önce Reis Adayı ol (120 şöhret)", "buttons": [["%d altın" % _price(120), worthy and Inventory.get_amount("gold") >= _price(120), _arm.bind("sword", _price(120), "Kılıç")]]})
+	return Forge.rows(self) + Folk.rows(self) + rows
 
 
 func _arm(what: String, price: int, label: String) -> void:
@@ -49,6 +46,8 @@ func _arm(what: String, price: int, label: String) -> void:
 		return
 	Inventory.add("gold", -price)
 	Hero.set(what, true)
+	if what == "sword":
+		Hero.flags["wield"] = "sword"
 	Hero.write("Björn bana bir %s dövdü." % label.to_lower())
 	Sound.play("anvil", -8.0)
 	hud(self).toast("%s artık senin" % label)

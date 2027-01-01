@@ -113,8 +113,10 @@ func _bag() -> void:
 		var level: int = Perks.tools[t]
 		if TOOL_NAMES[t][level] != "":
 			gear.append(TOOL_NAMES[t][level])
+	if Forge.axe() != "":
+		gear.append(Forge.weapon_name())
 	if Hero.shield:
-		gear.append("Yuvarlak kalkan")
+		gear.append("%s kalkan%s" % [Forge.COLORS[Hero.flags.get("shield_color", "red")][0], ", demir çemberli" if Forge.rimmed() else ""])
 	if Hero.sword:
 		gear.append("Kılıç")
 	if Hero.bow:
@@ -123,6 +125,12 @@ func _bag() -> void:
 		gear.append("Torvald'ın gümüş halkası")
 	_body.add_child(UI.divider(660))
 	_body.add_child(_wrapped("Üzerinde: " + ", ".join(gear), 20))
+	if Hero.sword:
+		var b := UI.small_button("Dövüşte: %s. Değiştir" % ("kılıç" if Forge.wields_sword() else Forge.weapon_name().to_lower()), 420)
+		b.pressed.connect(func() -> void:
+			Forge.swap()
+			_refresh.call_deferred())
+		_body.add_child(b)
 
 
 func _hunger() -> String:

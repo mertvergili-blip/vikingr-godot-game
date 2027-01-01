@@ -18,6 +18,8 @@ const PEOPLE := {
 	"Torstein": {"n": "Torstein", "age": 66, "like": "milk", "make": "fish"},
 	"Ragnhild": {"n": "Ragnhild", "age": 42, "like": "wool", "make": "wool"},
 	"Ulf": {"n": "Ulf", "age": 11, "like": "milk", "make": "wood"},
+	"Tove": {"n": "Tove", "age": 10, "like": "egg", "make": "wool", "small": true},
+	"Leif": {"n": "Leif", "age": 12, "like": "fish", "make": "wood", "small": true},
 	"Gunnar": {"n": "Gunnar", "age": 35, "like": "wheat", "make": "wood"},
 	"Sigrid": {"n": "Sigrid", "age": 31, "like": "wheat", "make": "wheat"},
 	"Kenneth": {"n": "Kenneth", "age": 27, "like": "fish", "make": "fish", "guest": true},
@@ -61,6 +63,7 @@ const DEEDS := {
 	"built_house": {"own": "Köye kendi ellerinle bir ev yaptın", "heard": "", "who": {"Halvard": 5, "Bjorn": 3, "Ragnhild": 3, "Sigrid": 2, "Steinar": -2}, "spread": 0},
 	"built_dock": {"own": "İskeleyi derin suya uzattın", "heard": "", "who": {"Torstein": 7, "Freydis": 4, "Halvard": 2}, "spread": 0},
 	"home_given": {"own": "Başımızın üstündeki çatıyı sen kurdun", "heard": "", "who": {"Toke": 8, "Dalla": 8}, "spread": 0},
+	"taught": {"own": "Bana balta tutmayı gösterdin", "heard": "{o} ile talim yapmışsın", "who": {}, "self": 3, "spread": 1},
 	"met": {"own": "Halimi hatırımı sordun", "heard": "", "who": {}, "self": 1, "spread": 0},
 }
 const FLAGS := {"ring_returned": "ring", "stranger_saved": "stranger_saved", "stranger_sold": "stranger_sold", "monk_spared": "monk_spared",
@@ -357,7 +360,8 @@ func _heal(who: String) -> void:
 # --- The store ----------------------------------------------------------
 
 func mouths() -> int:
-	return everyone().size()
+	# The little ones eat from their parents' bowl.
+	return everyone().filter(func(w: String) -> bool: return not PEOPLE[w].has("small")).size()
 
 
 ## Food and wood a whole winter asks for.

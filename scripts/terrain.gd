@@ -16,6 +16,7 @@ const PATHS := [
 	[Vector2(0, 1), Vector2(12, 1), 1.5], [Vector2(12, 1), Vector2(19, 9), 1.2],
 	[Vector2(-4, 4), Vector2(-14, 12), 1.2], [Vector2(-13, -3), Vector2(-26, -12), 1.1],
 	[Vector2(12, 1), Vector2(28, -10), 1.0], [Vector2(28, -10), Vector2(28, -10), 4.5],
+	[Vector2(12.6, 21.0), Vector2(15.4, 21.0), 3.4],
 ]
 
 var _noise := FastNoiseLite.new()

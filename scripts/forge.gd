@@ -1,0 +1,366 @@
+class_name Forge
+extends Node3D
+
+## Iron and what the smith makes of it. Ore lies in rusty pools in the woods
+## and comes back after two days; an order left with Björn is done next day.
+
+const POOLS := [Vector2(-22, -27), Vector2(13, -29), Vector2(44, -14), Vector2(-46, 12)]
+const REFILL := 2
+const DIG := 2
+## good -> [name, what it does, costs, fame it takes]
+const WORK := {
+	"bearded": ["Sakallı balta", "+5 vuruş gücü", {"iron": 4, "wood": 3, "gold": 15}, 0],
+	"broad": ["Geniş balta", "+10 vuruş, daha uzağa yetişir ama daha çok yorar", {"iron": 8, "wood": 4, "hide": 2, "gold": 40}, 50],
+	"shield": ["Yuvarlak kalkan", "Darbeleri karşılar", {"wood": 6, "iron": 2, "hide": 1, "gold": 20}, 50],
+	"rim": ["Kalkana demir çember", "Karşılanan darbe neredeyse hiç işlemez", {"iron": 4, "gold": 15}, 50],
+}
+const COLORS := {"red": ["Kırmızı", Color(1.5, 0.45, 0.35)], "blue": ["Mavi", Color(0.45, 1.05, 2.3)], "black": ["Siyah", Color(0.30, 0.29, 0.31)]}
+const AXES := {"": [17.0, 0.0, 1.0], "bearded": [22.0, 0.0, 1.0], "broad": [27.0, 0.3, 1.25]}
+
+var _terrain: Node
+var _pools: Array = []
+var _tick := 1.0
+
+
+func _ready() -> void:
+	add_to_group("forge")
+	_terrain = get_node("../Terrain")
+	_lay_pools.call_deferred()
+
+
+func _ground(p: Vector2) -> Vector3:
+	return Vector3(p.x, _terrain.get_height(p.x, p.y), p.y)
+
+
+func _lay_pools() -> void:
+	# Trees are solid only after the first physics frames.
+	for i in 3:
+		await get_tree().physics_frame
+	for i in POOLS.size():
+		var at := _free_spot(POOLS[i])
+		var pool := Node3D.new()
+		add_child(pool)
+		pool.global_position = _ground(at)
+		pool.add_child(Mats.instance(_water(at, i), false))
+		pool.add_child(Mats.instance(_reeds(at, i)))
+		var ore := Mats.instance(_lumps(at, i))
+		pool.add_child(ore)
+		var p := InteractPoint.create("Demir çıkar", 1.5, _dig.bind(i), 2.4, "PickUp_Table")
+		p.work_sound = "dig"
+		p.available = func() -> bool: return fresh(i)
+		pool.add_child(p)
+		_pools.append([pool, ore, p])
+
+
+## Open, fairly level ground near `p`, clear of trees, stones and targets.
+func _free_spot(p: Vector2) -> Vector2:
+	var ball := SphereShape3D.new()
+	ball.radius = 2.4
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.collision_mask = 1
+	q.exclude = [(_terrain as CollisionObject3D).get_rid()]
+	for i in 60:
+		var at := p + Vector2.from_angle(i * 2.4) * sqrt(float(i)) * 1.5
+		q.transform.origin = _ground(at) + Vector3.UP
+		if _terrain.slope(at.x, at.y) < 0.16 and _terrain.get_height(at.x, at.y) > 1.1 and get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			return at
+	return p
+
+
+func _rel(at: Vector2, x: float, z: float, up: float) -> Vector3:
+	return Vector3(x, _terrain.get_height(at.x + x, at.y + z) - _terrain.get_height(at.x, at.y) + up, z)
+
+
+func _edge(i: int, a: float) -> float:
+	return 1.25 + 0.28 * sin(a * 2.0 + i) + 0.16 * sin(a * 5.0 + i * 2.0)
+
+
+## A still, rusty puddle whose wet mud fades out into the grass.
+func _water(at: Vector2, i: int) -> ArrayMesh:
+	var mud := StandardMaterial3D.new()
+	mud.albedo_texture = Mats.tex("dirt.jpg")
+	mud.vertex_color_use_as_albedo = true
+	mud.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mud.roughness = 1.0
+	mud.metallic_specular = 0.05
+	var wet := StandardMaterial3D.new()
+	wet.vertex_color_use_as_albedo = true
+	wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wet.roughness = 0.22
+	wet.metallic_specular = 0.35
+	wet.render_priority = 1
+	var soil := Color(0.55, 0.27, 0.14)
+	var rust := Color(0.19, 0.06, 0.018)
+	var mesh := ArrayMesh.new()
+	# Rings as [share of the radius, height, colour].
+	for layer: Array in [
+		[mud, [[0.75, 0.035, soil], [1.12, 0.035, soil], [1.32, 0.030, Color(soil, 0.75)], [1.75, 0.025, Color(soil, 0.0)]]],
+		[wet, [[0.0, 0.050, Color(0.06, 0.022, 0.010)], [0.55, 0.050, Color(0.10, 0.034, 0.012)], [0.90, 0.050, rust], [1.06, 0.045, Color(0.32, 0.11, 0.03, 0.0)]]]]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_normal(Vector3.UP)
+		var n := 40
+		for r in layer[1].size() - 1:
+			for k in n:
+				var c: Array = []
+				for e: Array in [[k, r], [k + 1, r], [k + 1, r + 1], [k, r + 1]]:
+					var a: float = TAU * e[0] / n
+					var ring: Array = layer[1][e[1]]
+					# The fading rim wanders more than the water does.
+					var far: float = _edge(i, a) * ring[0] * (1.0 + 0.10 * sin(a * 9.0 + i) * smoothstep(1.0, 1.7, ring[0]))
+					c.append([_rel(at, cos(a) * far, sin(a) * far, ring[1]), ring[2]])
+				for v: int in [0, 2, 1, 0, 3, 2]:
+					st.set_color(c[v][1])
+					st.set_uv(Vector2(c[v][0].x, c[v][0].z) * 0.5)
+					st.add_vertex(c[v][0])
+		st.set_material(layer[0])
+		st.commit(mesh)
+	return mesh
+
+
+## Dead rushes round the water: from afar they are what gives the pool away.
+func _reeds(at: Vector2, i: int) -> ArrayMesh:
+	var kit := MeshKit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90 + i
+	for clump in 7:
+		var a := rng.randf() * TAU
+		for k in 9:
+			var b := a + rng.randf_range(-0.16, 0.16)
+			var r := _edge(i, b) * rng.randf_range(0.98, 1.22)
+			var foot := _rel(at, cos(b) * r, sin(b) * r, -0.03)
+			var tall := rng.randf_range(0.45, 0.95)
+			var lean := Vector3(rng.randf_range(-0.22, 0.22), 0, rng.randf_range(-0.22, 0.22))
+			var tone: Color = [Color(0.42, 0.33, 0.15), Color(0.33, 0.29, 0.12), Color(0.52, 0.41, 0.20)][k % 3]
+			kit.tube(Mats.flat(tone), [foot, foot + lean * 0.3 + Vector3.UP * tall * 0.55, foot + lean + Vector3.UP * tall], [0.008, 0.006, 0.001], 4)
+			if k % 4 == 0:
+				var top := foot + lean * 0.8 + Vector3.UP * tall * 0.86
+				kit.tube(Mats.flat(Color(0.20, 0.10, 0.045)), [top, top + Vector3.UP * 0.01, top + Vector3.UP * 0.10, top + Vector3.UP * 0.115], [0.004, 0.017, 0.016, 0.003], 6)
+	return kit.commit()
+
+
+## Nodules of ore along the edge.
+func _lumps(at: Vector2, i: int) -> ArrayMesh:
+	var kit := MeshKit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 40 + i
+	var rust := Mats.textured("rock", Color(1.05, 0.48, 0.25), 1.5, true)
+	for k in 11:
+		var a := rng.randf() * TAU
+		var r := _edge(i, a) * rng.randf_range(0.55, 1.1)
+		var s := rng.randf_range(0.07, 0.17)
+		var c := _rel(at, cos(a) * r, sin(a) * r, 0.0)
+		kit.tube(rust, [c + Vector3(0, -0.05, 0), c + Vector3(0.01, s * 0.35, 0), c + Vector3(-0.01, s * 0.8, 0.01), c + Vector3(0, s, 0)], [s * 1.1, s * 1.2, s * 0.75, 0.01], 7)
+	return kit.commit()
+
+
+static func fresh(i: int) -> bool:
+	return GameClock.day - int(Hero.flags.get("bog_%d" % i, -9)) >= REFILL
+
+
+func _dig(i: int) -> void:
+	if not fresh(i):
+		return
+	Hero.flags["bog_%d" % i] = GameClock.day
+	(_pools[i][2] as InteractPoint).gain("iron", DIG)
+	if not Hero.has("iron_found"):
+		Hero.flags["iron_found"] = true
+		Interactable.hud(self).toast("Bataklık demiri. Björn bundan balta döver")
+	_show_ore()
+	SaveGame.request()
+
+
+func _show_ore() -> void:
+	for i in _pools.size():
+		_pools[i][1].visible = fresh(i)
+
+
+func _process(delta: float) -> void:
+	_tick -= delta
+	if _tick <= 0.0:
+		_tick = 1.0
+		_show_ore()
+
+
+static func rumors() -> Array[String]:
+	var out: Array[String] = []
+	if ready():
+		out.append("Björn'ün örsünde işin hazır")
+	elif Hero.has("iron_seek") and range(POOLS.size()).any(fresh):
+		out.append("Ormanda pas renkli sularda demir ara")
+	return out
+
+
+## The nearest pool worth digging, once the smith has said what to look for.
+func goal() -> Array:
+	if ready():
+		return [get_node_or_null("../Bjorn"), "Siparişin hazır"]
+	if not Hero.has("iron_seek") or _pools.is_empty():
+		return []
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	var best: Node3D = null
+	for i in _pools.size():
+		if fresh(i) and (best == null or _pools[i][0].global_position.distance_to(hero.global_position) < best.global_position.distance_to(hero.global_position)):
+			best = _pools[i][0]
+	return [best, "Bataklık demiri"] if best else []
+
+
+# --- Orders -------------------------------------------------------------
+
+static func ready() -> bool:
+	return Hero.flags.get("order", "") != "" and GameClock.day > int(Hero.flags.get("order_day", 0))
+
+
+static func axe() -> String:
+	return Hero.flags.get("axe", "")
+
+
+static func wields_sword() -> bool:
+	return Hero.sword and Hero.flags.get("wield", "sword") == "sword"
+
+
+static func shield_color() -> Color:
+	return COLORS[Hero.flags.get("shield_color", "red")][1]
+
+
+static func rimmed() -> bool:
+	return Hero.has("shield_rim")
+
+
+static func strength() -> float:
+	return 26.0 if wields_sword() else AXES[axe()][0]
+
+
+static func reach() -> float:
+	return 0.0 if wields_sword() else AXES[axe()][1]
+
+
+static func toil() -> float:
+	return 1.0 if wields_sword() else AXES[axe()][2]
+
+
+static func weapon_name() -> String:
+	return WORK[axe()][0] if axe() != "" else "Babanın baltası"
+
+
+static func swap() -> void:
+	Hero.flags["wield"] = "axe" if wields_sword() else "sword"
+	Sound.play("clang0", -12.0)
+	Hero.changed.emit()
+	SaveGame.request()
+
+
+static func _wanted(what: String) -> bool:
+	match what:
+		"bearded": return axe() == ""
+		"broad": return axe() != "broad"
+		"shield": return not Hero.shield
+		"rim": return Hero.shield and not rimmed()
+	return false
+
+
+static func _can(what: String, smith: Node) -> bool:
+	var cost: Dictionary = WORK[what][2]
+	return cost.keys().all(func(r: String) -> bool: return Inventory.get_amount(r) >= (smith._price(cost[r]) if r == "gold" else cost[r]))
+
+
+## Rows for Björn's window.
+static func rows(smith: Node) -> Array:
+	var out: Array = []
+	var hud := Interactable.hud(smith)
+	var order: String = Hero.flags.get("order", "")
+	if order != "":
+		out.append({"icon": "iron", "title": WORK[order][0], "detail": "İşin bitti. Kenarı hâlâ ılık." if ready() else "Örsün üstünde. Yarın hazır.",
+			"buttons": [["Al", ready(), take.bind(smith)]]})
+	else:
+		for what: String in WORK:
+			if not _wanted(what):
+				continue
+			var w: Array = WORK[what]
+			var cost: Dictionary = w[2]
+			var parts: Array = []
+			for r: String in cost:
+				parts.append("%d %s" % [smith._price(cost[r]) if r == "gold" else cost[r], hud.NAMES[r].to_lower()])
+			var known: bool = Fame.player_fame >= w[3]
+			var able := known and _can(what, smith)
+			var buttons: Array = [["Sipariş", able, place.bind(what, "", smith)]]
+			if what == "shield":
+				buttons = COLORS.keys().map(func(c: String) -> Array: return [COLORS[c][0], able, place.bind(what, c, smith)])
+			out.append({"icon": "iron" if what != "shield" else "wood", "title": w[0], "detail": "%s\n%s" % [w[1], ", ".join(parts)] if known else "Önce Savaşçı ol (%d şöhret)" % w[3], "buttons": buttons})
+	if Hero.shield:
+		var now: String = Hero.flags.get("shield_color", "red")
+		var others: Array = COLORS.keys().filter(func(c: String) -> bool: return c != now)
+		out.append({"icon": "wood", "title": "Kalkanı boyat", "detail": "5 altın, hemen kurur", "buttons": others.map(func(c: String) -> Array: return [COLORS[c][0], Inventory.get_amount("gold") >= 5, paint.bind(c)])})
+	if order == "" and WORK.keys().any(_wanted):
+		var price: int = smith._price(6)
+		out.append({"icon": "iron", "title": "Demir  ×%d" % Inventory.get_amount("iron"), "detail": "Ormanda, pas renkli suların kıyısında bedava",
+			"buttons": [["Yerini göster" if not Hero.has("iron_seek") else "İşareti sil", true, seek], ["%d altın" % price, Inventory.get_amount("gold") >= price, _buy.bind(price)]]})
+	return out
+
+
+static func seek() -> void:
+	if Hero.has("iron_seek"):
+		Hero.flags.erase("iron_seek")
+	else:
+		Hero.flags["iron_seek"] = true
+	SaveGame.request()
+
+
+static func _buy(price: int) -> void:
+	if Inventory.get_amount("gold") < price:
+		return
+	Inventory.add("gold", -price)
+	Inventory.add("iron", 1)
+	Sound.play("coin", -6.0)
+
+
+static func place(what: String, color: String, smith: Node) -> void:
+	if Hero.flags.get("order", "") != "" or not _can(what, smith):
+		return
+	var cost: Dictionary = WORK[what][2]
+	for r: String in cost:
+		Inventory.add(r, -(smith._price(cost[r]) if r == "gold" else cost[r]))
+	Hero.flags["order"] = what
+	Hero.flags["order_day"] = GameClock.day
+	if color != "":
+		Hero.flags["order_color"] = color
+	Sound.play("anvil", -6.0)
+	Interactable.hud(smith).toast("Björn işe koyuldu. Yarın gel, al")
+	SaveGame.request()
+
+
+static func _dress() -> void:
+	(Engine.get_main_loop() as SceneTree).get_first_node_in_group("player").dress()
+	Hero.changed.emit()
+	SaveGame.request()
+
+
+static func take(smith: Node) -> void:
+	if not ready():
+		return
+	var what: String = Hero.flags["order"]
+	Hero.flags.erase("order")
+	match what:
+		"bearded", "broad":
+			Hero.flags["axe"] = what
+			Hero.flags["wield"] = "axe"
+		"shield":
+			Hero.shield = true
+			Hero.flags["shield_color"] = Hero.flags.get("order_color", "red")
+		"rim":
+			Hero.flags["shield_rim"] = true
+	Sound.play("anvil", -6.0)
+	Hero.write({"bearded": "Björn bana sakallı bir balta dövdü. Çengeli kalkan kenarına göre bükülmüş.", "broad": "Geniş baltayı iki elimle kaldırdım. Björn gülmedi, demek ki iyi kaldırdım.",
+		"shield": "Kendi kalkanım oldu. Boyası daha kokuyor.", "rim": "Kalkanımın kenarına demir geçti. Artık kılıç dişlemez."}[what])
+	Interactable.hud(smith).banner(WORK[what][0], "Artık senin")
+	_dress()
+
+
+static func paint(color: String) -> void:
+	if Inventory.get_amount("gold") < 5:
+		return
+	Inventory.add("gold", -5)
+	Hero.flags["shield_color"] = color
+	Sound.play("gain", -8.0)
+	_dress()

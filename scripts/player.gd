@@ -62,6 +62,8 @@ var _await_release := false
 ## On a raid: weapon drawn, clicks strike instead of using things.
 var armed := false
 var sneaking := false
+## Practising on the straw men: weapon out, no enemy about.
+var drill := false
 var seated := false
 var _sword: Node3D
 var _shield: Node3D
@@ -157,7 +159,7 @@ func _bind_mouse() -> void:
 func dress() -> void:
 	rig.setup(Hero.outfit())
 	rig.scale = Hero.build()
-	_axe = CharacterRig.make_axe()
+	_axe = CharacterRig.make_axe(Forge.axe())
 	rig.hold("hand_r", _axe)
 	_sword = CharacterRig.make_sword()
 	rig.hold("hand_r", _sword)
@@ -165,7 +167,7 @@ func dress() -> void:
 	rig.hold("hand_r", _knife)
 	_shield = null
 	if Hero.shield:
-		_shield = CharacterRig.make_shield(Color(1.5, 0.45, 0.35))
+		_shield = CharacterRig.make_shield(Forge.shield_color(), Forge.rimmed())
 		rig.hold_shield(_shield)
 	if Hero.bow:
 		rig.give_bow()
@@ -174,8 +176,8 @@ func dress() -> void:
 
 
 func _show_weapon(on: bool) -> void:
-	_axe.visible = on and not (armed and Hero.sword)
-	_sword.visible = on and armed and Hero.sword
+	_axe.visible = on and not (armed and Forge.wields_sword())
+	_sword.visible = on and armed and Forge.wields_sword()
 	_knife.visible = false
 	if _shield:
 		_shield.visible = on and armed
@@ -191,7 +193,9 @@ func _sense_danger(delta: float) -> void:
 	for f: Node3D in _foes():
 		if f.is_alive() and f.global_position.distance_to(global_position) < 24.0 and (f.angry() if f is Predator else f.state != Fighter.State.POST):
 			near = true
-	_calm = 0.0 if near else _calm + 0.3
+	_calm = 0.0 if near or drill else _calm + 0.3
+	if drill and armed:
+		Sound.battle = near
 	if near and not armed:
 		_arm(true)
 	elif armed and not near and _calm > 3.5 and _pull < 0.0 and _swing < 0.0 and not _fallen:
@@ -206,11 +210,26 @@ func _arm(on: bool) -> void:
 	_queued = false
 	_guarding = 0.0
 	rig.guard = 0.0
-	Sound.battle = on
+	Sound.battle = on and not drill
 	_bind_mouse()
 	_show_weapon(on)
 	Sound.play("clang0", -16.0)
 	Hero.changed.emit()
+
+
+func set_drill(on: bool) -> void:
+	drill = on
+	if on != armed:
+		_arm(on)
+	_calm = 0.0
+
+
+## Whatever a blow can land on.
+func _marks() -> Array:
+	var all := _foes()
+	if drill:
+		all.append_array(get_tree().get_nodes_in_group("dummy"))
+	return all
 
 
 func _foes() -> Array:
@@ -808,7 +827,7 @@ func _start_swing() -> void:
 	_charge = 0.0
 	_struck = false
 	sneaking = false
-	stamina = maxf(stamina - BLOWS[strike][1], 0.0)
+	stamina = maxf(stamina - BLOWS[strike][1] * Forge.toil(), 0.0)
 	rig.cut_t = 0.0
 	rig.cut = strike if strike in ["side", "back", "low"] else ""
 	if rig.cut != "":
@@ -852,7 +871,7 @@ func _start_roll() -> void:
 func _nearest_foe(reach: float) -> Node3D:
 	var best: Node3D = null
 	var best_score := INF
-	for f: Node3D in _foes():
+	for f: Node3D in _marks():
 		var to := f.global_position - global_position
 		if not f.is_alive() or _gap(f) > reach or (f is Predator and not f.angry()):
 			continue
@@ -865,7 +884,7 @@ func _nearest_foe(reach: float) -> Node3D:
 
 func _land_blow() -> void:
 	var blow: Array = BLOWS[strike]
-	var power: float = ((26.0 if Hero.sword else 17.0) + Hero.might * 1.5) * Perks.damage() * blow[0] * (2.2 if _heavy else 1.0)
+	var power: float = (Forge.strength() + Hero.might * 1.5) * Perks.damage() * blow[0] * (2.2 if _heavy else 1.0)
 	crushing = _heavy
 	struck_out.emit(strike, _heavy)
 	var mark: Node3D = null
@@ -873,9 +892,9 @@ func _land_blow() -> void:
 		# One foe, on either side, and the speed of the horse behind the blow.
 		mark = _nearest_foe(REACH + 0.7)
 		power *= 1.0 + Vector2(velocity.x, velocity.z).length() * 0.05
-	for f: Node3D in _foes():
+	for f: Node3D in _marks():
 		var to := (f.global_position - global_position) * Vector3(1, 0, 1)
-		if f == mark or (not mount and f.is_alive() and _gap(f) < REACH and to.normalized().dot(-rig.global_basis.z.normalized()) > blow[2]):
+		if f == mark or (not mount and f.is_alive() and _gap(f) < REACH + Forge.reach() and to.normalized().dot(-rig.global_basis.z.normalized()) > blow[2]):
 			var final: bool = f.broken
 			f.hit(power, self)
 			if blow[3] > 0.0 and f is Fighter and f.is_alive() and not f.broken and not f.just_blocked and (f.champion == "" or f.state != Fighter.State.SWING):
@@ -921,8 +940,8 @@ func hit(amount: float, from: Node3D) -> void:
 			shake(0.6)
 			return
 		Sound.play("block" if _shield else "clang0", -5.0)
-		stamina = maxf(stamina - (0.16 if _shield else 0.28), 0.0)
-		amount *= 0.12 if _shield else 0.5
+		stamina = maxf(stamina - ((0.09 if Forge.rimmed() else 0.16) if _shield else 0.28), 0.0)
+		amount *= (0.04 if Forge.rimmed() else 0.12) if _shield else 0.5
 		shake(0.4)
 	elif mount:
 		# Each blow loosens the seat; a great one, or one too many, unhorses.

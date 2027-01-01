@@ -142,6 +142,7 @@ func _open_chest(i: int, box: Node3D) -> void:
 	Sound.play("coin", -4.0)
 	box.create_tween().tween_property(box.get_node("Lid"), "rotation:x", -1.7, 0.5).set_trans(Tween.TRANS_BACK)
 	Interactable.hud(self).pop_gain("gold", gold, box.global_position + Vector3.UP)
+	Inventory.add("iron", 2)
 	if i == 4 and not Hero.has("ring_found"):
 		Hero.flags["ring_found"] = true
 		Hero.write("Mezarlıktaki sandıkta gümüş bir halka buldum. İçinde çocuk eliyle kazınmış bir çizik var. Torvald'ın.")

@@ -3,7 +3,7 @@ extends CanvasLayer
 ## In-game interface: portrait, quest, clock, prompt, talk, markers and the
 ## hero's book. What has not changed recently fades out of the way.
 
-const NAMES := {"wood": "Odun", "wheat": "Buğday", "fish": "Balık", "wool": "Yün", "milk": "Süt", "egg": "Yumurta", "meat": "Et", "hide": "Post", "gold": "Altın"}
+const NAMES := {"wood": "Odun", "wheat": "Buğday", "fish": "Balık", "wool": "Yün", "milk": "Süt", "egg": "Yumurta", "meat": "Et", "hide": "Post", "iron": "Demir", "gold": "Altın"}
 const SOURCE_HINT := {"wood": "Ağaç", "wheat": "Tarla", "fish": "İskele", "wool": "Ağıl", "milk": "Ağıl"}
 
 const BLESSINGS := {"bounty": "Bereket", "wind": "Rüzgâr", "war": "Savaş"}

@@ -65,6 +65,8 @@ var perch := 0.0
 
 var _bones: Dictionary = {}
 var _legs: Array = []
+## Children carry a bigger head for their size.
+var _head := 1.0
 var _warp := 1.0
 var _warp_to := 1.0
 var _last := Vector3.INF
@@ -106,6 +108,7 @@ func setup(outfit: Dictionary) -> void:
 	_model.rotation.y = PI
 	add_child(_model)
 	_skin = Outfit.apply(_model, outfit)
+	_head = 1.2 if outfit.get("child", false) else 1.0
 	anim = _model.find_children("*", "AnimationPlayer", true, false)[0]
 	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0]
 	anim.playback_default_blend_time = 0.2
@@ -236,6 +239,8 @@ func _face() -> void:
 
 func _pose() -> void:
 	_undo()
+	if _head != 1.0:
+		_skeleton.set_bone_pose_scale(_bones["Head"], Vector3.ONE * _head)
 	_adjust()
 	for i: int in _clean:
 		_mine[i] = _skeleton.get_bone_pose_rotation(i)
@@ -708,7 +713,7 @@ func hold_shield(item: Node3D) -> void:
 	anim.stop()
 
 
-static func make_shield(color: Color) -> Node3D:
+static func make_shield(color: Color, rimmed := false) -> Node3D:
 	var kit := MeshKit.new()
 	const R := 0.36
 	var iron := Mats.flat(Color(0.42, 0.42, 0.44), 0.42, 0.75)
@@ -725,7 +730,14 @@ static func make_shield(color: Color) -> Node3D:
 			# Slightly domed, painted face forward.
 			kit.quad(l[0], [Vector3(0, 0, l[1] + 0.035), Vector3(q.x * R, q.y * R, l[1]), Vector3(p.x * R, p.y * R, l[1]), Vector3(0, 0, l[1] + 0.035)], [half, half + q * Vector2(0.5, -0.5) * l[3], half + p * Vector2(0.5, -0.5) * l[3], half], Color.WHITE, Vector3.BACK)
 		kit.quad(back, [Vector3.ZERO, Vector3(p.x * R, p.y * R, 0), Vector3(q.x * R, q.y * R, 0), Vector3.ZERO], [half, half + p * 0.8, half + q * 0.8, half], Color.WHITE, Vector3.FORWARD)
-		kit.beam(iron, Vector3(p.x * R, p.y * R, 0.01), Vector3(q.x * R, q.y * R, 0.01), 0.030)
+		kit.beam(iron, Vector3(p.x * R, p.y * R, 0.01), Vector3(q.x * R, q.y * R, 0.01), 0.046 if rimmed else 0.030)
+		if rimmed and i % 4 == 0:
+			kit.tube(iron, [Vector3(p.x, p.y, 0) * R * 0.93 + Vector3(0, 0, 0.014), Vector3(p.x, p.y, 0) * R * 0.93 + Vector3(0, 0, 0.032)], [0.014, 0.006], 7)
+	if rimmed:
+		for a: float in [0.4, 0.4 + PI / 3.0, 0.4 + PI / 1.5]:
+			var d := Vector3(cos(a), sin(a), 0)
+			for s: float in [-1.0, 1.0]:
+				kit.beam(iron, d * s * 0.08 + Vector3(0, 0, 0.047), d * s * (R - 0.005) + Vector3(0, 0, 0.022), 0.030, 0.008)
 	kit.tube(iron, [Vector3(0, 0, 0.046), Vector3(0, 0, 0.056), Vector3(0, 0, 0.060), Vector3(0, 0, 0.085), Vector3(0, 0, 0.105), Vector3(0, 0, 0.114)], [0.098, 0.096, 0.074, 0.066, 0.040, 0.004], 18)
 	kit.beam(Mats.flat(Color(0.2, 0.12, 0.08)), Vector3(0, -0.3, -0.02), Vector3(0, 0.3, -0.02), 0.035)
 	return Mats.instance(kit.commit())
@@ -789,7 +801,21 @@ static func make_seax() -> Node3D:
 	return Mats.instance(kit.commit())
 
 
-static func make_axe() -> Node3D:
+## What children are given instead of a sword.
+static func make_toy_sword() -> Node3D:
+	var kit := MeshKit.new()
+	var pale := Mats.textured("planks", Color(1.5, 1.25, 0.95))
+	kit.tube(Mats.textured("cloth", Color(0.42, 0.30, 0.20)), [Vector3(0, -0.07, 0), Vector3(0, 0.06, 0)], [0.017, 0.016], 7)
+	kit.box(pale, Transform3D(Basis(), Vector3(0, 0.075, 0)), Vector3(0.14, 0.028, 0.03))
+	kit.box(pale, Transform3D(Basis(), Vector3(0, 0.32, 0)), Vector3(0.042, 0.47, 0.018))
+	kit.box(pale, Transform3D(Basis(Vector3.BACK, PI / 4), Vector3(0, 0.555, 0)), Vector3(0.0297, 0.0297, 0.018))
+	return Mats.instance(kit.commit())
+
+
+## Father's old axe, or one of the two Björn forges.
+static func make_axe(kind := "") -> Node3D:
+	if kind != "":
+		return _war_axe(kind == "broad")
 	var kit := MeshKit.new()
 	var steel := Mats.flat(Color(0.5, 0.51, 0.53), 0.35, 0.8)
 	kit.tube(Mats.textured("bark", Color(1.6, 1.3, 1.0)), [Vector3(0, -0.22, 0), Vector3(0, 0.5, 0)], [0.016, 0.018], 6)
@@ -800,4 +826,59 @@ static func make_axe() -> Node3D:
 	var uv := [Vector2.ZERO, Vector2.ONE, Vector2.ONE, Vector2.ZERO]
 	kit.quad(steel, tip, uv)
 	kit.quad(steel, back, uv)
+	return Mats.instance(kit.commit())
+
+
+## Blade outline as [x, top, bottom] from the eye to the edge. The bearded one
+## hooks downwards; the broad one is a thin crescent with silver let into it.
+static func _war_axe(broad: bool) -> Node3D:
+	var kit := MeshKit.new()
+	var steel := Mats.flat(Color(0.34, 0.35, 0.37), 0.42, 0.8)
+	var bright := Mats.flat(Color(0.74, 0.75, 0.78), 0.2, 0.9)
+	var inlay := Mats.flat(Color(0.80, 0.66, 0.36) if broad else Color(0.70, 0.71, 0.74), 0.3, 0.9)
+	var ash := Mats.textured("planks", Color(1.15, 0.86, 0.60))
+	var hide := Mats.textured("cloth", Color(0.34, 0.20, 0.12))
+	var top := 0.62 if broad else 0.50
+	var at := 0.53 if broad else 0.43
+	# A haft with a little swell at the foot, and a cord to hold by.
+	kit.tube(ash, [Vector3(0, -0.34 if broad else -0.25, 0), Vector3(0, -0.31 if broad else -0.22, 0), Vector3(0, -0.1, 0), Vector3(0, top, 0)], [0.012, 0.021, 0.0155, 0.0165], 8)
+	for k in 6:
+		kit.tube(hide, [Vector3(0, -0.07 + k * 0.026, 0), Vector3(0, -0.049 + k * 0.026, 0)], [0.0195, 0.0195], 8)
+	kit.box(steel, Transform3D(Basis(), Vector3(-0.004, at, 0)), Vector3(0.062, 0.085, 0.046))
+	kit.box(steel, Transform3D(Basis(), Vector3(-0.042, at, 0)), Vector3(0.022, 0.060, 0.034))
+	var line: Array = [[0.026, 0.040, -0.040, 0.019], [0.070, 0.030, -0.036, 0.013], [0.110, 0.042, -0.085, 0.009], [0.150, 0.066, -0.155, 0.006], [0.172, 0.076, -0.165, 0.004], [0.190, 0.080, -0.168, 0.0]]
+	if broad:
+		line = [[0.026, 0.044, -0.044, 0.019], [0.075, 0.036, -0.040, 0.011], [0.125, 0.070, -0.078, 0.007], [0.170, 0.128, -0.136, 0.005], [0.200, 0.152, -0.160, 0.004], [0.222, 0.160, -0.168, 0.0]]
+	var bulge := 0.022 if broad else 0.014
+	for i in line.size() - 1:
+		var a: Array = line[i]
+		var b: Array = line[i + 1]
+		var mat: Material = bright if i == line.size() - 2 else steel
+		for side: float in [-1.0, 1.0]:
+			# Four strips down the blade, so the edge can curve outwards.
+			for k in 4:
+				var q: Array = []
+				for c: Array in [[a, k], [b, k], [b, k + 1], [a, k + 1]]:
+					var f: float = c[1] / 4.0
+					var l: Array = c[0]
+					var out := bulge * sin(f * PI) * smoothstep(0.07, 0.19, l[0])
+					q.append(Vector3(l[0] + out, at + lerpf(l[1], l[2], f), l[3] * side))
+				if side < 0.0:
+					q.reverse()
+				kit.quad(mat, q, [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], Color.WHITE, Vector3(0.12, 0, side).normalized())
+		for e: int in [1, 2]:
+			var p := [Vector3(a[0], at + a[e], a[3]), Vector3(b[0], at + b[e], b[3]), Vector3(b[0], at + b[e], -b[3]), Vector3(a[0], at + a[e], -a[3])]
+			if e == 1:
+				p.reverse()
+			kit.quad(steel, p, [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], Color.WHITE, Vector3.UP if e == 1 else Vector3.DOWN)
+	# A knot of wire let into the cheek.
+	for side: float in [-1.0, 1.0]:
+		for strand in 2:
+			var pts: Array = []
+			var radii: Array = []
+			for k in 11:
+				var f := k / 10.0
+				pts.append(Vector3(lerpf(0.045, 0.165, f), at + sin(f * TAU * 1.5 + strand * PI) * lerpf(0.010, 0.045 if broad else 0.026, f) - (0.0 if broad else 0.028 * f), side * lerpf(0.0175, 0.0065, f)))
+				radii.append(0.0026)
+			kit.tube(inlay, pts, radii, 4)
 	return Mats.instance(kit.commit())

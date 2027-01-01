@@ -25,6 +25,13 @@ var _bark_wait := 2.0
 ## While set, stands still and watches this spot (x, z).
 var watching := Vector2.INF
 var _route := Paths.Route.new()
+## Place in the children's row as (x, z, yaw), and whether they stand there.
+var _station := Vector3.ZERO
+var at_station := false
+var _toy: Node3D
+## Strokes still to be copied as [kind, seconds to wait].
+var _blows: Array = []
+var _blow := -1.0
 
 
 func _ready() -> void:
@@ -72,7 +79,9 @@ func _dress() -> void:
 	if not look.get("child", false):
 		_rig.wear_seax()
 	set_meta("tall", 1.62 * tall)
-	_rig.scale = build * tall
+	# A child is slight as well as short.
+	var slim := lerpf(0.84, 1.0, clampf((tall - 0.72) / 0.28, 0.0, 1.0))
+	_rig.scale = build * tall * Vector3(slim, 1.0, slim)
 
 
 func _pick_target() -> void:
@@ -102,6 +111,9 @@ func _process(delta: float) -> void:
 	if Folk.is_ill(String(name)):
 		_rig.play("Crouch_Idle")
 		return
+	if _station != Vector3.ZERO:
+		_practise(delta)
+		return
 	if seat != Vector3.ZERO and evening():
 		_go_sit(delta)
 		return
@@ -117,6 +129,67 @@ func _process(delta: float) -> void:
 		_rig.travel("Walk", walk_speed)
 	else:
 		_rest = randf_range(3.0, 9.0)
+
+
+## Called over and over while lessons last; ZERO sends them off to play.
+func attend(at: Vector3) -> void:
+	if at == _station:
+		return
+	_station = at
+	at_station = false
+	_blows.clear()
+	_blow = -1.0
+	_rig.cut = ""
+	if at != Vector3.ZERO and not is_instance_valid(_toy):
+		_toy = CharacterRig.make_toy_sword()
+		_rig.hold("hand_r", _toy)
+	if is_instance_valid(_toy):
+		_toy.visible = at != Vector3.ZERO
+	if at == Vector3.ZERO:
+		_pick_target()
+
+
+func copy_blow(kind: String, wait: float) -> void:
+	if at_station and _blows.size() < 2:
+		_blows.append([kind, wait])
+
+
+func _practise(delta: float) -> void:
+	var to := Vector2(_station.x, _station.y) - Vector2(position.x, position.z)
+	if to.length() > (0.9 if at_station else 0.12):
+		at_station = false
+		var pace := maxf(walk_speed, 1.7)
+		_turn(_stride(Vector2(_station.x, _station.y), minf(pace * delta, to.length())), delta)
+		_rig.travel("Walk", pace)
+		return
+	if not at_station:
+		at_station = true
+		_rest = randf_range(1.0, 4.0)
+	rotation.y = lerp_angle(rotation.y, _station.z, 1.0 - exp(-6.0 * delta))
+	if _blow >= 0.0:
+		_blow += delta * 0.9
+		_rig.cut_t = _blow
+		if _blow > 1.05:
+			_blow = -1.0
+			_rig.cut = ""
+		return
+	_rig.play("Sword_Idle")
+	# Left alone they wave their swords about now and then.
+	_rest -= delta
+	if _rest <= 0.0:
+		_rest = randf_range(3.5, 8.0)
+		copy_blow(["over", "side", "back"].pick_random(), 0.0)
+	if _blows.is_empty():
+		return
+	_blows[0][1] -= delta
+	if _blows[0][1] > 0.0:
+		return
+	var kind: String = _blows.pop_front()[0]
+	_blow = 0.0
+	_rig.cut_t = 0.0
+	_rig.cut = kind if kind in ["side", "back", "low"] else ""
+	if _rig.cut == "":
+		_rig.replay("Sword_Attack", 0.9)
 
 
 ## One step towards a place, around walls and past other people.

@@ -124,7 +124,7 @@ func rumors() -> Array[String]:
 		out.append("Dağdaki kulübede tek başına gecele")
 	if h.nick != "" and h.tattoo == "" and not h.has("tattoo_refused"):
 		out.append("Auður seni görmek istiyor")
-	for line: String in Steading.rumors() + Companions.rumors():
+	for line: String in Steading.rumors() + Companions.rumors() + Training.rumors() + Forge.rumors():
 		out.push_front(line)
 	if Errands.wild_horse():
 		out.push_front("Batı çayırında yabani bir at var")
@@ -189,6 +189,10 @@ func side_goals(tree: SceneTree) -> Array:
 	var friends := tree.get_first_node_in_group("companions")
 	if friends:
 		out = friends.goals() + out
+	for g: String in ["training", "forge"]:
+		var place := tree.get_first_node_in_group(g)
+		if place and not place.goal().is_empty():
+			out.append(place.goal())
 	var steading := tree.get_first_node_in_group("steading")
 	if steading and not steading.goal().is_empty():
 		out.append(steading.goal())
