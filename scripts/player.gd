@@ -499,7 +499,7 @@ func _physics_process(delta: float) -> void:
 		global_position.x = r.x
 		global_position.z = r.y
 	var ground: float = terrain.get_height(global_position.x, global_position.z)
-	if global_position.y < ground - 1.5:
+	if global_position.y < ground - 0.5:
 		global_position.y = ground + 0.3
 		velocity.y = 0.0
 

@@ -11,6 +11,9 @@ var _origin := Vector2.ZERO
 var _canvas := Control.new()
 var _stick := Vector2.ZERO
 var _buttons := {}
+## Where each finger was last seen. The web build of Godot 4.3 mixes fingers up
+## in `drag.relative`, which threw the camera around while walking.
+var _last := {}
 
 
 func _ready() -> void:
@@ -20,6 +23,8 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(_draw_controls)
 	add_child(_canvas)
+	if DisplayServer.is_touchscreen_available():
+		add_child(preload("res://scripts/phone_quality.gd").new())
 
 
 func set_playing(on: bool) -> void:
@@ -31,6 +36,7 @@ func set_playing(on: bool) -> void:
 func _release() -> void:
 	_move_id = -1
 	_look_id = -1
+	_last.clear()
 	_stick = Vector2.ZERO
 	for a: String in _buttons.values():
 		Input.action_release(a)
@@ -58,6 +64,7 @@ func _input(event: InputEvent) -> void:
 	var touch := event as InputEventScreenTouch
 	if touch:
 		if touch.pressed:
+			_last[touch.index] = touch.position
 			for a: String in _spots():
 				if touch.position.distance_to(_spots()[a][0]) < _spots()[a][1] * 1.15:
 					_buttons[touch.index] = a
@@ -69,6 +76,7 @@ func _input(event: InputEvent) -> void:
 			elif _look_id < 0:
 				_look_id = touch.index
 		else:
+			_last.erase(touch.index)
 			if _buttons.has(touch.index):
 				_press(_buttons[touch.index], false)
 				_buttons.erase(touch.index)
@@ -80,11 +88,13 @@ func _input(event: InputEvent) -> void:
 				_look_id = -1
 	var drag := event as InputEventScreenDrag
 	if drag:
+		var moved: Vector2 = drag.position - _last.get(drag.index, drag.position)
+		_last[drag.index] = drag.position
 		if drag.index == _move_id:
 			_stick = ((drag.position - _origin) / R).limit_length(1.0)
 			get_tree().call_group("player", "touch_move", _stick if _stick.length() > 0.15 else Vector2.ZERO)
 		elif drag.index == _look_id:
-			get_tree().call_group("player", "look", drag.relative * 1.7)
+			get_tree().call_group("player", "look", moved * 1.7)
 	_canvas.queue_redraw()
 
 
