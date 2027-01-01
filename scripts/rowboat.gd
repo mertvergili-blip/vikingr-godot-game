@@ -39,6 +39,9 @@ var _bump := 0.0
 var backing := false
 ## How long the keel has kept the boat from turning.
 var _held := 0.0
+## Someone jumped in or out: how far the hull is pressed down, and its roll.
+var _sag := Vector2.ZERO
+var _sag_v := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -64,7 +67,7 @@ func _ready() -> void:
 	_probe.shape = hull
 	_probe.collision_mask = 1
 	# As far as one can step out, so the way back in is never out of reach.
-	_board = InteractPoint.create("Kayığa bin", 3.5, _enter)
+	_board = InteractPoint.create("Kayığa bin", 3.5, _climb_in)
 	_board.available = func() -> bool: return rower == null
 	add_child(_board)
 	_old = get_node("../Village").old_boat
@@ -159,15 +162,44 @@ func _show() -> void:
 
 # --- aboard ------------------------------------------------------------------
 
+## On foot: to the nearest spot beside the hull, a leap over the side, and
+## down onto the bench.
+func _climb_in() -> void:
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	if rower or not mended() or hero.is_led():
+		return
+	rower = hero
+	var spot: Variant = _find_shore(hero.global_position)
+	if await hero.leap_aboard(self, spot):
+		return
+	if rower == hero and hero.boat != self:
+		_let_go()
+
+
+## Weight comes down at `side` (local x) of the keel.
+func rock(side: float, hard: float) -> void:
+	_sag_v += Vector2(-1.3 * hard, -side * 1.6 * hard)
+
+
+## Room for both feet between the benches, in the world.
+func standing() -> Vector3:
+	return global_transform * Vector3(0, -0.115, SEAT.z + 0.36)
+
+
 func _enter() -> void:
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
 	if rower or not mended() or not hero.has_method("go_aboard"):
 		return
+	hero.go_aboard(self)
+	settled(hero)
+
+
+## The hero sits at the oars.
+func settled(hero: Node3D) -> void:
 	rower = hero
 	phase = 0.9
 	_effort = 0.0
 	_body.get_child(0).set_deferred("disabled", true)
-	hero.go_aboard(self)
 	Sound.play("step_wood1", -6.0)
 	_note()
 	if not Hero.has("rowed"):
@@ -187,12 +219,19 @@ func leave(step_out := false) -> void:
 	if rower == null:
 		return
 	var hero := rower
-	var at: Variant = _shore
+	var at: Variant = _find_shore(global_position) if step_out else null
+	if step_out and at == null:
+		at = _shore
+	if at != null:
+		speed = 0.0
+		await hero.leap_ashore(at)
+		if rower != hero:
+			return
 	_let_go()
-	hero.come_ashore(at if step_out else null)
+	if hero.boat == self:
+		hero.come_ashore(null)
 	if step_out:
 		_note()
-		Sound.play("step_wood0", -6.0)
 		SaveGame.request()
 
 
@@ -303,8 +342,11 @@ func _move(spin: float, step: Vector3) -> void:
 	speed = 0.0
 
 
-## Dry ground or planks within a step of the boat.
-func _find_shore() -> Variant:
+## Dry ground or planks within a step of the boat; the handiest for someone at
+## `near`, if given.
+func _find_shore(near := Vector3.INF) -> Variant:
+	var best: Variant = null
+	var least := INF
 	var space := get_world_3d().direct_space_state
 	var skip: Array[RID] = [_body.get_rid(), (rower as CollisionObject3D).get_rid()]
 	for r: float in [1.5, 2.1, 2.7, 3.3]:
@@ -324,16 +366,25 @@ func _find_shore() -> Variant:
 			body.exclude = skip
 			body.transform.origin = hit.position + Vector3.UP * 1.1
 			if space.intersect_shape(body, 1).is_empty():
-				return hit.position
-	return null
+				if not near.is_finite():
+					return hit.position
+				# Dry feet are worth a longer leap.
+				var cost := r + 0.7 * Vector2(near.x - p.x, near.z - p.z).length() + clampf(0.25 - hit.position.y, 0.0, 0.6) * 6.0
+				if cost < least:
+					least = cost
+					best = hit.position
+	return best
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_t += delta
-	position.y = sin(_t * 0.95) * 0.035
-	rotation.z = sin(_t * 0.8) * 0.022 - _turn * _effort * 0.03
+	var h := minf(delta, 0.05)
+	_sag_v += (_sag * -30.0 - _sag_v * 3.2) * h
+	_sag += _sag_v * h
+	position.y = sin(_t * 0.95) * 0.035 + _sag.x
+	rotation.z = sin(_t * 0.8) * 0.022 - _turn * _effort * 0.03 + _sag.y
 	var drive := sin(clampf(phase / DRIVE, 0.0, 1.0) * PI) * _effort
 	rotation.x = sin(_t * 0.6 + 1.0) * 0.012 + drive * 0.018
 	_set_oars()

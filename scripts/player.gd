@@ -77,6 +77,14 @@ var pose := ""
 ## The horse under the hero, if any. An unbroken one goes where it likes.
 var mount: Horse
 var boat: Rowboat
+## Between shore and bench: "in", "down", "up", "out", or nothing.
+var _passage := ""
+var _passage_k := 0.0
+var _passage_from := Vector3.ZERO
+var _passage_to := Vector3.ZERO
+var _passage_yaw := 0.0
+var _passage_off := false
+var _hull: Rowboat
 var _own_horse := true
 var _probe: PhysicsShapeQueryParameters3D
 var _swing := -1.0
@@ -485,6 +493,120 @@ func dismount(thrown := false) -> void:
 	Hero.changed.emit()
 
 
+## From the shore at `spot` over the side and onto the bench. False when it
+## came to nothing.
+func leap_aboard(what: Rowboat, spot: Variant) -> bool:
+	_cancel_work()
+	stand()
+	_await_release = true
+	if spot != null and ((spot as Vector3) - global_position).length() > 0.3:
+		await lead([spot], 0.0, true, false)
+		if _gave_up:
+			return false
+	if not is_instance_valid(what) or what.rower != self or not enabled or mount or boat or _fallen or _reel > 0.0 or _swimming:
+		return false
+	if (what.global_position - global_position).slide(Vector3.UP).length() > 4.2:
+		return false
+	_hull = what
+	sneaking = false
+	_pull = -1.0
+	if armed:
+		_arm(false)
+	$CollisionShape3D.set_deferred("disabled", true)
+	_hop("in", what.standing())
+	while _passage != "" and is_inside_tree():
+		await get_tree().physics_frame
+	return boat == what
+
+
+## Up from the bench and over the side to `at`.
+func leap_ashore(at: Vector3) -> void:
+	_hull = boat
+	_passage = "up"
+	_passage_k = 0.0
+	_passage_to = at
+	rig.replay("Sitting_Exit", 1.7)
+	while _passage != "" and is_inside_tree():
+		await get_tree().physics_frame
+
+
+func _hop(way: String, to: Vector3) -> void:
+	_passage = way
+	_passage_k = 0.0
+	_passage_off = false
+	_passage_from = global_position
+	_passage_to = to
+	var d := to - global_position
+	_passage_yaw = atan2(-d.x, -d.z)
+	velocity = Vector3.ZERO
+	rig.play("Idle")
+	rig.press(0.17)
+
+
+func _tick_passage(delta: float) -> void:
+	if _passage == "down":
+		_yaw = lerp_angle(_yaw, _hull.rotation.y, 1.0 - exp(-5.0 * delta))
+	if _passage == "down" or _passage == "up":
+		# Posed by the boat itself, which moves under him; see sit_in_boat.
+		_passage_k += delta / (0.95 if _passage == "down" else 0.60)
+		if _passage_k < 1.0:
+			return
+		if _passage == "down":
+			_passage = ""
+			go_aboard(_hull)
+			_hull.settled(self)
+		else:
+			rig.boat = null
+			boat = null
+			rig.hold_oars = 1.0
+			global_position = _hull.standing()
+			rig.position = Vector3.ZERO
+			rig.global_basis = Basis(Vector3.UP, rig.global_rotation.y)
+			rig.scale = Hero.build()
+			_hull.rock((_passage_to - global_position).normalized().dot(_hull.global_basis.x), -0.5)
+			_hop("out", _passage_to)
+		return
+	if _passage == "in":
+		_passage_to = _hull.standing()
+	var gap := (_passage_to - _passage_from).slide(Vector3.UP).length()
+	var crouch := 0.14
+	_passage_k += delta
+	var air := 0.34 + 0.09 * gap
+	rig.rotation.y = lerp_angle(rig.rotation.y, _passage_yaw, 1.0 - exp(-16.0 * delta))
+	if _passage_k < crouch:
+		if _passage == "out":
+			global_position = _hull.standing()
+			_passage_from = global_position
+		return
+	if not _passage_off:
+		_passage_off = true
+		rig.grounded = false
+		rig.play("Jump")
+		Sound.play("jump", -10.0)
+	var k := clampf((_passage_k - crouch) / air, 0.0, 1.0)
+	global_position = _passage_from.lerp(_passage_to, k) + Vector3.UP * (0.30 + 0.12 * gap) * 4.0 * k * (1.0 - k)
+	if k < 1.0:
+		return
+	rig.press(0.22)
+	if _passage == "in":
+		_hull.rock((_passage_from - _passage_to).normalized().dot(_hull.global_basis.x), 1.0)
+		Sound.play("step_wood1", -3.0)
+		Sound.play_any("swim", 3, -12.0)
+		_passage = "down"
+		_passage_k = 0.0
+		_passage_yaw = rig.global_rotation.y
+		rig.play("Idle")
+	else:
+		_passage = ""
+		_hull = null
+		$CollisionShape3D.set_deferred("disabled", false)
+		rig.grounded = true
+		rig.play("Idle")
+		Sound.play("land", -7.0)
+		_await_release = true
+		Hero.changed.emit()
+
+
 func go_aboard(what: Rowboat) -> void:
 	_cancel_work()
 	stand()
@@ -499,7 +621,8 @@ func go_aboard(what: Rowboat) -> void:
 	rig.grounded = false
 	rig.boat = what
 	rig.play("Sitting_Idle")
-	_yaw = boat.rotation.y
+	if _passage_k <= 0.0 or absf(angle_difference(_yaw, boat.rotation.y)) > 0.8:
+		_yaw = boat.rotation.y
 	Hero.changed.emit()
 
 
@@ -523,8 +646,33 @@ func come_ashore(at: Variant) -> void:
 
 ## Called by the boat once it lies where it lies this frame.
 func sit_in_boat(what: Rowboat) -> void:
+	if _passage == "down" or _passage == "up":
+		_settle(what, _passage_k if _passage == "down" else 1.0 - _passage_k)
+		return
+	if boat != what:
+		return
+	rig.hold_oars = 1.0
 	global_position = what.global_transform * Vector3(0, 0.1, Rowboat.SEAT.z)
 	rig.seat(what.global_transform * Rowboat.SEAT + Vector3.UP * 0.10, what.global_basis * Basis(Vector3.UP, PI))
+
+
+## On his feet between the benches at 0, rowing at 1.
+func _settle(what: Rowboat, k: float) -> void:
+	k = clampf(k, 0.0, 1.0)
+	var stern := what.global_rotation.y + PI
+	global_position = what.standing()
+	var turned := smoothstep(0.0, 0.34, k) if _passage == "down" else 1.0
+	rig.position = Vector3.ZERO
+	rig.global_basis = Basis(Vector3.UP, lerp_angle(_passage_yaw, stern, turned))
+	rig.scale = Hero.build()
+	if _passage == "down" and k > 0.22 and rig.boat == null:
+		rig.replay("Sitting_Enter", 1.75)
+		rig.boat = what
+	rig.hold_oars = smoothstep(0.55, 1.0, k)
+	var low := smoothstep(0.35, 0.95, k)
+	var seat := what.global_transform * Rowboat.SEAT + Vector3.UP * 0.10
+	var lean := rig.global_basis.orthonormalized().slerp((what.global_basis * Basis(Vector3.UP, PI)).orthonormalized(), low)
+	rig.seat(rig.hips().lerp(seat, low), lean)
 
 
 func _row(delta: float) -> void:
@@ -754,7 +902,7 @@ const LED_WALK := 2.1
 
 
 func is_led() -> bool:
-	return not _led.is_empty() or _reaching > 0.0 or _vault != null
+	return not _led.is_empty() or _reaching > 0.0 or _vault != null or _passage != ""
 
 
 ## Walks through the spots with the view turning to `yaw`. Returns when he is
@@ -913,6 +1061,11 @@ func place(at: Vector3, yaw: float) -> void:
 		_cancel_work()
 	_led.clear()
 	_gave_up = true
+	if _passage != "":
+		_passage = ""
+		if boat == null:
+			come_ashore(null)
+		_hull = null
 	if boat:
 		boat.leave()
 	global_position = at
@@ -969,6 +1122,9 @@ func _process(delta: float) -> void:
 	var hud := Interactable.hud(self)
 	_tick_grab(delta)
 	if not enabled:
+		hud.set_prompt("")
+		return
+	if _passage != "":
 		hud.set_prompt("")
 		return
 	if boat:
@@ -1393,9 +1549,9 @@ func _update_camera(delta: float) -> void:
 	Interactable.hud(self).set_aim(_aim if _pull >= 0.0 else 0.0, _strength(), Hero.arrows)
 	# Over the right shoulder while aiming.
 	arm.position.x = lerpf(arm.position.x, 0.52 * _aim, 1.0 - exp(-12.0 * delta))
-	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (1.25 if boat else lerpf(1.6, 2.45, clampf(_vault_k, 0.0, 1.0)) if _vault else 2.45 if mount else 0.95 if _swimming else (1.1 if sneaking or seated else 1.6)), 1.0 - exp(-16.0 * delta))
+	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (1.25 if boat or _passage == "down" else lerpf(1.6, 2.45, clampf(_vault_k, 0.0, 1.0)) if _vault else 2.45 if mount else 0.95 if _swimming else (1.1 if sneaking or seated else 1.6)), 1.0 - exp(-16.0 * delta))
 	pivot.rotation = Vector3(_pitch, _yaw, 0)
-	var back := minf(_zoom, 2.3) if Indoors.holds(global_position) else lerpf(_zoom + (2.2 if boat else 0.5 if mount else 0.0), 1.75, _aim)
+	var back := minf(_zoom, 2.3) if Indoors.holds(global_position) else lerpf(_zoom + (2.2 if boat or _passage != "" else 0.5 if mount else 0.0), 1.75, _aim)
 	# Close behind in a doorway, so that the wall never cuts the view short.
 	back = minf(back, lerpf(back, 1.5, Indoors.tightness(global_position)))
 	arm.spring_length = lerpf(arm.spring_length, back, 1.0 - exp(-9.0 * delta))
@@ -1411,6 +1567,9 @@ func _update_camera(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _passage != "":
+		_tick_passage(delta)
+		return
 	if boat:
 		_row(delta)
 		return

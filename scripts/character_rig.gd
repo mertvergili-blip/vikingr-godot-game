@@ -85,6 +85,8 @@ var _bones: Dictionary = {}
 var _legs: Array = []
 ## The boat being rowed: back and arms follow its oars.
 var boat: Rowboat
+## 0..1 how far hands and feet have found their place at the oars.
+var hold_oars := 1.0
 var _fist: Dictionary = {}
 ## Children carry a bigger head for their size.
 var _head := 1.0
@@ -757,6 +759,10 @@ func hip_height() -> float:
 	return _skeleton.get_bone_global_pose(_bones["pelvis"]).origin.y * scale.y
 
 
+func hips() -> Vector3:
+	return _skeleton.global_transform * _skeleton.get_bone_global_pose(_bones["pelvis"]).origin
+
+
 ## Puts the hips at a place in the world, leaning with the back beneath them.
 func seat(at: Vector3, lean: Basis) -> void:
 	var size := scale
@@ -776,7 +782,7 @@ func _pull_oars() -> void:
 	var hands := [to * boat.handle(0), to * boat.handle(1)]
 	var hip := _skeleton.get_bone_global_pose(_bones["pelvis"]).origin
 	var reach: float = ((hands[0] + hands[1]) * 0.5 - hip).z
-	var lean := clampf((reach - 0.40) * 1.5, -0.30, 0.55)
+	var lean := clampf((reach - 0.40) * 1.5, -0.30, 0.55) * hold_oars
 	for part: Array in [["spine_01", 0.45], ["spine_02", 0.3], ["spine_03", 0.25]]:
 		_turn_bone(_bones[part[0]], Quaternion(Vector3.RIGHT, lean * part[1]))
 	# The head stays level and looks over the stern.
@@ -786,11 +792,13 @@ func _pull_oars() -> void:
 		var wrist: Vector3 = hands[i] + Vector3(0, 0.045, -0.045)
 		# The second go puts the hollow of the fist, not the wrist, on the wood.
 		for go in 2:
-			_bend_arm(_arms[i], wrist, Vector3(s * 0.55, -0.8, -0.5), 1.0)
+			_bend_arm(_arms[i], wrist, Vector3(s * 0.55, -0.8, -0.5), hold_oars)
+			if hold_oars < 0.9:
+				break
 			_grip(i, Vector3(-s * 0.12, -0.30, 1.0).normalized(), Vector3(-s, 0, 0))
 			wrist += hands[i] - _hollow(i)
 		var l: Dictionary = _legs[i]
-		_bend_arm([l.thigh, l.calf, l.foot], hip + Vector3(s * 0.13, -0.15, 0.66), Vector3(s * 0.2, 1.0, 0.3), 1.0)
+		_bend_arm([l.thigh, l.calf, l.foot], hip + Vector3(s * 0.13, -0.15, 0.66), Vector3(s * 0.2, 1.0, 0.3), hold_oars)
 
 
 ## Middle of a closed fist.
