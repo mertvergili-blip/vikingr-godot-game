@@ -45,4 +45,6 @@ func next_goal() -> int:
 
 
 func _process(delta: float) -> void:
+	if not SaveGame.active:
+		return
 	add_steinar_fame(STEINAR_FAME_PER_DAY / GameClock.day_length_seconds * delta)

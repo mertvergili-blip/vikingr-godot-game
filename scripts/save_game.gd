@@ -1,0 +1,116 @@
+extends Node
+
+## Saves progress automatically and restores it from the title screen. In the
+## browser user:// lives in the site's own storage on that device.
+
+signal loaded()
+
+const PATH := "user://save.json"
+const TEMP := "user://save.tmp"
+const VERSION := 1
+const INTERVAL := 10.0
+
+## True once a game is under way; nothing is written from the title screen.
+var active := false
+var _due := INTERVAL
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Inventory.resource_changed.connect(func(_res: String, _n: int) -> void: request())
+	QuestManager.quest_advanced.connect(func(_i: int) -> void: request())
+
+
+func _process(delta: float) -> void:
+	if not active or get_tree().paused:
+		return
+	_due -= delta
+	if _due <= 0.0:
+		save()
+
+
+## Save shortly; several changes in a row become one write.
+func request() -> void:
+	_due = minf(_due, 0.5)
+
+
+func has_save() -> bool:
+	return not _read().is_empty()
+
+
+func save() -> bool:
+	_due = INTERVAL
+	if not active:
+		return false
+	var player: Node3D = get_tree().get_first_node_in_group("player")
+	var fields: Dictionary = {}
+	for field in get_tree().get_nodes_in_group("source_wheat"):
+		fields[String(field.name)] = field.get_state()
+	var at := player.global_position
+	var data := {
+		"version": VERSION,
+		"resources": Inventory.resources,
+		"fame": Fame.player_fame,
+		"rival": Fame.steinar_fame,
+		"quest": QuestManager.current_index,
+		"raid": QuestManager.raid_completed,
+		"time": GameClock.time_of_day,
+		"player": [at.x, at.y, at.z, player.get_yaw()],
+		"fields": fields,
+	}
+	# Write beside the old save and swap, so a crash cannot leave half a file.
+	var file := FileAccess.open(TEMP, FileAccess.WRITE)
+	if file == null:
+		push_warning("Could not save: %s" % error_string(FileAccess.get_open_error()))
+		return false
+	file.store_string(JSON.stringify(data))
+	file.close()
+	return DirAccess.rename_absolute(TEMP, PATH) == OK
+
+
+func start_new() -> void:
+	if FileAccess.file_exists(PATH):
+		DirAccess.remove_absolute(PATH)
+	Fame.steinar_fame = 20.0
+	GameClock.time_of_day = GameClock.START_TIME
+	active = true
+	save()
+
+
+func continue_saved() -> void:
+	var data := _read()
+	for res: String in Inventory.resources:
+		Inventory.resources[res] = int(data["resources"].get(res, 0))
+	Fame.player_fame = int(data["fame"])
+	Fame.steinar_fame = float(data["rival"])
+	QuestManager.current_index = int(data["quest"])
+	QuestManager.raid_completed = bool(data["raid"])
+	GameClock.time_of_day = float(data["time"])
+	for field in get_tree().get_nodes_in_group("source_wheat"):
+		if data["fields"].has(String(field.name)):
+			field.set_state(data["fields"][String(field.name)])
+	var p: Array = data["player"]
+	get_tree().get_first_node_in_group("player").place(Vector3(p[0], p[1], p[2]), p[3])
+	loaded.emit()
+	active = true
+
+
+## The stored game, or {} when there is none or it is unreadable.
+func _read() -> Dictionary:
+	if not FileAccess.file_exists(PATH):
+		return {}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(PATH)) != OK or not json.data is Dictionary:
+		return {}
+	var data: Dictionary = json.data
+	if data.get("version") != float(VERSION):
+		return {}
+	for key: String in ["resources", "fame", "rival", "quest", "raid", "time", "player", "fields"]:
+		if not data.has(key):
+			return {}
+	return data
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED] and is_inside_tree():
+		save()

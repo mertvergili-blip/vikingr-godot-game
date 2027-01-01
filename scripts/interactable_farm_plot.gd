@@ -63,6 +63,16 @@ func _refresh() -> void:
 		_: prompt_text = "Büyüyor  %%%d" % int(_grown * 100)
 
 
+func get_state() -> Array:
+	return [_state, _grown]
+
+
+func set_state(saved: Array) -> void:
+	_state = int(saved[0]) as State
+	_grown = float(saved[1])
+	_refresh()
+
+
 func can_interact() -> bool:
 	return _state != State.GROWING
 
@@ -71,6 +81,7 @@ func interact(_player: Node) -> void:
 	if _state == State.EMPTY:
 		_state = State.GROWING
 		_grown = 0.0
+		SaveGame.request()
 	elif _state == State.READY:
 		_state = State.EMPTY
 		gain("wheat", yield_amount)

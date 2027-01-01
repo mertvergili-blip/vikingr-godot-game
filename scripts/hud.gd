@@ -51,6 +51,7 @@ func _ready() -> void:
 	Inventory.resource_changed.connect(_on_resource_changed)
 	QuestManager.quest_advanced.connect(func(_i: int) -> void: _refresh_quest())
 	Fame.player_fame_changed.connect(func(_v: int) -> void: _refresh_fame())
+	SaveGame.loaded.connect(_on_loaded)
 	_last_title = Fame.get_title()
 	_refresh_quest()
 	_refresh_fame()
@@ -246,6 +247,15 @@ func _update_marker() -> void:
 	var inner := Rect2(Vector2(330, 130), size - Vector2(430, 360))
 	p = p.clamp(inner.position, inner.end)
 	_marker.position = p - Vector2(_marker.size.x * 0.5, _marker.size.y)
+
+
+func _on_loaded() -> void:
+	# Restored, not earned: no title fanfare.
+	_last_title = Fame.get_title()
+	_refresh_fame()
+	_refresh_quest()
+	for res: String in NAMES:
+		_set_count(res)
 
 
 func _refresh_fame() -> void:

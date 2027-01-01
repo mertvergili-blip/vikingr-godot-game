@@ -59,6 +59,18 @@ func set_enabled(on: bool) -> void:
 		_cancel_work()
 
 
+func get_yaw() -> float:
+	return _yaw
+
+
+func place(at: Vector3, yaw: float) -> void:
+	global_position = at
+	velocity = Vector3.ZERO
+	_yaw = yaw
+	rig.global_rotation.y = yaw
+	pivot.global_position = at + Vector3.UP * 1.6
+
+
 func touch_move(v: Vector2) -> void:
 	_touch_move = v
 

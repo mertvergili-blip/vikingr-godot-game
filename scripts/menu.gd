@@ -12,6 +12,7 @@ var _box: VBoxContainer
 var _orbit := Camera3D.new()
 var _angle := 2.45
 var _was_locked := false
+var _saved := false
 var _touch := false
 var _sensitivity := 1.0
 var _invert := false
@@ -45,6 +46,8 @@ func _player() -> Node:
 func _open(to: Mode) -> void:
 	mode = to
 	var title := to == Mode.TITLE
+	if to == Mode.PAUSED:
+		_saved = SaveGame.save()
 	get_tree().paused = to == Mode.PAUSED
 	_player().set_enabled(false)
 	get_tree().call_group("hud", "set_playing", false)
@@ -85,6 +88,25 @@ func _apply_settings() -> void:
 	cfg.save(SETTINGS)
 
 
+func _continue_saved() -> void:
+	SaveGame.continue_saved()
+	_play()
+
+
+func _start_new() -> void:
+	SaveGame.start_new()
+	_play()
+
+
+## Starting over erases the save, so the button asks once more first.
+func _confirm_new(button: Button) -> void:
+	if button.has_meta("asked"):
+		_start_new()
+		return
+	button.set_meta("asked", true)
+	button.text = "Kayıt silinsin mi?"
+
+
 func _build(title: bool) -> void:
 	_shade.visible = true
 	_shade.color = Color(0.02, 0.02, 0.03, 0.30 if title else 0.6)
@@ -107,10 +129,26 @@ func _build(title: bool) -> void:
 		var l := UI.label("Duraklatıldı", 40, UI.TEXT, true)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_box.add_child(l)
-	var play := UI.button("Oyuna başla" if title else "Devam et", true)
-	play.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if title else Control.SIZE_SHRINK_CENTER
-	play.pressed.connect(_play)
+	var side := Control.SIZE_SHRINK_BEGIN if title else Control.SIZE_SHRINK_CENTER
+	var saved := title and SaveGame.has_save()
+	var play := UI.button("Oyuna başla" if title and not saved else "Devam et", true)
+	play.size_flags_horizontal = side
+	play.pressed.connect(_play if not title else (_continue_saved if saved else _start_new))
 	_box.add_child(play)
+	if saved:
+		var fresh := UI.button("Yeni oyun")
+		fresh.size_flags_horizontal = side
+		fresh.pressed.connect(_confirm_new.bind(fresh))
+		_box.add_child(fresh)
+	var note := ""
+	if not OS.is_userfs_persistent():
+		note = "Bu tarayıcı kayda izin vermiyor; ilerlemen sayfa kapanınca silinir."
+	elif not title:
+		note = "İlerlemen kaydedildi" if _saved else "Kaydedilemedi"
+	if note != "":
+		var l := UI.label(note, 17, UI.GOLD)
+		l.size_flags_horizontal = side
+		_box.add_child(l)
 	_box.add_child(_controls_card(title))
 	play.grab_focus()
 

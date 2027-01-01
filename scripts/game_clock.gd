@@ -7,7 +7,9 @@ signal time_changed(time_of_day: float)
 
 @export var day_length_seconds: float = 240.0
 
-var time_of_day: float = 0.36
+const START_TIME := 0.36
+
+var time_of_day: float = START_TIME
 
 
 func _process(delta: float) -> void:
