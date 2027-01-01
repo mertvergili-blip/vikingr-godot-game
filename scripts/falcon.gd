@@ -35,8 +35,10 @@ var _legs := Node3D.new()
 var _folded := Node3D.new()
 var _wings: Array = []
 var _hover := 0.0
+var _sitting: Node3D
+var _bones: Skeleton3D
 
-const SLATE := Color(0.25, 0.28, 0.34)
+const SLATE := Color(0.165, 0.18, 0.21)
 const DARK := Color(0.10, 0.11, 0.14)
 const PALE := Color(0.88, 0.82, 0.70)
 
@@ -106,6 +108,10 @@ func _build() -> void:
 			[Vector3(s * 0.030, 0.026, 0.15), 0.010, 0.024], [Vector3(s * 0.012, 0.032, 0.235), 0.007, 0.010], [Vector3(s * 0.006, 0.033, 0.270), 0.002, 0.003]], SLATE.lightened(0.04), SLATE.darkened(0.25), 10))
 	for s: float in [-1.0, 1.0]:
 		_wings.append(_wing(s))
+	# At rest it is the bird from the pictures; in the air the one with wings.
+	_sitting = Beast.hide_of("falcon")
+	add_child(_sitting)
+	_bones = _sitting.find_children("*", "Skeleton3D", true, false)[0]
 
 
 ## Arm and hand of a spread wing, each with its row of feathers.
@@ -401,3 +407,13 @@ func _pose(delta: float, flying: bool) -> void:
 		_body.position.y = 0.07
 	else:
 		_body.rotation.z = 0.0
+	_sitting.visible = not open
+	_body.visible = open
+	if not open:
+		var hurt := mode == Mode.HURT
+		_sitting.rotation = Vector3(-0.25, 0, 0.35) if hurt else Vector3.ZERO
+		var down := 0.5 if hurt else (0.9 + maxf(sin(_t * 6.0), 0.0) * 0.5 if mode == Mode.EAT else 0.0)
+		_bones.set_bone_pose_rotation(_bones.find_bone("body"), Quaternion(Vector3.RIGHT, -down * 0.5))
+		_bones.set_bone_pose_rotation(_bones.find_bone("neck_a"), Quaternion(Vector3.RIGHT, -down * 0.6))
+		_bones.set_bone_pose_rotation(_bones.find_bone("neck_b"), Quaternion(Vector3.UP, _head.rotation.y * 0.5) * Quaternion(Vector3.RIGHT, -down * 0.4))
+		_bones.set_bone_pose_rotation(_bones.find_bone("head"), Quaternion(Vector3.UP, _head.rotation.y * 0.8))

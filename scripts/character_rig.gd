@@ -555,8 +555,13 @@ func wear_seax() -> void:
 	var brass := Mats.flat(Color(0.68, 0.50, 0.22), 0.4, 0.8)
 	kit.tube(hide, [Vector3(0, 0, 0), Vector3(0, 0.005, 0), Vector3(0, 0.17, 0), Vector3(0, 0.215, 0)], [0.008, 0.021, 0.019, 0.006], 8)
 	kit.tube(brass, [Vector3(0, -0.006, 0), Vector3(0, 0.018, 0)], [0.023, 0.023], 8)
-	kit.tube(Mats.textured("bark", Color(1.4, 1.1, 0.8)), [Vector3(0, -0.006, 0), Vector3(0, -0.11, 0), Vector3(0, -0.122, 0)], [0.013, 0.016, 0.006], 7)
-	_sling(Mats.instance(kit.commit()), Transform3D(Basis(Vector3.BACK, -1.35) * Basis(Vector3.RIGHT, 0.10), Vector3(-0.085, 1.005, 0.165)), "pelvis")
+	var all := Node3D.new()
+	all.add_child(Mats.instance(kit.commit()))
+	var knife := make_seax()
+	knife.scale = Vector3.ONE * 0.72
+	knife.position.y = -0.050
+	all.add_child(knife)
+	_sling(all, Transform3D(Basis(Vector3.BACK, -1.35) * Basis(Vector3.RIGHT, 0.10), Vector3(-0.085, 1.005, 0.165)), "pelvis")
 
 
 ## Sword in its scabbard on the left hip.
@@ -583,18 +588,7 @@ func give_bow() -> void:
 	_skeleton.add_child(_bow)
 	_slung = Bow.new()
 	_sling(_slung, Transform3D(Basis(Vector3.BACK, 0.62) * Basis(Vector3.UP, PI), Vector3(0.02, 1.27, -0.215)))
-	var kit := MeshKit.new()
-	var hide := Mats.textured("cloth", Color(0.44, 0.27, 0.16))
-	kit.tube(hide, [Vector3(0, -0.25, 0), Vector3(0, -0.24, 0), Vector3(0, 0.22, 0)], [0.01, 0.045, 0.058], 10)
-	kit.tube(Mats.flat(Color(0.72, 0.54, 0.25), 0.4, 0.8), [Vector3(0, 0.19, 0), Vector3(0, 0.225, 0)], [0.061, 0.063], 10)
-	var quiver := Node3D.new()
-	quiver.add_child(Mats.instance(kit.commit()))
-	for i in 5:
-		var a := Arrow.make()
-		a.position = Vector3(sin(i * 2.5) * 0.028, 0.40, cos(i * 2.5) * 0.028)
-		a.rotation = Vector3(-PI * 0.5 + sin(i * 4.0) * 0.05, 0, cos(i * 3.0) * 0.05)
-		a.scale = Vector3(1, 1, 0.8)
-		quiver.add_child(a)
+	var quiver := _prop("quiver")
 	_sling(quiver, Transform3D(Basis(Vector3.BACK, 0.45), Vector3(-0.07, 1.33, -0.185)))
 
 
@@ -789,91 +783,68 @@ func hold_shield(item: Node3D) -> void:
 
 
 static func make_shield(color: Color, rimmed := false) -> Node3D:
-	var kit := MeshKit.new()
+	var look := "shield_iron" if rimmed else "shield_red"
+	if not _shields.has(rimmed):
+		_shields[rimmed] = _round_shield()
+	var mi := MeshInstance3D.new()
+	mi.mesh = _shields[rimmed]
+	for side in 2:
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://assets/shaders/shield.gdshader")
+		mat.set_shader_parameter("look", load("res://assets/props/%s%s.jpg" % [look, "_back" if side == 1 else ""]))
+		mat.set_shader_parameter("paint", Vector3(color.r, color.g, color.b))
+		mat.set_shader_parameter("painted", 0.0 if side == 1 or rimmed else 1.0)
+		mi.set_surface_override_material(side, mat)
+	var root := Node3D.new()
+	root.add_child(mi)
+	return root
+
+
+static var _shields := {}
+
+
+## A round board with an iron boss: the pictures of its two sides are laid flat
+## over it. Surface 0 is the front with the rim, surface 1 the back.
+static func _round_shield() -> ArrayMesh:
 	const R := 0.36
-	var iron := Mats.flat(Color(0.42, 0.42, 0.44), 0.42, 0.75)
-	var field := Mats.textured("planks", color)
-	var back := Mats.textured("planks", Color(0.85, 0.72, 0.58))
-	var art := _serpents()
-	var half := Vector2(0.5, 0.5)
-	for i in 28:
-		var a := TAU * i / 28
-		var b := TAU * (i + 1) / 28
-		var p := Vector2(cos(a), sin(a))
-		var q := Vector2(cos(b), sin(b))
-		for l: Array in [[field, 0.016, 0.0, 1.6], [art, 0.0185, 0.0, 1.0]]:
-			# Slightly domed, painted face forward.
-			kit.quad(l[0], [Vector3(0, 0, l[1] + 0.035), Vector3(q.x * R, q.y * R, l[1]), Vector3(p.x * R, p.y * R, l[1]), Vector3(0, 0, l[1] + 0.035)], [half, half + q * Vector2(0.5, -0.5) * l[3], half + p * Vector2(0.5, -0.5) * l[3], half], Color.WHITE, Vector3.BACK)
-		kit.quad(back, [Vector3.ZERO, Vector3(p.x * R, p.y * R, 0), Vector3(q.x * R, q.y * R, 0), Vector3.ZERO], [half, half + p * 0.8, half + q * 0.8, half], Color.WHITE, Vector3.FORWARD)
-		kit.beam(iron, Vector3(p.x * R, p.y * R, 0.01), Vector3(q.x * R, q.y * R, 0.01), 0.046 if rimmed else 0.030)
-		if rimmed and i % 4 == 0:
-			kit.tube(iron, [Vector3(p.x, p.y, 0) * R * 0.93 + Vector3(0, 0, 0.014), Vector3(p.x, p.y, 0) * R * 0.93 + Vector3(0, 0, 0.032)], [0.014, 0.006], 7)
-	if rimmed:
-		for a: float in [0.4, 0.4 + PI / 3.0, 0.4 + PI / 1.5]:
-			var d := Vector3(cos(a), sin(a), 0)
-			for s: float in [-1.0, 1.0]:
-				kit.beam(iron, d * s * 0.08 + Vector3(0, 0, 0.047), d * s * (R - 0.005) + Vector3(0, 0, 0.022), 0.030, 0.008)
-	kit.tube(iron, [Vector3(0, 0, 0.046), Vector3(0, 0, 0.056), Vector3(0, 0, 0.060), Vector3(0, 0, 0.085), Vector3(0, 0, 0.105), Vector3(0, 0, 0.114)], [0.098, 0.096, 0.074, 0.066, 0.040, 0.004], 18)
-	kit.beam(Mats.flat(Color(0.2, 0.12, 0.08)), Vector3(0, -0.3, -0.02), Vector3(0, 0.3, -0.02), 0.035)
-	return Mats.instance(kit.commit())
-
-
-static func _serpents() -> StandardMaterial3D:
-	if not Mats._cache.has("serpents"):
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = Mats.tex("serpents.png")
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		m.alpha_scissor_threshold = 0.4
-		m.roughness = 0.8
-		m.metallic_specular = 0.3
-		Mats._cache["serpents"] = m
-	return Mats._cache["serpents"]
+	# radius, how far it stands out
+	var front := [[0.0, 0.112], [0.022, 0.109], [0.045, 0.098], [0.064, 0.078], [0.074, 0.056], [0.100, 0.050], [0.103, 0.041], [0.23, 0.034], [0.335, 0.020], [0.338, 0.027], [0.357, 0.022], [0.36, 0.010], [0.357, -0.004]]
+	var back := [[0.357, -0.004], [0.335, -0.004], [0.10, 0.012], [0.075, 0.014], [0.060, 0.055], [0.0, 0.085]]
+	var mesh := ArrayMesh.new()
+	for side in 2:
+		var line: Array = front if side == 0 else back
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in line.size() - 1:
+			var a: Array = line[i]
+			var b: Array = line[i + 1]
+			var d := Vector2(b[0] - a[0], b[1] - a[1])
+			var n := Vector2(-d.y, d.x).normalized()
+			for k in 32:
+				var ring: Array = []
+				for c: Array in [[a, k], [b, k], [b, k + 1], [a, k + 1]]:
+					var t: float = TAU * c[1] / 32.0
+					ring.append([Vector3(cos(t) * c[0][0], sin(t) * c[0][0], c[0][1]), Vector3(cos(t) * n.x, sin(t) * n.x, n.y), Vector2(0.5 + cos(t) * c[0][0] / R * 0.495 * (1.0 if side == 0 else -1.0), 0.5 - sin(t) * c[0][0] / R * 0.495)])
+				for o: int in [0, 2, 1, 0, 3, 2]:
+					st.set_normal(ring[o][1])
+					st.set_uv(ring[o][2])
+					st.add_vertex(ring[o][0])
+		st.index()
+		st.commit(mesh)
+	return mesh
 
 
 static func make_sword() -> Node3D:
-	var kit := MeshKit.new()
-	var steel := Mats.flat(Color(0.66, 0.67, 0.70), 0.25, 0.85)
-	var brass := Mats.flat(Color(0.62, 0.46, 0.20), 0.4, 0.8)
-	kit.tube(Mats.flat(Color(0.2, 0.12, 0.08)), [Vector3(0, -0.07, 0), Vector3(0, 0.08, 0)], [0.017, 0.017], 6)
-	kit.box(brass, Transform3D(Basis(), Vector3(0, 0.095, 0)), Vector3(0.17, 0.028, 0.035))
-	kit.box(brass, Transform3D(Basis(), Vector3(0, -0.085, 0)), Vector3(0.065, 0.035, 0.035))
-	kit.box(steel, Transform3D(Basis(), Vector3(0, 0.46, 0)), Vector3(0.052, 0.72, 0.011))
-	kit.box(steel, Transform3D(Basis(Vector3.BACK, PI / 4), Vector3(0, 0.82, 0)), Vector3(0.037, 0.037, 0.011))
-	return Mats.instance(kit.commit())
+	return _prop("sword")
 
 
 ## Held near the middle; the point looks up.
 static func make_spear() -> Node3D:
-	var kit := MeshKit.new()
-	var steel := Mats.flat(Color(0.60, 0.61, 0.64), 0.28, 0.85)
-	kit.tube(Mats.textured("bark", Color(1.7, 1.4, 1.1)), [Vector3(0, -0.92, 0), Vector3(0, -0.91, 0), Vector3(0, 0.98, 0)], [0.004, 0.0155, 0.0135], 7)
-	kit.tube(steel, [Vector3(0, 0.93, 0), Vector3(0, 1.06, 0)], [0.019, 0.012], 8)
-	for s: float in [-1.0, 1.0]:
-		kit.tube(steel, [Vector3(0, 0.965, 0), Vector3(s * 0.050, 0.985, 0)], [0.008, 0.003], 5)
-	var edge := [[1.04, 0.010], [1.10, 0.034], [1.20, 0.027], [1.33, 0.001]]
-	for i in 3:
-		for s: float in [-1.0, 1.0]:
-			for f: float in [-1.0, 1.0]:
-				var q := [Vector3(0, edge[i][0], f * 0.009), Vector3(s * edge[i][1], edge[i][0], 0), Vector3(s * edge[i + 1][1], edge[i + 1][0], 0), Vector3(0, edge[i + 1][0], f * (0.009 if i < 2 else 0.0))]
-				if s * f < 0.0:
-					q.reverse()
-				kit.quad(steel, q, [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], Color.WHITE, Vector3(s * 0.35, 0, f).normalized())
-	for k in 3:
-		kit.tube(Mats.textured("cloth", Color(0.35, 0.20, 0.12)), [Vector3(0, -0.10 + k * 0.05, 0), Vector3(0, -0.065 + k * 0.05, 0)], [0.018, 0.018], 7)
-	return Mats.instance(kit.commit())
+	return _prop("spear")
 
 
 static func make_seax() -> Node3D:
-	var kit := MeshKit.new()
-	var steel := Mats.flat(Color(0.62, 0.63, 0.66), 0.25, 0.85)
-	kit.tube(Mats.textured("bark", Color(1.4, 1.1, 0.8)), [Vector3(0, -0.06, 0), Vector3(0, 0.07, 0)], [0.015, 0.014], 7)
-	kit.box(steel, Transform3D(Basis(), Vector3(0, 0.185, 0)), Vector3(0.034, 0.23, 0.007))
-	for f: float in [-1.0, 1.0]:
-		var q := [Vector3(-0.017, 0.30, f * 0.0035), Vector3(0.017, 0.30, f * 0.0035), Vector3(0.017, 0.305, f * 0.0035), Vector3(-0.014, 0.385, 0)]
-		if f < 0.0:
-			q.reverse()
-		kit.quad(steel, q, [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], Color.WHITE, Vector3(0, 0, f))
-	return Mats.instance(kit.commit())
+	return _prop("seax")
 
 
 ## Twisted silver, worn on the forearm.
@@ -897,13 +868,7 @@ static func make_arm_ring() -> Node3D:
 
 ## What children are given instead of a sword.
 static func make_toy_sword() -> Node3D:
-	var kit := MeshKit.new()
-	var pale := Mats.textured("planks", Color(1.5, 1.25, 0.95))
-	kit.tube(Mats.textured("cloth", Color(0.42, 0.30, 0.20)), [Vector3(0, -0.07, 0), Vector3(0, 0.06, 0)], [0.017, 0.016], 7)
-	kit.box(pale, Transform3D(Basis(), Vector3(0, 0.075, 0)), Vector3(0.14, 0.028, 0.03))
-	kit.box(pale, Transform3D(Basis(), Vector3(0, 0.32, 0)), Vector3(0.042, 0.47, 0.018))
-	kit.box(pale, Transform3D(Basis(Vector3.BACK, PI / 4), Vector3(0, 0.555, 0)), Vector3(0.0297, 0.0297, 0.018))
-	return Mats.instance(kit.commit())
+	return _prop("toy")
 
 
 ## Father's old axe, or one of the two Björn forges.
@@ -930,9 +895,13 @@ static func _prop(file: String) -> Node3D:
 	var node: Node3D = (load("res://assets/props/%s.glb" % file) as PackedScene).instantiate()
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = load("res://assets/props/%s.jpg" % file)
-	mat.roughness = 0.55
-	mat.metallic = 0.15
-	mat.metallic_specular = 0.6
+	# Steel throws the sky back, wood and leather hardly; both were lit white in
+	# the pictures and need a little warmth out here.
+	var steel := not file in ["bow", "quiver", "toy"]
+	mat.albedo_color = Color(1.10, 1.0, 0.84) if steel else Color(1.20, 1.05, 0.84)
+	mat.roughness = 0.5 if steel else 0.88
+	mat.metallic = 0.15 if steel else 0.0
+	mat.metallic_specular = 0.55 if steel else 0.25
 	for m: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		m.material_override = mat
 	return node

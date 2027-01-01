@@ -60,7 +60,9 @@ func _ready() -> void:
 	# Raised stern deck and the tiller under the hero's hand.
 	var kit := MeshKit.new()
 	var wood := Mats.textured("planks", Color(0.8, 0.7, 0.6))
-	kit.box(wood, Transform3D(Basis(), Vector3(0, 0.56, 4.9)), Vector3(1.5, 0.1, 1.7), 0)
+	for i in 5:
+		var z := 4.2 + i * 0.35
+		kit.box(wood, Transform3D(Basis(), Vector3(0, 0.56, z)), Vector3(Structures.ship_room(z) * 2.0 + 0.12, 0.1, 0.33), 0)
 	kit.tube(Mats.textured("bark", Color(1.2, 1.0, 0.9)), [Vector3(0.95, 1.5, 5.5), Vector3(0.5, 1.62, 4.95), Vector3(0.12, 1.66, 4.4)], [0.05, 0.045, 0.03], 7)
 	_ship.add_child(Mats.instance(kit.commit()))
 	_crew()
@@ -76,7 +78,7 @@ func _crew() -> void:
 		rig.name = "Crew%d" % i
 		_ship.add_child(rig)
 		rig.setup({"cast": "freydis" if i == 0 else "", "tunic": l[0], "hair": l[1], "long_hair": l[2], "beard": 0.0 if l[2] else 1.0, "fur": i % 2 == 1})
-		rig.position = Vector3(0.62 if i % 2 == 0 else -0.62, 0.08, 2.35 - int(i / 2) * 2.6)
+		rig.position = Vector3(0.62 if i % 2 == 0 else -0.62, 0.21, [0.99, -1.54, -3.84][int(i / 2)])
 		# Rowers face the stern, and so the hero.
 		rig.rotation.y = PI
 		rig.play("Sitting_Idle")
@@ -115,7 +117,7 @@ func _process(delta: float) -> void:
 	var stern := _swell(0.0, 5.0) * amp
 	var port := _swell(-2.0, 0.0) * amp
 	var starboard := _swell(2.0, 0.0) * amp
-	_ship.position.y = 0.15 + (bow + stern + port + starboard) * 0.25
+	_ship.position.y = -0.05 + (bow + stern + port + starboard) * 0.25
 	_ship.rotation = Vector3(atan2(bow - stern, 10.0), steer * 0.05, _heel + atan2(starboard - port, 4.0) + sin(_t * 0.8) * 0.05 * amp)
 	Structures.keep_dry(_ship, _water)
 	_flash = maxf(_flash - delta * 3.0, 0.0)

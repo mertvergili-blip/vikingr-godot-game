@@ -22,19 +22,39 @@ static func _solid(root: Node3D, size: Vector3, at: Vector3, yaw := 0.0) -> void
 
 
 static func shield(kit: MeshKit, xf: Transform3D, color: Color, r := 0.42) -> void:
-	var front := Mats.textured("planks", color)
 	var rim := _iron()
-	var n := 14
+	var n := 18
+	var half := Vector2(0.5, 0.5)
 	for i in n:
 		var a := TAU * i / n
 		var b := TAU * (i + 1) / n
-		var p := Vector3(cos(a) * r, sin(a) * r, 0)
-		var q := Vector3(cos(b) * r, sin(b) * r, 0)
-		var mid := Vector3(0, 0, 0.06)
-		var mat: Material = front if (i / 2) % 2 == 0 else Mats.textured("planks", Color(2.0, 1.8, 1.5))
-		kit.quad(mat, [xf * mid, xf * q, xf * p, xf * mid], [Vector2(0.5, 0.5), Vector2(q.x, q.y) + Vector2(0.5, 0.5), Vector2(p.x, p.y) + Vector2(0.5, 0.5), Vector2(0.5, 0.5)], Color.WHITE, xf.basis.z.normalized())
-		kit.beam(rim, xf * p, xf * q, 0.045)
-	kit.box(rim, xf * Transform3D(Basis(Vector3.FORWARD, PI / 4), Vector3(0, 0, 0.07)), Vector3(0.14, 0.14, 0.1))
+		var p := Vector2(cos(a), sin(a))
+		var q := Vector2(cos(b), sin(b))
+		# Board, flange and boss, all from the one picture.
+		for ring: Array in [[0.28, 0.065, 1.0, 0.030], [0.18, 0.125, 0.28, 0.065], [0.0, 0.16, 0.18, 0.125]]:
+			var at: Array = []
+			var uv: Array = []
+			for c: Array in [[p, 0], [p, 2], [q, 2], [q, 0]]:
+				var w: Vector2 = c[0] * ring[c[1]]
+				at.append(xf * Vector3(w.x * r, w.y * r, ring[c[1] + 1] * r / 0.42))
+				uv.append(half + w * Vector2(0.495, -0.495))
+			at.reverse()
+			uv.reverse()
+			kit.quad(_painted(color, false), at, uv, Color.WHITE, (xf.basis * Vector3(p.x + q.x, p.y + q.y, 2.0 if ring[0] < 0.2 else 9.0)).normalized())
+		kit.quad(_painted(color, true), [xf * Vector3.ZERO, xf * Vector3(p.x * r, p.y * r, 0), xf * Vector3(q.x * r, q.y * r, 0), xf * Vector3.ZERO], [half, half + p * Vector2(-0.495, -0.495), half + q * Vector2(-0.495, -0.495), half], Color.WHITE, -xf.basis.z.normalized())
+		kit.beam(rim, xf * Vector3(p.x * r, p.y * r, 0.012), xf * Vector3(q.x * r, q.y * r, 0.012), 0.032)
+
+
+static func _painted(color: Color, back: bool) -> Material:
+	var key := "shield%s%s" % [color, back]
+	if not Mats._cache.has(key):
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://assets/shaders/shield.gdshader")
+		mat.set_shader_parameter("look", load("res://assets/props/shield_red%s.jpg" % ("_back" if back else "")))
+		mat.set_shader_parameter("paint", Vector3(color.r, color.g, color.b))
+		mat.set_shader_parameter("painted", 0.0 if back else 1.0)
+		Mats._cache[key] = mat
+	return Mats._cache[key]
 
 
 ## Houses are built in Norse; `build` picks hall, reed, log or daub.
@@ -267,6 +287,7 @@ static func dock(length: float) -> Node3D:
 ## Keeps the sea out of the ship's hull, wherever it floats now.
 static func keep_dry(ship: Node3D, sea: ShaderMaterial) -> void:
 	sea.set_shader_parameter("to_hull", ship.global_transform.affine_inverse())
+	sea.set_shader_parameter("hull_width", load("res://assets/props/longship_hull.png"))
 	sea.set_shader_parameter("has_hull", 1.0)
 
 
@@ -276,74 +297,77 @@ static func keep_boat_dry(boat: Node3D, sea: ShaderMaterial) -> void:
 	sea.set_shader_parameter("has_boat", 1.0)
 
 
+## Half the room between the planks of the longship, z metres from amidships.
+static func ship_room(z: float) -> float:
+	return 1.46 * pow(maxf(1.0 - pow(z / 7.1, 2.0), 0.0), 0.9) - 0.10
+
+
+## The hull comes from the pictures; floor, mast, sail and rigging are added.
 static func longship() -> Node3D:
 	var root := Node3D.new()
+	var hull: Node3D = (load("res://assets/props/longship.glb") as PackedScene).instantiate()
+	var key := "longship_hull"
+	if not Mats._cache.has(key):
+		var wood := StandardMaterial3D.new()
+		wood.albedo_texture = load("res://assets/props/longship%s.jpg" % ("_s" if Mats.plain else ""))
+		wood.albedo_color = Color(1.05, 0.94, 0.80)
+		wood.roughness = 0.85
+		wood.metallic_specular = 0.25
+		Mats._cache[key] = wood
+	for m: MeshInstance3D in hull.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = Mats._cache[key]
+	root.add_child(hull)
 	var kit := MeshKit.new()
-	var hull := Mats.textured("planks", Color(0.85, 0.72, 0.6))
-	var half := 6.6
-	var n := 18
-	var ribs: Array = []
-	for i in n + 1:
-		var t := lerpf(-1.0, 1.0, float(i) / n)
-		var beam_w := 1.55 * pow(maxf(1.0 - t * t, 0.0), 0.6) + 0.04
-		var sheer := 0.95 + 1.1 * pow(absf(t), 3.2)
-		var keel := -0.75 + 0.95 * pow(absf(t), 4.0)
-		var rib: Array = []
-		for k in 6:
-			var u := float(k) / 5.0
-			rib.append(Vector3(beam_w * pow(u, 0.5), lerpf(keel, sheer, pow(u, 1.7)), t * half))
-		ribs.append(rib)
-	for i in n:
-		for k in 5:
-			for s: float in [-1.0, 1.0]:
-				var m := Vector3(s, 1, 1)
-				var p := [ribs[i][k] * m, ribs[i][k + 1] * m, ribs[i + 1][k + 1] * m, ribs[i + 1][k] * m]
-				var uv := [Vector2(k * 0.17, i * 0.3), Vector2(k * 0.17 + 0.17, i * 0.3), Vector2(k * 0.17 + 0.17, i * 0.3 + 0.3), Vector2(k * 0.17, i * 0.3 + 0.3)]
-				var q: Array = p.duplicate()
-				q.reverse()
-				var uq := uv.duplicate()
-				uq.reverse()
-				kit.quad(hull if s > 0.0 else _dark(), p, uv)
-				kit.quad(_dark() if s > 0.0 else hull, q, uq)
-	for s: float in [-1.0, 1.0]:
-		for i in n:
-			kit.beam(_dark(), ribs[i][5] * Vector3(s, 1, 1), ribs[i + 1][5] * Vector3(s, 1, 1), 0.12)
-		for i in 7:
-			var r: Vector3 = ribs[5 + i + (1 if i > 3 else 0)][5]
-			var xf := Transform3D(Basis(Vector3.UP, s * PI * 0.5), Vector3((r.x + 0.1) * s, r.y - 0.1, -2.7 + i * 0.9))
-			shield(kit, xf, [Color(1.5, 0.42, 0.32), Color(0.4, 0.65, 1.0), Color(1.5, 1.05, 0.4)][i % 3], 0.38)
-		# Stem and stern curl up into carved ends.
-		var e := Vector3(0, 1.95, s * half)
-		kit.tube(_dark(), [Vector3(0, 0.1, s * (half - 0.25)), Vector3(0, 1.1, s * (half + 0.1)), e + Vector3(0, 0.3, s * 0.25), e + Vector3(0, 1.1, s * 0.25), e + Vector3(0, 1.6, s * 0.45), e + Vector3(0, 1.62, s * 0.95), e + Vector3(0, 1.45, s * 1.25)], [0.12, 0.15, 0.15, 0.14, 0.2, 0.15, 0.06], 7)
-	for i in 7:
-		var z := -3.9 + i * 1.3
-		kit.box(_wood(), Transform3D(Basis(), Vector3(0, 0.5, z)), Vector3(2.5, 0.08, 0.3), 0)
-	kit.box(_wood(), Transform3D(Basis(), Vector3(0, 0.02, 0)), Vector3(1.9, 0.06, 9.5), 2)
-	kit.tube(Mats.textured("bark", Color(1.3, 1.2, 1.1)), [Vector3(0, -0.4, 0), Vector3(0, 7.4, 0)], [0.15, 0.09], 8)
-	kit.tube(_dark(), [Vector3(-3.0, 6.7, 0.15), Vector3(3.0, 6.7, 0.15)], [0.08, 0.08], 6)
-	# Striped, wind-filled sail.
-	var red := Mats.textured("cloth", Color(0.62, 0.13, 0.10), 1.0)
-	var cream := Mats.textured("cloth", Color(1.0, 0.93, 0.78), 1.0)
-	for c in 8:
-		for r in 6:
+	var rope := Mats.flat(Color(0.30, 0.24, 0.17), 0.95)
+	# Loose floor boards at a height to row from.
+	for i in 27:
+		var z := -4.55 + i * 0.35
+		kit.box(_wood(), Transform3D(Basis(), Vector3(0, 0.17 + sin(i * 5.7) * 0.006, z)), Vector3(ship_room(z) * 2.0, 0.06, 0.33), 0)
+	var pole := Mats.textured("bark", Color(1.3, 1.2, 1.1))
+	kit.tube(pole, [Vector3(0, -0.4, 0), Vector3(0, 7.4, 0)], [0.15, 0.09], 8)
+	kit.box(_dark(), Transform3D(Basis(), Vector3(0, 0.30, 0)), Vector3(0.55, 0.24, 1.1), 2)
+	kit.tube(_dark(), [Vector3(-3.05, 6.68, -0.16), Vector3(0, 6.74, -0.16), Vector3(3.05, 6.68, -0.16)], [0.05, 0.085, 0.05], 6)
+	# A striped sail with the wind behind it, reef lines hanging on its face.
+	var red := Mats.textured("cloth", Color(0.50, 0.12, 0.09), 1.0)
+	var cream := Mats.textured("cloth", Color(0.88, 0.79, 0.62), 1.0)
+	# Seen from the deck the light comes through the cloth.
+	var red_in := Mats.textured("cloth", Color(0.95, 0.20, 0.13), 1.0)
+	var cream_in := Mats.textured("cloth", Color(1.55, 1.25, 0.88), 1.0)
+	var cols := 18
+	var rows := 9
+	for c in cols:
+		for r in rows:
 			var p: Array = []
 			var uv: Array = []
 			for o: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-				var u := (c + o.x) / 8.0
-				var v := (r + o.y) / 6.0
-				p.append(Vector3(lerpf(-2.8, 2.8, u), 6.65 - v * 4.2, 0.2 + sin(u * PI) * sin(v * PI * 0.85) * 1.0))
-				uv.append(Vector2(u * 6.0, v * 5.0))
+				p.append(_sail_at(float(c + o.x) / cols, float(r + o.y) / rows))
+				uv.append(Vector2(float(c + o.x) / cols * 6.0, float(r + o.y) / rows * 5.0))
 			var q: Array = p.duplicate()
 			q.reverse()
-			var mat: Material = red if c % 2 == 0 else cream
-			kit.quad(mat, p, uv)
-			kit.quad(mat, q, uv)
+			var uq := uv.duplicate()
+			uq.reverse()
+			var mat: Material = red if c % 4 < 2 else cream
+			var soil := Color.WHITE.darkened(0.16 * float(r) / rows + 0.05 * absf(sin(c * 2.3 + r)))
+			kit.quad(red_in if c % 4 < 2 else cream_in, p, uv, soil)
+			kit.quad(mat, q, uq, soil)
+	for v: float in [0.55, 0.72]:
+		for k in 10:
+			var at := _sail_at((k + 0.5) / 10.0, v) + Vector3(0, 0, 0.02)
+			kit.beam(rope, at, at + Vector3(0.02, -0.42, 0.03), 0.022)
 	for s: float in [-1.0, 1.0]:
-		kit.beam(_dark(), Vector3(0, 7.2, 0), Vector3(0, 2.2, s * (half - 0.2)), 0.03)
-		kit.beam(_dark(), Vector3(0, 7.0, 0), Vector3(s * 1.5, 1.0, -0.8), 0.03)
+		kit.beam(rope, Vector3(0, 7.2, 0), Vector3(0, 2.3, s * 6.55), 0.03)
+		for z: float in [-0.9, 0.5, 1.5]:
+			kit.beam(rope, Vector3(0, 7.0, 0), Vector3(s * 1.42, 0.95, z), 0.028)
+		kit.beam(rope, Vector3(s * 3.0, 6.68, -0.16), Vector3(s * 0.95, 1.1, 4.4), 0.022)
+		kit.beam(rope, _sail_at(0.5 + s * 0.5, 1.0), Vector3(s * 1.35, 0.95, 2.2), 0.028)
 	root.add_child(Mats.instance(kit.commit()))
-	_solid(root, Vector3(2.9, 2.6, 12.6), Vector3(0, 0.3, 0))
+	_solid(root, Vector3(3.0, 2.6, 13.4), Vector3(0, 0.3, 0))
 	return root
+
+
+static func _sail_at(u: float, v: float) -> Vector3:
+	var belly := sin(u * PI) * sin(v * PI * 0.85)
+	return Vector3(lerpf(-2.85, 2.85, u) * (1.0 - 0.05 * sin(v * PI)), 6.62 - v * 4.2 + 0.28 * sin(u * PI) * v * v, -0.20 - belly * 1.05)
 
 
 static func wattle_fence(a: Vector3, b: Vector3) -> Node3D:

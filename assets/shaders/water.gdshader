@@ -11,6 +11,7 @@ uniform float sea_clock = 0.0;
 // Turns world places into ship places; the sea stays out of the hull.
 uniform mat4 to_hull;
 uniform float has_hull = 0.0;
+uniform sampler2D hull_width : filter_linear, repeat_disable;
 uniform mat4 to_boat;
 uniform float has_boat = 0.0;
 global uniform float snow;
@@ -40,17 +41,15 @@ void vertex() {
 	boat = (to_boat * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz;
 }
 
-// The same curves as the planks in Structures.longship().
+// Half the hull's width was measured off the model (tools/fit_ship.py): along
+// the picture from bow to stern, 15 m; down it from -0.9 to 1.5 m, white 2 m.
 bool aboard(vec3 p) {
-	float t = abs(p.z) / 6.6;
-	if (t >= 1.0) {
+	vec2 at = vec2((p.z + 7.5) / 15.0, (p.y + 0.9) / 2.4);
+	if (at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0) {
 		return false;
 	}
-	float beam = 1.55 * pow(1.0 - t * t, 0.6) + 0.04;
-	float sheer = 0.95 + 1.1 * pow(t, 3.2);
-	float keel = -0.75 + 0.95 * pow(t, 4.0);
-	float u = pow(clamp((p.y - keel) / (sheer - keel), 0.0, 1.0), 0.588);
-	return abs(p.x) < beam * sqrt(u) - 0.01;
+	vec2 uv = (at * vec2(127.0, 47.0) + 0.5) / vec2(128.0, 48.0);
+	return abs(p.x) < textureLod(hull_width, uv, 0.0).r * 2.0 - 0.03;
 }
 
 // The same curves as the planks in Rowboat.

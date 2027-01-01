@@ -7,7 +7,9 @@ D={
 "horse":dict(s=1.22,off=-.08,fh=(.36,.80),fk=(.345,.42),ff=(.38,0),hh=(-.52,.90),hk=(-.43,.70),ho=(-.60,.46),hf=(-.54,0),na=(.28,.98),nb=(.47,1.22),hd=(.66,1.40),nose=(.90,1.10),tail=[(-.70,1.08),(-.80,1.0),(-.84,.1)],ear=(.72,1.47),eart=(.75,1.57),body=[(-.6,.98),(.35,.92)],low=[(-.25,.78),(.3,.74)]),
 "wolf":dict(s=.66,off=0,fh=(.30,.78),fk=(.30,.38),ff=(.38,0),hh=(-.55,.95),hk=(-.42,.66),ho=(-.68,.36),hf=(-.60,0),na=(.22,1.02),nb=(.42,1.16),hd=(.58,1.30),nose=(.90,1.17),tail=[(-.72,1.08),(-.84,.9),(-.84,.3)],ear=(.64,1.48),eart=(.68,1.63),body=[(-.55,1.02),(.2,.98)],low=[(-.2,.8),(.3,.85)],hinge=(.69,1.185),lip=[(.755,1.172),(.90,1.118)]),
 "dog":dict(s=.62,off=-.06,fh=(.27,.74),fk=(.28,.36),ff=(.35,0),hh=(-.70,.92),hk=(-.56,.64),ho=(-.85,.37),hf=(-.78,0),na=(.20,1.05),nb=(.36,1.22),hd=(.48,1.38),nose=(.90,1.30),tail=[(-.85,1.10),(-.90,1.22),(-.78,1.34),(-.6,1.36),(-.5,1.28)],ear=(.52,1.58),eart=(.57,1.76),body=[(-.7,1.02),(.2,1.0)],low=[(-.4,.82),(.3,.85)],hinge=(.65,1.29),lip=[(.72,1.272),(.91,1.262)]),
-"bear":dict(s=1.0,off=-.15,fh=(.27,.72),fk=(.22,.36),ff=(.36,0),hh=(-.66,.74),hk=(-.60,.42),ho=(-.72,.14),hf=(-.55,.02),na=(.32,.92),nb=(.46,.92),hd=(.60,.93),nose=(.90,.82),tail=[(-.93,.76),(-.95,.72)],ear=(.62,1.07),eart=(.63,1.15),body=[(-.6,.82),(.25,.88)],low=[(-.5,.62),(.3,.66)],hinge=(.67,.80),lip=[(.74,.782),(.92,.770)])}[n]
+"bear":dict(s=1.0,off=-.15,fh=(.27,.72),fk=(.22,.36),ff=(.36,0),hh=(-.66,.74),hk=(-.60,.42),ho=(-.72,.14),hf=(-.55,.02),na=(.32,.92),nb=(.46,.92),hd=(.60,.93),nose=(.90,.82),tail=[(-.93,.76),(-.95,.72)],ear=(.62,1.07),eart=(.63,1.15),body=[(-.6,.82),(.25,.88)],low=[(-.5,.62),(.3,.66)],hinge=(.67,.80),lip=[(.74,.782),(.92,.770)]),
+"sheep":dict(s=.66,off=.0,fh=(.25,.78),fk=(.245,.30),ff=(.30,0),hh=(-.62,.88),hk=(-.55,.58),ho=(-.75,.38),hf=(-.66,0),na=(.36,1.0),nb=(.48,1.14),hd=(.60,1.33),nose=(.92,1.20),tail=[(-.86,1.05),(-.92,.9),(-.91,.75)],ear=(.55,1.4),eart=(.55,1.5),noear=1,body=[(-.65,.92),(.3,.95)],low=[(-.45,.62),(.35,.68)]),
+"goat":dict(s=.68,off=.0,fh=(.26,.76),fk=(.28,.33),ff=(.33,0),hh=(-.58,.84),hk=(-.50,.56),ho=(-.72,.37),hf=(-.60,0),na=(.34,.96),nb=(.48,1.10),hd=(.64,1.30),nose=(.92,1.10),tail=[(-.80,.93),(-.90,.85),(-.92,.75)],ear=(.55,1.4),eart=(.55,1.55),noear=1,body=[(-.6,.88),(.3,.90)],low=[(-.4,.60),(.3,.62)])}[n]
 P,N,UV,I,T=load(n)
 def xat(z,y,front):   # middle of the leg at a height
     m=(abs(P[:,1]-y)<.05)&(abs(P[:,2]-z)<.13); x=abs(P[m,0]); return float((x.min()+x.max())/2 if y<.5 else 0) 
@@ -39,12 +41,13 @@ S=sp.coo_matrix((np.concatenate(v),(np.concatenate(r),np.concatenate(c))),(m,m))
 def seg(p,a,b): d=b-a; k=np.clip(((p-a)@d)/(d@d+1e-12),0,1); return np.linalg.norm(p-a-k[:,None]*d,axis=1)
 d=np.stack([np.min([seg(W0,a,b) for a,b in x[3]],0) if x[3] else np.full(m,9.) for x in B],1)
 d[:,0]*=.62          # the barrel is thick, its axis far from the skin
-d[:,1:3]*={"horse":.8,"wolf":.55,"dog":.55,"bear":.5}[n]; d[:,3]*=.8
+d[:,1:3]*={"horse":.8,"wolf":.55,"dog":.55,"bear":.5,"sheep":.6,"goat":.6}[n]; d[:,3]*=.8
+if n in("sheep","goat"): d[:,3]*=.5
 if n=="bear": d[:,0]*=.9; d[:,7]=9
 if n=="wolf": bk=(W0[:,2]<-.72)&(W0[:,1]>.2)&~((W0[:,2]>-.78)&(W0[:,1]<.5)); d[bk,8:]=9; d[bk,7]=.01
 near=d.argmin(1); A=np.maximum(A,1e-7); h=1.0/np.maximum(d.min(1),.01)**2; K=(L+sp.diags(A*h)).tocsc(); lu=sl.splu(K)
 Wt=np.stack([lu.solve(A*h*(near==i)) for i in range(len(B))],1)[inv]; Wt=np.clip(Wt,0,1); Wt/=Wt.sum(1,keepdims=True)
-k=np.clip((P[:,1]-D["ear"][1]+.03)/.07,0,1)[:,None]; Wt[:,3]+=(Wt[:,5:7]*(1-k)).sum(1); Wt[:,5:7]*=k
+k=np.clip((P[:,1]-D["ear"][1]+.03)/.07,0,1)[:,None]*(0 if "noear" in D else 1); Wt[:,3]+=(Wt[:,5:7]*(1-k)).sum(1); Wt[:,5:7]*=k
 red=np.zeros(len(P))
 if "lip" in D:
     (z0,y0),(z1,y1)=D["lip"]; line=lambda q:y0+(q[:,2]-z0)*(y1-y0)/(z1-z0)-q[:,1]   # >0 below the lips
@@ -86,7 +89,7 @@ s,off=D["s"],D["off"]; G_=lambda q:np.asarray(q)*[-s,s,-s]+[0,0,off]
 Q=G_(P); J=[np.zeros(3) if i==0 else G_(b[2]) for i,b in enumerate(B)]
 def ray(o,dr):       # farthest skin along a ray, in model units
     a,b,c=(P[I[:,k]] for k in range(3)); e1,e2=b-a,c-a; h=np.cross(dr,e2); q=(e1*h).sum(1); ok=abs(q)>1e-12; f=1/np.where(ok,q,1); so=o-a; u=f*(so*h).sum(1); g=np.cross(so,e1); v=f*(g@dr); tt=f*(e2*g).sum(1); k=ok&(u>=0)&(v>=0)&(u+v<=1)&(tt>0); return tt[k].max() if k.any() else 0.
-js={"joints":{b[0]:[round(float(x),4) for x in j] for b,j in zip(B,J)},"hock":{"horse":.9,"wolf":1.1,"dog":1.25,"bear":.5}[n],"leg":round(D["fh"][1]*s,3)}
+js={"joints":{b[0]:[round(float(x),4) for x in j] for b,j in zip(B,J)},"hock":{"horse":.9,"wolf":1.1,"dog":1.25,"bear":.5,"sheep":1.0,"goat":1.0}[n],"leg":round(D["fh"][1]*s,3)}
 if "lip" in D:
     y=y0+(z1-.035-z0)*(y1-y0)/(z1-z0); z=z1-.035; m=(abs(P[:,2]-z)<.03)&(abs(P[:,1]-y)<.03); hw=float(abs(P[m,0]).max())*.62; g=G_([0,y,z]); js["mouth"]=[round(float(x),4) for x in g]+[round(hw*s,4)]
 if n=="horse":

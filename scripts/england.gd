@@ -90,7 +90,7 @@ func _build() -> void:
 		_torch(p)
 	var s: float = _terrain.shore_z(8.0)
 	var ship := Structures.longship()
-	ship.position = Vector3(8.0, 0.1, s + 3.5)
+	ship.position = Vector3(8.0, -0.05, s + 3.5)
 	ship.rotation.y = 0.12
 	add_child(ship)
 	Structures.keep_dry(ship, _terrain.get_node("Water").material_override)

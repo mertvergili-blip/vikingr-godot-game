@@ -20,6 +20,10 @@ var _t := 0.0
 var _gait := 0.0
 var _speed := 0.0
 var _call := 6.0
+var _bones: Skeleton3D
+var _joint: Dictionary = {}
+var _hips := Vector3.ZERO
+var _bow := 0.0
 
 
 func setup(terrain: Node, at: Vector2, tone: int) -> void:
@@ -35,10 +39,13 @@ func setup(terrain: Node, at: Vector2, tone: int) -> void:
 	position = Vector3(start.x, terrain.get_height(start.x, start.y), start.y)
 	rotation.y = randf() * TAU
 	_build(tone)
-	scale = Vector3.ONE * (0.42 if chick else 1.28 if cock else 1.1)
+	scale = Vector3.ONE * (0.42 if chick else 1.0)
 
 
 func _build(tone: int) -> void:
+	if not chick:
+		_model(tone)
+		return
 	var back: Color = [Color(0.50, 0.25, 0.10), Color(0.30, 0.22, 0.17), Color(0.74, 0.66, 0.54), Color(0.58, 0.40, 0.20)][tone % 4]
 	var belly := back.lerp(Color(0.85, 0.70, 0.48), 0.45)
 	if cock:
@@ -102,6 +109,34 @@ func _build(tone: int) -> void:
 		_legs.append(leg)
 
 
+## The grown birds come from the pictures; only the chicks are sewn here.
+func _model(tone: int) -> void:
+	var skin := Beast.hide_of("rooster" if cock else "hen", Color.WHITE if cock else [Color.WHITE, Color(0.62, 0.55, 0.52), Color(1.35, 1.35, 1.40), Color(1.15, 0.98, 0.80)][tone % 4])
+	add_child(skin)
+	_bones = skin.find_children("*", "Skeleton3D", true, false)[0]
+	for b: String in ["body", "neck_a", "neck_b", "head", "leg_0", "leg_1"]:
+		_joint[b] = _bones.find_bone(b)
+	_hips = _bones.get_bone_rest(_joint["leg_0"]).origin * Vector3(0, 1, 1)
+
+
+func _turn(bone: String, x: float) -> void:
+	_bones.set_bone_pose_rotation(_joint[bone], Quaternion(Vector3.RIGHT, x))
+
+
+## The whole bird tips over its hips to reach the ground, legs staying put.
+func _pose(go: float, peck: float, delta: float) -> void:
+	_bow = lerpf(_bow, peck, 1.0 - exp(-16.0 * delta))
+	var tip := -_bow * 0.85
+	_turn("body", tip)
+	_bones.set_bone_pose_position(_joint["body"], _hips - Quaternion(Vector3.RIGHT, tip) * _hips + Vector3.UP * absf(cos(_gait)) * 0.008 * go)
+	_turn("leg_0", sin(_gait) * 0.6 * go - tip)
+	_turn("leg_1", -sin(_gait) * 0.6 * go - tip)
+	var nod := sin(_gait * 2.0) * 0.16 * go
+	_turn("neck_a", -_bow * 0.55 - nod)
+	_turn("neck_b", -_bow * 0.45)
+	_turn("head", -_bow * 0.40 + nod)
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	_call -= delta
@@ -145,6 +180,10 @@ func _process(delta: float) -> void:
 	position = Vector3(here.x, _terrain.get_height(here.x, here.y), here.y)
 	_gait += delta * _speed * 17.0
 	var go := clampf(_speed / 0.4, 0.0, 1.0)
+	if _bones:
+		var feeds := go < 0.2 and fmod(_t, 5.2) > 1.6
+		_pose(go, (0.78 + 0.22 * signf(sin(_t * 11.0))) if feeds else 0.0, delta)
+		return
 	_legs[0].rotation.x = sin(_gait) * 0.7 * go
 	_legs[1].rotation.x = -sin(_gait) * 0.7 * go
 	_body.position.y = 0.19 + absf(cos(_gait)) * 0.008 * go

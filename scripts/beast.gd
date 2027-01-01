@@ -50,7 +50,7 @@ func wear(who: Deer, kind: String, tint := Color.WHITE, jaw: Node3D = null, tail
 		var ear := Node3D.new()
 		who._head.add_child(ear)
 		who._ears.append(ear)
-	var skin: Node3D = (load(FOLDER + kind + ".glb") as PackedScene).instantiate()
+	var skin := hide_of(kind, tint)
 	add_child(skin)
 	_bones = skin.find_children("*", "Skeleton3D", true, false)[0]
 	for i in 4:
@@ -65,14 +65,21 @@ func wear(who: Deer, kind: String, tint := Color.WHITE, jaw: Node3D = null, tail
 		_knees.append(_bones.find_bone("knee_%d" % i))
 		if i > 1:
 			_hocks.append(_bones.find_bone("hock_%d" % i))
+
+
+## The skin on its skeleton, with its picture.
+static func hide_of(kind: String, tint := Color.WHITE) -> Node3D:
+	var skin: Node3D = (load(FOLDER + kind + ".glb") as PackedScene).instantiate()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://assets/shaders/beast.gdshader")
-	mat.set_shader_parameter("look", load(FOLDER + kind + ("_s.jpg" if Mats.plain else ".jpg")))
+	var small := FOLDER + kind + "_s.jpg"
+	mat.set_shader_parameter("look", load(small if Mats.plain and ResourceLoader.exists(small) else FOLDER + kind + ".jpg"))
 	mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	mat.set_shader_parameter("glow", 0.9 if kind == "wolf" else 0.0)
 	for m: MeshInstance3D in skin.find_children("*", "MeshInstance3D", true, false):
 		m.material_override = mat
 		m.extra_cull_margin = 0.6
+	return skin
 
 
 ## Something that stays on one bone. It is placed in the animal's own space.

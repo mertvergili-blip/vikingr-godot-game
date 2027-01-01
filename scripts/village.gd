@@ -35,7 +35,7 @@ func _ready() -> void:
 	dock.position = Vector3(3, DOCK_Y, s - 4.0)
 	add_child(dock)
 	var ship := Structures.longship()
-	ship.position = Vector3(7.2, 0.15, s + 6.5)
+	ship.position = Vector3(7.2, -0.05, s + 6.5)
 	ship.rotation.y = 0.06
 	ship.set_script(load("res://scripts/bob.gd"))
 	add_child(ship)
