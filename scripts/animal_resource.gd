@@ -110,6 +110,6 @@ func can_interact() -> bool:
 
 
 func interact(_player: Node) -> void:
-	_cooldown = cooldown_time
+	_cooldown = cooldown_time * (2.0 if GameClock.is_winter() else 1.0)
 	_rest = 2.0
 	gain(resource_type, 1)

@@ -9,6 +9,7 @@ enum State { EMPTY, GROWING, READY }
 
 var _state := State.EMPTY
 var _grown := 0.0
+var _frozen := false
 var _crop: MultiMeshInstance3D
 const W := 3.4
 const L := 7.0
@@ -29,6 +30,10 @@ func _ready() -> void:
 		var x := -W * 0.5 + 0.34 + i * 0.68
 		kit.tube(Mats.textured("dirt", Color(0.75, 0.68, 0.62)), [Vector3(x, -0.12, -L * 0.5), Vector3(x, -0.06, -L * 0.5 + 0.3), Vector3(x, -0.06, L * 0.5 - 0.3), Vector3(x, -0.12, L * 0.5)], [0.05, 0.3, 0.3, 0.05], 10, 0.5)
 	add_child(Mats.instance(kit.commit()))
+	# Snow settles into the furrows.
+	var snow := MeshKit.new()
+	snow.quad(Mats.snow(), [Vector3(-W * 0.5, 0.13, L * 0.5), Vector3(-W * 0.5, 0.13, -L * 0.5), Vector3(W * 0.5, 0.13, -L * 0.5), Vector3(W * 0.5, 0.13, L * 0.5)], [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)])
+	add_child(Mats.snow_cap(snow))
 
 	var xf: Array = []
 	for i in 5:
@@ -42,6 +47,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# Frost takes whatever is still standing.
+	if GameClock.is_winter() != _frozen:
+		_frozen = not _frozen
+		if _frozen and _state != State.EMPTY:
+			_state = State.EMPTY
+		_refresh()
 	if _state == State.GROWING:
 		_grown = minf(_grown + delta / grow_time, 1.0)
 		if _grown >= 1.0:
@@ -55,7 +66,7 @@ func _refresh() -> void:
 	(_crop.material_override as ShaderMaterial).set_shader_parameter("tint", Color(0.36, 0.62, 0.32).lerp(Color(0.92, 0.86, 0.76), smoothstep(0.55, 1.0, _grown)))
 	match _state:
 		State.EMPTY:
-			prompt_text = "Buğday ek"
+			prompt_text = "Toprak donmuş, baharı bekle" if _frozen else "Buğday ek"
 			work_sound = "dig"
 		State.READY:
 			prompt_text = "Hasat et"
@@ -74,7 +85,7 @@ func set_state(saved: Array) -> void:
 
 
 func can_interact() -> bool:
-	return _state != State.GROWING
+	return _state != State.GROWING and not _frozen
 
 
 func interact(_player: Node) -> void:

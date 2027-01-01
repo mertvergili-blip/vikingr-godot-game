@@ -5,7 +5,7 @@ extends Control
 
 signal closed()
 
-const TABS := {"bag": "Heybe", "saga": "Saga", "self": "Ben"}
+const TABS := {"bag": "Heybe", "saga": "Saga", "folk": "Köy", "self": "Ben"}
 const TOOL_NAMES := {"axe": ["Babanın baltası", "Keskin balta", "Usta baltası"], "sickle": ["", "Demir orak"], "hook": ["", "Çift kanca"], "boots": ["", "Yumuşak çizme"]}
 
 var _tab := "bag"
@@ -31,7 +31,7 @@ func _ready() -> void:
 	_tabs.add_theme_constant_override("separation", 6)
 	v.add_child(_tabs)
 	_page.add_theme_stylebox_override("panel", UI.parchment())
-	_page.custom_minimum_size = Vector2(760, 520)
+	_page.custom_minimum_size = Vector2(760, 470 if UI.touch() else 520)
 	v.add_child(_page)
 	_body.add_theme_constant_override("separation", 8)
 	_page.add_child(_body)
@@ -61,7 +61,7 @@ func _turn(tab: String) -> void:
 func _refresh() -> void:
 	UI.clear(_tabs)
 	for t: String in TABS:
-		var b := UI.small_button(TABS[t], 150)
+		var b := UI.small_button(TABS[t], 132)
 		b.add_theme_stylebox_override("normal", UI.button("", t == _tab).get_theme_stylebox("normal"))
 		b.pressed.connect(_turn.bind(t))
 		_tabs.add_child(b)
@@ -72,6 +72,7 @@ func _refresh() -> void:
 	match _tab:
 		"bag": _bag()
 		"saga": _saga()
+		"folk": _folk()
 		"self": _self()
 
 
@@ -138,9 +139,9 @@ func _wrapped(text: String, font: int, color := UI.INK) -> Label:
 
 
 func _saga() -> void:
-	_heading("%s sagası" % Hero.hero_name, "%s. Gün %d." % [Hero.full_name(), GameClock.day + 1])
+	_heading("%s sagası" % Hero.hero_name, "%s. %s." % [Hero.full_name(), GameClock.date()])
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(668, 360)
+	scroll.custom_minimum_size = Vector2(668, 305 if UI.touch() else 360)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_body.add_child(scroll)
 	var v := VBoxContainer.new()
@@ -150,12 +151,12 @@ func _saga() -> void:
 		v.add_child(UI.ink("Henüz yazılacak bir şey yapmadın.", 21, UI.INK_SOFT))
 	for e: Array in Hero.saga:
 		var h := HBoxContainer.new()
-		var d := UI.ink("Gün %d" % (e[0] + 1), 17, UI.RUST, true)
-		d.custom_minimum_size.x = 86
+		var d := UI.ink("%d. yıl\n%s" % [GameClock.year(e[0]), GameClock.SEASONS[GameClock.season(e[0])]], 15, UI.RUST, true)
+		d.custom_minimum_size.x = 104
 		d.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		h.add_child(d)
 		var l := _wrapped(e[1], 21)
-		l.custom_minimum_size.x = 560
+		l.custom_minimum_size.x = 540
 		h.add_child(l)
 		v.add_child(h)
 	await get_tree().process_frame
@@ -163,8 +164,43 @@ func _saga() -> void:
 		scroll.scroll_vertical = 100000
 
 
+func _folk() -> void:
+	_heading("Köy", "Kim seni nasıl biliyor. Ambarda %d yiyecek, %d odun var." % [Folk.food, Folk.wood])
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(668, 305 if UI.touch() else 360)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_body.add_child(scroll)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 7)
+	scroll.add_child(v)
+	for who: String in Folk.everyone():
+		var h := HBoxContainer.new()
+		var left := VBoxContainer.new()
+		left.custom_minimum_size.x = 176
+		left.add_theme_constant_override("separation", -3)
+		left.add_child(UI.ink(Folk.label(who), 21, UI.INK, true))
+		var mood := Folk.mood(who)
+		var good := mood in ["Dost", "Yakın"]
+		left.add_child(UI.ink("%s, %d yaşında%s" % [mood, Folk.age(who), ", hasta" if Folk.is_ill(who) else ""], 17, Color(0.20, 0.36, 0.14) if good else UI.RUST if mood in ["Soğuk", "Küskün"] else UI.INK_SOFT))
+		h.add_child(left)
+		var right := VBoxContainer.new()
+		right.add_theme_constant_override("separation", -2)
+		var known := Folk.known(who)
+		if known.is_empty():
+			known = [["Seni daha tanımıyor.", true, 0]]
+		for m: Array in known.slice(0, 2):
+			var l := _wrapped(m[0], 18, UI.INK if m[1] else UI.RUST)
+			l.custom_minimum_size.x = 470
+			right.add_child(l)
+		h.add_child(right)
+		v.add_child(h)
+		v.add_child(UI.divider(600))
+	for who: String in Folk.dead:
+		v.add_child(UI.ink("%s, %d yaşında öldü" % [Folk.label(who), Folk.dead[who][1]], 18, UI.INK_SOFT))
+
+
 func _self() -> void:
-	_heading(Hero.full_name(), Fame.get_title())
+	_heading(Hero.full_name(), "%s, %d yaşında" % [Fame.get_title(), Folk.hero_age()])
 	_meter("Şöhretin", float(Fame.player_fame), Fame.next_goal(), Color(0.62, 0.42, 0.13))
 	_meter("Steinar'ın şöhreti", Fame.steinar_fame, Fame.next_goal(), UI.RUST)
 	_body.add_child(UI.divider(660))

@@ -40,7 +40,7 @@ const TREES := {
 		"start": {"t": "Gel, otur. Kavga aptallar içindir. Sana 40 altın vereyim. Karşılığında meclis günü susarsın. Sadece susmak. Ne kolay para.", "c": [
 			["Altını al ve kabul et", "take", {"gold": 40, "honor": -2, "rival": 12, "flag": "steinar_offer", "also": "sold_out", "saga": "Steinar'ın altınını aldım. Avucumda ağır geldi."}],
 			["[Kurnazlık] Al, ama sözünü tutma", "trick", {"gold": 40, "cunning": 2, "flag": "steinar_offer", "also": "tricked_steinar", "saga": "Steinar bana altın verip sustuğumu sandı."}],
-			["Altını ayağının dibine at", "refuse", {"honor": 2, "fame": 6, "flag": "steinar_offer", "saga": "Steinar sessizliğimi satın almak istedi. Altınını çamura attım."}]]},
+			["Altını ayağının dibine at", "refuse", {"honor": 2, "fame": 6, "flag": "steinar_offer", "also": "refused_gold", "saga": "Steinar sessizliğimi satın almak istedi. Altınını çamura attım."}]]},
 		"take": {"t": "Akıllı çocuk. Baban bu kadar akıllı değildi.", "c": [["...", "", {}]]},
 		"trick": {"t": "Güzel. El sıkışalım. Elin terliyor, {name}. Heyecandan olmalı.", "c": [["Heyecandan.", "", {}]]},
 		"refuse": {"t": "Herkesin önünde mi? Bunu unutmayacağım. Geceleri kapını iyi kapat.", "c": [["Kapım açık, Steinar.", "", {}]]},
@@ -54,7 +54,7 @@ const TREES := {
 			["Ona süt ver ve ateşin yanına götür", "help", {"milk": -1, "honor": 2, "fame": 5, "flag": "stranger_done", "also": "stranger_saved", "saga": "Kıyıda yarı ölü bir yabancı buldum. Ona süt ve ateş verdim. Adı Kenneth."}, {"milk": 1}],
 			["Pelerinini ver, köyü göster", "warm", {"honor": 1, "fame": 2, "flag": "stranger_done", "also": "stranger_saved", "saga": "Kıyıya vuran yabancı Kenneth'i köye aldım."}],
 			["[Kurnazlık] Batıyı nasıl savunuyorlar, anlat", "trade", {"cunning": 2, "flag": "stranger_done", "also": "stranger_secret", "saga": "Kenneth'in canı karşılığında batıdaki manastırın gizli geçidini öğrendim."}],
-			["Steinar'ın adamlarına sat", "sell", {"gold": 30, "honor": -3, "fame": -4, "flag": "stranger_done", "saga": "Yardım isteyen bir adamı 30 altına sattım. Freydis gördü."}]]},
+			["Steinar'ın adamlarına sat", "sell", {"gold": 30, "honor": -3, "fame": -4, "flag": "stranger_done", "also": "stranger_sold", "saga": "Yardım isteyen bir adamı 30 altına sattım. Freydis gördü."}]]},
 		"help": {"t": "Sen... Seni anlatmışlardı bize. Canavarlar diye. Bunu unutmam. Batıda bir manastır var, duvarının batı köşesi yıkık. Kimseye söyleme.", "c": [["İç, konuşma.", "", {"flag": "stranger_secret"}]]},
 		"warm": {"t": "Tanrı seni korusun. Hangisi dinliyorsa artık.", "c": [["Hepsi dinler.", "", {}]]},
 		"trade": {"t": "Manastırın batı duvarı yıkık. Nöbetçiler oraya bakmaz. Çanı susturan herkesi susturur. Şimdi... şimdi su verir misin?", "c": [["Al.", "", {}]]},
@@ -87,7 +87,7 @@ const TREES := {
 		"start": {"t": "Lütfen! Bu sandıkta altın yok. Yalnızca kitaplar. Yetmiş yıllık emek. Altın haçı al, ama kitapları bırak.", "c": [
 			["Haçı al, kitapları bırak", "cross", {"loot": 35, "honor": 1, "flag": "monk_done"}],
 			["Hiçbir şey alma. 'Saklan.'", "spare", {"honor": 3, "fame": 4, "flag": "monk_done", "also": "monk_spared", "saga": "Manastırda yaşlı bir keşişi bağışladım. Bana adını söyledi: Aldhelm."}],
-			["Hepsini al. Kitap kapağındaki gümüşü de", "all", {"loot": 60, "honor": -3, "flag": "monk_done", "saga": "Bir keşişin yetmiş yıllık kitaplarını kapaklarındaki gümüş için söktüm."}]]},
+			["Hepsini al. Kitap kapağındaki gümüşü de", "all", {"loot": 60, "honor": -3, "flag": "monk_done", "also": "monk_robbed", "saga": "Bir keşişin yetmiş yıllık kitaplarını kapaklarındaki gümüş için söktüm."}]]},
 		"cross": {"t": "...Teşekkür ederim. Bunu söylediğime inanamıyorum.", "c": [["Ben de.", "", {}]]},
 		"spare": {"t": "Neden? ...Benim adım Aldhelm. Birinin bunu bilmesini istedim. Mezarlığın yanındaki sandığa bak. Torvald diye bir adamın eşyaları orada. Gömmüştük, dua da etmiştik.", "c": [["Hatırlayacağım, Aldhelm.", "", {}]]},
 		"all": {"t": "Kör müsünüz siz? Bunlar... bunlar dünya...", "c": [["Sus artık.", "", {}]]}},
@@ -95,6 +95,39 @@ const TREES := {
 		"start": {"t": "{name}! Kuzeyden fırtına geliyor! Yelkeni indirirsek gece karaya çıkarız, kimse görmez. Üstüne sürersek gün ağarmadan varırız ama gemi bizi döver!", "c": [
 			["[Kurnazlık] Yelkeni indirin. Karanlıkta varırız.", "", {"cunning": 1, "flag": "arrive_night"}],
 			["Üstüne sürün! Thor bizi izlesin!", "", {"might": 1, "health": -20, "fame": 3, "flag": "arrive_dawn"}]]}},
+	"torstein_meet": {
+		"start": {"t": "Dur bakayım. Halfdan'ın yürüyüşü bu. Ben Torstein. Babanla aynı dalgada ıslandım, çocuk.", "c": [
+			["Bana onu anlat.", "father", {"honor": 1}], ["Hâlâ balığa çıkıyor musun?", "sea", {}]]},
+		"father": {"t": "Kışın denize bakardı, konuşmazdı. Bir gün sordum. 'Köyü sayıyorum' dedi. 'Baharda eksik olmasın.' O yüzden ambarı hiç boş bırakmazdı.", "c": [["Ben de bırakmam.", "", {"flag": "met_torstein", "saga": "Yaşlı Torstein babamı anlattı: Her kış köyü sayarmış, baharda eksik olmasın diye."}]]},
+		"sea": {"t": "Deniz beni çağırıyor ama dizlerim başka köyden. Şimdi ağ onarıp gençlerin yalanlarını dinliyorum.", "c": [["Benimkiler doğru çıkar.", "", {"flag": "met_torstein"}]]},
+	},
+	"ragnhild_meet": {
+		"start": {"t": "Ragnhild. Köyün sırtındaki her gömlek bu ellerden geçti. Seninkinin dikişi atmış, biliyor muydun?", "c": [
+			["Diker misin?", "sew", {}], ["Tek başına mı çalışıyorsun?", "alone", {"honor": 1}]]},
+		"sew": {"t": "Dikerim. Karşılığında oğlum Ulf'a göz kulak ol. Kocam denizde kalalı beri kılıçlı her adamın peşinden gidiyor.", "c": [["Gözüm üstünde olur.", "", {"flag": "met_ragnhild", "honor": 1}]]},
+		"alone": {"t": "Ulf var. On bir yaşında, evin erkeği sanıyor kendini. Kışın tezgâh durmuyor. Durursa düşünmeye başlıyorum.", "c": [["Kışın uğrarım.", "", {"flag": "met_ragnhild", "honor": 1}]]},
+	},
+	"ulf_meet": {
+		"start": {"t": "Sen {name} misin? Batıya gidecekmişsin! Beni de götürsene. Çok hafifim, yer kaplamam!", "c": [
+			["Önce biraz büyü.", "grow", {}], ["Kılıç tutmayı biliyor musun?", "sword", {"might": 1}]]},
+		"grow": {"t": "Büyüyorum zaten! Her kış direğe çizik atıyoruz. Görürsün, bir gün senden uzun olacağım.", "c": [["Bekliyorum.", "", {"flag": "met_ulf"}]]},
+		"sword": {"t": "Sopayla biliyorum! Gunnar amca bana 'kurt yavrusu' diyor. Annem duyunca kızıyor.", "c": [["Kurt yavrusu, ha?", "", {"flag": "met_ulf"}]]},
+	},
+	"gunnar_meet": {
+		"start": {"t": "Yavaş bas. Yarım saattir dinlediğim geyiği kaçırdın. Ben Gunnar. Orman benim ambarım.", "c": [
+			["Kusura bakma.", "sorry", {"honor": 1}], ["Geyik zaten kaçacaktı.", "joke", {"cunning": 1}]]},
+		"sorry": {"t": "Özür avı geri getirmez ama iyi bir huy. Kışın kurtlar köye iner. O gece yanımda sessiz basan biri işime yarar.", "c": [["Haber ver yeter.", "", {"flag": "met_gunnar"}]]},
+		"joke": {"t": "Ha! Belki. Karım Sigrid'e böyle konuşma, seni kazana atar.", "c": [["Aklımda tutarım.", "", {"flag": "met_gunnar"}]]},
+	},
+	"sigrid_meet": {
+		"start": {"t": "Ellerin boşsa bir çapa al. Ben Sigrid. Köyün ekmeği bu topraktan, birası bu ellerden çıkar.", "c": [
+			["Kışa yetecek mi?", "winter", {"honor": 1}], ["Birayı duyunca geldim.", "beer", {}]]},
+		"winter": {"t": "Yetmez. Her ağız günde bir lokma ister, kış dört gün sürer, biz on kişiyiz. Hesabı sen yap. Ambar, büyük evin yanında. Kapısı herkese açık.", "c": [["Payımı koyarım.", "", {"flag": "met_sigrid", "saga": "Sigrid hesabı önüme koydu: Kış dört gün, ağız on. Ambar yetmiyor."}]]},
+		"beer": {"t": "Herkes birayı duyunca geliyor. Buğdayı duyunca gelen yok. Farkı görüyor musun?", "c": [["Buğdayla gelirim.", "", {"flag": "met_sigrid"}]]},
+	},
+	"wait_season": {
+		"start": {"t": "Ocağın başına otur. Dışarıda günler geçer, mevsim döner. Ambarda ne varsa köy onunla yaşar, sen de heybendekiyle.", "c": [
+			["Mevsim dönene kadar kal", "", {"season": true}], ["Vazgeç", "", {}]]}},
 	"sail": {
 		"start": {"t": "Kürekler hazır, rüzgâr batıya esiyor. Açılırsak geri dönüş yok, ta ki ganimetle ya da onsuz dönene kadar. Hazır mısın {name}?", "c": [["Yelken aç!", "", {"sail": true}], ["Henüz değil.", "", {}]]}},
 }
@@ -106,4 +139,9 @@ const BARKS := {
 	"Audur": {"day": ["Kargalar bugün sessiz.", "Ayak izlerin buradan geçmişti, yarın."], "night": ["Ay bir şey saklıyor."], "raid": ["Elindeki kan kurudu ama rüyalarında kurumaz."], "honor": ["Taşlar sana eğiliyor."], "shame": ["Gölgen boyunu geçmiş."]},
 	"Freydis": {"day": ["Halatı bırakma dedim, bıraktılar!", "Rüzgâr döndü. Hissettin mi?"], "night": ["Yıldızlar açık. Tam yelken gecesi."], "raid": ["Bir daha ne zaman açılıyoruz?"], "honor": ["Seninle her denize çıkarım."], "shame": ["O yabancıya yaptığını gördüm."]},
 	"Steinar": {"day": ["Bak, çiftçimiz uyanmış.", "Yavaş yürü. Düşersin."], "night": ["Karanlıkta herkes aynı boyda."], "raid": ["Birkaç keşiş kovaladın diye..."], "honor": ["İyilik pahalı bir huydur."], "shame": ["Sen de benden farksızmışsın."]},
+	"Torstein": {"day": ["Martılar alçaktan uçuyor.", "Bu ağın deliği balıktan çok."], "night": ["Dalga sesi olmadan uyuyamam."], "raid": ["Dönenleri sayarım. Hep."], "honor": ["Baban görse başını sallardı. Çok bile sayılır."], "shame": ["Baban böyle yapmazdı, çocuk."]},
+	"Ragnhild": {"day": ["Ulf! Uzağa gitme!", "İplik koptu yine."], "night": ["Gece dikiş göz ister."], "raid": ["Bir daha gidersen yedek gömlek al."], "honor": ["Ulf'a seni örnek gösteriyorum."], "shame": ["Ulf'un yanında dikkat et sözlerine."]},
+	"Ulf": {"day": ["Yakala beni!", "Ben Thor'um, sen dev ol!"], "night": ["Uykum yok ki benim."], "raid": ["Orada ejderha var mıydı?"], "honor": ["Ben büyüyünce {name} olacağım!"], "shame": ["Annem seninle konuşma dedi."]},
+	"Gunnar": {"day": ["Rüzgâr kokumu taşıyor. Bugün av yok.", "Dün üç kurt izi saydım."], "night": ["Duydun mu? Hayır, sus. Dinle."], "raid": ["İnsan avlamak bana göre değil."], "honor": ["Sırtımı sana dönerim. Az kişiye dönerim."], "shame": ["Ormanda böylesini yalnız bırakırız."]},
+	"Sigrid": {"day": ["Toprak yalan söylemez.", "Şu sıra bir uzasın, gör."], "night": ["Mayayı uyandırmayın, yeni daldı."], "raid": ["Altın yenmiyor, söyleyeyim."], "honor": ["Kupanı uzat, {name}."], "shame": ["Ekmek paylaşılır. Sen bunu unuttun galiba."]},
 }

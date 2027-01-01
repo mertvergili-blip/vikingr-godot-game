@@ -29,6 +29,9 @@ func pending(who: String) -> String:
 		"Freydis":
 			if not h.has("met_freydis"):
 				return "freydis_meet"
+		"Torstein", "Ragnhild", "Ulf", "Gunnar", "Sigrid":
+			if not h.has("met_" + who.to_lower()):
+				return who.to_lower() + "_meet"
 		"Steinar":
 			if not h.has("met_steinar"):
 				return "steinar_meet"
@@ -62,6 +65,13 @@ func rumors() -> Array[String]:
 		out.append("Auður'a dön")
 	if h.has("ring_found") and not h.has("ring_returned"):
 		out.append("Torvald'ın halkasını Björn'e götür")
+	for who: String in Folk.ill:
+		out.append("%s hasta. 2 süt götür" % Folk.label(who))
+	for who: String in Folk.promises:
+		var p: Array = Folk.promises[who]
+		out.append("Söz: %s, %d %s (%s)" % [Folk.label(who), p[1], Interactable.hud(self).NAMES[p[0]].to_lower(), Folk._days_left(p[2]).to_lower()])
+	if GameClock.is_winter():
+		out.append("Ambar: %d günlük yiyecek, %d günlük odun" % [Folk.food / Folk.mouths(), Folk.wood / Folk.WOOD_A_DAY])
 	if duel_open():
 		out.append("Steinar'a meydan okuyabilirsin")
 	return out
@@ -76,6 +86,8 @@ func rumor_goal(tree: SceneTree) -> Array:
 			if n.can_interact():
 				return [n, "Sönük ateş"]
 	var main := tree.current_scene
+	for who: String in Folk.ill:
+		return [main.get_node_or_null(who), "%s hasta" % Folk.label(who)]
 	if h.has("dream_lit") and not h.has("dream_done"):
 		return [main.get_node_or_null("Audur"), "Auður"]
 	if h.has("ring_found") and not h.has("ring_returned"):
@@ -103,7 +115,10 @@ func apply(e: Dictionary) -> void:
 			"might": Hero.might += v
 			"fame": Fame.add_player_fame(v)
 			"rival": Fame.add_steinar_fame(v)
-			"flag", "also": Hero.flags[v] = true
+			"flag", "also":
+				Hero.flags[v] = true
+				Folk.on_flag(v)
+			"season": get_tree().call_group.call_deferred("life", "pass_season")
 			"saga": Hero.write(v)
 			"bless": Perks.bless(v)
 			"sword": Hero.sword = true
@@ -127,6 +142,14 @@ func may_speak() -> bool:
 
 func bark(who: String) -> String:
 	var b: Dictionary = Tales.BARKS[who]
+	if Folk.is_ill(who):
+		return ["Öhö... Yaklaşma, {name}.", "Üşüyorum. Ateş çok uzakta.", "Biraz süt olsa..."].pick_random().replace("{name}", Hero.hero_name)
+	if randf() < 0.45:
+		var line := Folk.remark(who)
+		if line != "":
+			return line
+	if GameClock.is_winter() and randf() < 0.5:
+		return ["Ambarda ne kaldı, baktın mı?", "Kar sesi yutuyor.", "Bu kış uzun olacak.", "Odunu idareli yakın."].pick_random()
 	var kinds: Array[String] = ["night" if GameClock.get_period() == "night" else "day"]
 	if Hero.raids > 0:
 		kinds.append("raid")

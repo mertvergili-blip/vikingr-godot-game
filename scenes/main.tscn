@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="player"]
 [ext_resource type="Script" path="res://scripts/terrain.gd" id="terrain"]
@@ -20,6 +20,7 @@
 [ext_resource type="Script" path="res://scripts/duel.gd" id="duel"]
 
 [ext_resource type="Script" path="res://scripts/life.gd" id="life"]
+[ext_resource type="Script" path="res://scripts/village_life.gd" id="village_life"]
 [ext_resource type="Script" path="res://scripts/weather.gd" id="weather"]
 
 [sub_resource type="Environment" id="Env"]
@@ -168,6 +169,9 @@ position = Vector3(0.6, 2, 7.5)
 [node name="Life" type="Node3D" parent="."]
 script = ExtResource("life")
 terrain_path = NodePath("../Terrain")
+
+[node name="VillageLife" type="Node3D" parent="."]
+script = ExtResource("village_life")
 
 [node name="Duel" type="Node3D" parent="."]
 script = ExtResource("duel")

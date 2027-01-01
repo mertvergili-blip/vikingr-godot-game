@@ -49,7 +49,7 @@ func full_name() -> String:
 
 
 func outfit() -> Dictionary:
-	var o := {"tunic": CLOTH[cloth], "trim": Color(0.62, 0.48, 0.25), "hair": HAIR[hair], "fur": true}
+	var o := {"tunic": CLOTH[cloth], "trim": Color(0.62, 0.48, 0.25), "hair": Folk.greyed(HAIR[hair], Folk.hero_age()), "fur": true}
 	o["beard"] = 0.0 if woman else 0.55
 	o["long_hair"] = woman
 	return o

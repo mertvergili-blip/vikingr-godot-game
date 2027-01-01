@@ -54,4 +54,9 @@ func next_goal() -> int:
 func _process(delta: float) -> void:
 	if not SaveGame.active:
 		return
-	add_steinar_fame(STEINAR_FAME_PER_DAY / GameClock.day_length_seconds * delta)
+	add_steinar_fame(rival_per_day() / GameClock.day_length_seconds * delta)
+
+
+## He climbs fast while the village is new to him, then only creeps on.
+func rival_per_day() -> float:
+	return STEINAR_FAME_PER_DAY if steinar_fame < 120.0 else 0.8

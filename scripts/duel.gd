@@ -158,6 +158,7 @@ func _finish(won: bool) -> void:
 	hud.end_mission()
 	if won:
 		Hero.flags["duel_won"] = true
+		Folk.deed("duel")
 		Hero.write("Steinar'la halkaya girdim. O yerde kaldı, ben ayakta.")
 		await Curtain.tell(["Steinar elini uzatmadı. Ama gözlerini de kaçırdı."])
 	else:

@@ -11,6 +11,8 @@ uniform sampler2D path_tex : filter_linear, repeat_disable;
 uniform bool bumps = true;
 uniform float path_extent = 64.0;
 global uniform float wetness;
+global uniform float snow;
+global uniform float autumn;
 varying vec3 wpos;
 varying vec3 wnrm;
 
@@ -25,6 +27,7 @@ void fragment() {
 	vec3 n2 = texture(noise_tex, uv * 0.11).rgb;
 	vec3 grass = mix(texture(grass_tex, uv * 0.33).rgb, texture(grass_tex, uv.yx * 0.071).rgb, 0.45);
 	grass *= mix(vec3(0.72, 0.80, 0.66), vec3(1.12, 1.02, 0.80), smoothstep(0.3, 0.75, n1.r));
+	grass = mix(grass, grass * vec3(1.45, 1.02, 0.55), autumn * (0.45 + 0.4 * n1.g));
 	vec3 dirt = texture(dirt_tex, uv * 0.28).rgb * (0.85 + 0.4 * n1.g);
 	vec3 w = pow(abs(wnrm), vec3(4.0));
 	w /= w.x + w.y + w.z;
@@ -35,12 +38,16 @@ void fragment() {
 	path = smoothstep(0.35, 0.65, path + (n2.g - 0.5) * 0.55);
 	float steep = smoothstep(0.80, 0.66, wnrm.y + (n2.r - 0.5) * 0.2);
 	float beach = 1.0 - smoothstep(0.55, 1.15, wpos.y + (n2.r - 0.5) * 0.8);
-	float snow = smoothstep(38.0, 54.0, wpos.y + n1.g * 16.0) * smoothstep(0.5, 0.78, wnrm.y + (n2.g - 0.5) * 0.4);
+	float peaks = smoothstep(38.0, 54.0, wpos.y + n1.g * 16.0) * smoothstep(0.5, 0.78, wnrm.y + (n2.g - 0.5) * 0.4);
 
 	vec3 c = mix(grass, dirt, path);
 	c = mix(c, sand, beach);
 	c = mix(c, rock * 1.15, steep);
-	c = mix(c, vec3(0.74, 0.78, 0.84), snow);
+	c = mix(c, vec3(0.74, 0.78, 0.84), peaks);
+	// Winter: deep on the meadows, trodden thin on the paths, gone by the fire.
+	float lying = smoothstep(0.0, 0.45, snow * 1.55 - n2.r * 0.5 - path * 1.05 - 0.05) * smoothstep(0.55, 0.8, wnrm.y)
+		* smoothstep(0.15, 0.6, wpos.y) * smoothstep(2.6, 5.0, length(uv) + n2.g * 2.0);
+	c = mix(c, mix(vec3(0.47, 0.52, 0.60), vec3(0.60, 0.63, 0.68), smoothstep(0.25, 0.7, n2.g * 0.6 + n1.r * 0.4)), lying);
 	// Rain darkens the ground and gathers in the trodden paths.
 	float puddle = wetness * smoothstep(0.96, 0.995, wnrm.y) * smoothstep(0.42, 0.62, n2.b + path * 0.22);
 	float wet = max(1.0 - smoothstep(0.02, 0.3, wpos.y), max(wetness * 0.45, puddle));
@@ -49,7 +56,7 @@ void fragment() {
 	if (bumps) {
 	vec2 bump = mix(texture(grass_n, uv * 0.33).xy, texture(dirt_n, uv * 0.28).xy, max(path, beach)) * 2.0 - 1.0;
 	bump = mix(bump, texture(rock_n, uv * 0.12).xy * 2.0 - 1.0, steep);
-	bump *= (1.0 - smoothstep(18.0, 60.0, length(wpos - CAMERA_POSITION_WORLD))) * (1.0 - puddle) * 0.75;
+	bump *= (1.0 - lying * 0.75) * (1.0 - smoothstep(18.0, 60.0, length(wpos - CAMERA_POSITION_WORLD))) * (1.0 - puddle) * 0.75;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wnrm + vec3(bump.x, 0.0, -bump.y)), 0.0)).xyz);
 	}
 	ROUGHNESS = mix(0.95, mix(0.35, 0.08, puddle), wet);

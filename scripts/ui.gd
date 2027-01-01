@@ -143,8 +143,8 @@ static func button(text: String, primary := false) -> Button:
 
 static func small_button(text: String, width := 104.0) -> Button:
 	var b := button(text)
-	b.custom_minimum_size = Vector2(width, 36)
-	b.add_theme_font_size_override("font_size", 15)
+	b.custom_minimum_size = Vector2(width, 46 if touch() else 36)
+	b.add_theme_font_size_override("font_size", 17 if touch() else 15)
 	b.focus_mode = Control.FOCUS_NONE
 	return b
 
@@ -165,6 +165,11 @@ static func clear(box: Node) -> void:
 static func clickthrough(root: Node) -> void:
 	for c in root.find_children("*", "Control", true, false):
 		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## Fingers instead of keys?
+static func touch() -> bool:
+	return DisplayServer.is_touchscreen_available() or OS.has_environment("VIKINGR_TOUCH")
 
 
 static func keycap(text: String) -> PanelContainer:

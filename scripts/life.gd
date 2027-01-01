@@ -58,7 +58,7 @@ func _build_points() -> void:
 	_point("Ateşin başına otur", _ground(seat), 0.8, func() -> void: _hero.sit(_ground(seat) + Vector3.UP * 0.02, atan2(seat.x, seat.y)))
 	var s: float = _terrain.shore_z(3.0)
 	var ship := _point("Yelken aç", Vector3(4.0, 0.62, s + 4.6), 0.9, _ask_sail)
-	ship.available = func() -> bool: return Hero.raids > 0 or (QuestManager.is_active() and QuestManager.current_quest().has("manual"))
+	ship.available = func() -> bool: return not GameClock.is_winter() and (Hero.raids > 0 or (QuestManager.is_active() and QuestManager.current_quest().has("manual")))
 	ship.add_to_group("sail_point")
 	for i in FIRES.size():
 		_dream_fire(i)
@@ -153,6 +153,7 @@ func _build_room() -> void:
 	add_child(room)
 	_point("Dışarı çık", ROOM + Vector3(0, 0, 4.3), 0.8, _leave)
 	_point("Uyu", ROOM + Vector3(-2.1, 0, -2.6), 0.9, _sleep)
+	_point("Ocağın başında mevsimi geçir", ROOM + Vector3(-1.2, 0, 0.3), 0.7, func() -> void: Interactable.hud(self).converse("wait_season", "Ocak", "Babanın evi", null))
 	_point("Babanın kalkanına bak", ROOM + Vector3(0, 0, -4.1), 0.8, _look_shield)
 
 
@@ -175,6 +176,14 @@ func _sleep() -> void:
 		GameClock.day += 1
 	GameClock.time_of_day = 0.29
 	Hero.health = Hero.MAX_HEALTH
+	Folk.catch_up()
+	# A cold hearth in winter makes for a poor night.
+	var cold := false
+	if GameClock.is_winter():
+		cold = Inventory.get_amount("wood") < 2
+		Inventory.add("wood", -mini(2, Inventory.get_amount("wood")))
+		if cold:
+			Hero.health = 55.0
 	Hero.food = maxf(Hero.food - 18.0, 0.0)
 	var kinds: Array[String] = ["plain"]
 	if Hero.raids > 0:
@@ -183,11 +192,41 @@ func _sleep() -> void:
 		kinds.append("honor")
 	elif Hero.honor <= -2:
 		kinds.append("shame")
-	await Curtain.tell([DREAMS[kinds.pick_random()].pick_random()])
+	await Curtain.tell([DREAMS[kinds.pick_random()].pick_random()] + (["Ocak gece yarısı söndü. Titreyerek uyandın. Kışın her gece 2 odun gerek."] if cold else []))
 	SaveGame.save()
 	_hero.set_enabled(true)
 	await Curtain.open(1.4)
-	Interactable.hud(self).banner("Gün %d" % (GameClock.day + 1), "Ambarın kapısı açık kalmış. Steinar!" if robbed else "Yeni bir sabah")
+	Interactable.hud(self).banner("%s, %d. gün" % [GameClock.SEASONS[GameClock.season()], GameClock.season_day()], "Ambarın kapısı açık kalmış. Steinar!" if robbed else "Yeni bir sabah")
+
+
+## Sits out the rest of the season; the village lives on meanwhile.
+func pass_season() -> void:
+	_hero.set_enabled(false)
+	await Curtain.close(1.0)
+	var days := GameClock.days_to_next_season()
+	var ate := 0
+	for i in days:
+		GameClock.day += 1
+		Fame.add_steinar_fame(Fame.rival_per_day())
+		for res: String in ["wheat", "milk", "fish"]:
+			if Inventory.get_amount(res) > 0:
+				Inventory.add(res, -1)
+				ate += 1
+				break
+	GameClock.time_of_day = 0.29
+	Folk.catch_up()
+	Hero.food = clampf(20.0 + 60.0 * ate / days, 20.0, 80.0)
+	Hero.health = lerpf(45.0, Hero.MAX_HEALTH, float(ate) / days)
+	var lines: Array = [["Kar suya döndü, su dereye.", "Günler uzadı, kollar yoruldu.", "Yapraklar köyün üstüne yağdı.", "Gece erken geldi ve uzun kaldı."][GameClock.season()]]
+	lines.append_array(Folk.untold.slice(-6))
+	Folk.untold.clear()
+	if ate < days:
+		lines.append("Heyben boşaldı. Son günleri aç geçirdin.")
+	await Curtain.tell(lines)
+	SaveGame.save()
+	_hero.set_enabled(true)
+	await Curtain.open(1.4)
+	Interactable.hud(self).banner(GameClock.SEASONS[GameClock.season()], "%d. yıl  ·  %d yaşındasın" % [GameClock.year(), Folk.hero_age()])
 
 
 # --- Small stories ------------------------------------------------------
@@ -233,7 +272,7 @@ func _sync_people() -> void:
 	if Hero.has("stranger_done") and is_instance_valid(_stranger) and not Interactable.hud(self).talking():
 		_stranger.queue_free()
 		_stranger = null
-	if Hero.has("stranger_saved") and not has_node("../Kenneth") and not Interactable.hud(self).talking():
+	if Folk.here("Kenneth") and not has_node("../Kenneth") and not Interactable.hud(self).talking():
 		var k: Node3D = load("res://scenes/npc.tscn").instantiate()
 		k.name = "Kenneth"
 		k.terrain_path = NodePath("../Terrain")

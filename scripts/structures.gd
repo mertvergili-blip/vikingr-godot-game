@@ -52,6 +52,7 @@ static func longhouse(length: float, width: float, grand := false) -> Node3D:
 		for i in posts + 1:
 			var z := -l + length * i / posts
 			kit.beam(_dark(), Vector3(s * (w + 0.75), -0.4, z), Vector3(s * (w + 0.08), wall + 0.15, z), 0.2)
+	var snow := MeshKit.new()
 	# Roof: curved profile extruded along Z.
 	var profile := [Vector2(0.0, ridge), Vector2(w * 0.35, ridge - (ridge - wall) * 0.44), Vector2(w * 0.72, ridge - (ridge - wall) * 0.78), Vector2(w + 0.95, wall - 0.28)]
 	var segs := 8
@@ -71,6 +72,18 @@ static func longhouse(length: float, width: float, grand := false) -> Node3D:
 				var under: Array = pts.map(func(p: Vector3) -> Vector3: return p - Vector3(0, 0.26, 0))
 				var flipped := uv.duplicate()
 				flipped.reverse()
+				# Snow lies on top, thicker towards the eaves, with a lip at the edge.
+				var deep: Array = [0.1, 0.1, 0.1, 0.1]
+				for e in 4:
+					deep[e] = pts[e] + Vector3(0, 0.15, 0)
+				if s >= 0.0:
+					deep.reverse()
+				snow.quad(Mats.snow(), deep, uv)
+				if k == 2:
+					var lip := [deep[2], deep[3], deep[3] - Vector3(0, 0.2, 0), deep[2] - Vector3(0, 0.2, 0)] if s < 0.0 else [deep[0], deep[1], deep[1] - Vector3(0, 0.2, 0), deep[0] - Vector3(0, 0.2, 0)]
+					snow.quad(Mats.snow(), lip, uv)
+					lip.reverse()
+					snow.quad(Mats.snow(), lip, uv)
 				if s < 0.0:
 					under.reverse()
 					kit.quad(_thatch(), pts, uv)
@@ -114,6 +127,7 @@ static func longhouse(length: float, width: float, grand := false) -> Node3D:
 			shield(kit, Transform3D(Basis(), Vector3(s * 1.75, 2.1, l + 0.13)), Color(1.5, 0.45, 0.35) if s < 0.0 else Color(0.4, 0.7, 1.1), 0.46)
 			shield(kit, Transform3D(Basis(), Vector3(s * 0.85, 3.45, l + 0.13)), Color(0.45, 0.75, 1.0) if s < 0.0 else Color(1.5, 0.45, 0.35), 0.4)
 	root.add_child(Mats.instance(kit.commit()))
+	root.add_child(Mats.snow_cap(snow))
 	_solid(root, Vector3(width + 0.5, 5.0, length + 0.4), Vector3(0, 2.0, 0))
 	_solid(root, Vector3(width + 1.9, ridge - wall + 0.6, length + 1.8), Vector3(0, (ridge + wall) * 0.5, 0))
 	root.add_child(smoke(Vector3(0, ridge + 0.3, 0), 0.8))
@@ -214,6 +228,7 @@ static func boat() -> Node3D:
 static func smithy() -> Node3D:
 	var root := Node3D.new()
 	var kit := MeshKit.new()
+	var snow := MeshKit.new()
 	for x: float in [-2.0, 2.0]:
 		for z: float in [-1.6, 1.6]:
 			kit.beam(_dark(), Vector3(x, -0.4, z), Vector3(x, 2.5, z), 0.22)
@@ -229,6 +244,8 @@ static func smithy() -> Node3D:
 		uq.reverse()
 		kit.quad(_thatch() if s > 0.0 else _dark(), p, uv)
 		kit.quad(_dark() if s > 0.0 else _thatch(), q, uq)
+		var deep: Array = (p if s > 0.0 else q).map(func(v: Vector3) -> Vector3: return v + Vector3(0, 0.12, 0))
+		snow.quad(Mats.snow(), deep, uv)
 	kit.beam(_dark(), Vector3(-3.0, 3.95, 0), Vector3(3.0, 3.95, 0), 0.22)
 	kit.box(_wood(), Transform3D(Basis(), Vector3(0, 1.1, -1.65)), Vector3(4.0, 2.4, 0.12))
 	_solid(root, Vector3(4.0, 3, 0.3), Vector3(0, 1.2, -1.65))
@@ -243,6 +260,7 @@ static func smithy() -> Node3D:
 	for i in 3:
 		shield(kit, Transform3D(Basis(), Vector3(-0.1 + i * 0.85, 1.65, -1.55)), [Color(1.4, 0.5, 0.35), Color(0.5, 0.75, 0.5), Color(0.5, 0.65, 1.0)][i], 0.36)
 	root.add_child(Mats.instance(kit.commit()))
+	root.add_child(Mats.snow_cap(snow))
 	root.add_child(fire_light(Vector3(-0.9, 1.5, -0.6), 5.0, 1.6))
 	root.add_child(smoke(Vector3(-0.9, 1.2, -0.9), 0.5))
 	return root

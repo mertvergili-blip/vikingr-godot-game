@@ -6,6 +6,7 @@ extends DirectionalLight3D
 
 ## [sky top, horizon, light color, light energy, ambient energy]
 const DAY := [Color(0.20, 0.38, 0.60), Color(0.66, 0.74, 0.80), Color(1.0, 0.93, 0.80), 1.25, 0.72]
+const FROST := [Color(0.42, 0.53, 0.66), Color(0.80, 0.84, 0.88), Color(0.96, 0.95, 0.95), 0.66, 0.55]
 const GOLD := [Color(0.24, 0.31, 0.48), Color(0.90, 0.62, 0.42), Color(1.0, 0.62, 0.34), 1.15, 0.5]
 const NIGHT := [Color(0.015, 0.03, 0.075), Color(0.07, 0.11, 0.18), Color(0.50, 0.64, 0.95), 0.42, 0.42]
 
@@ -86,17 +87,17 @@ func _mix(a: Array, b: Array, t: float) -> Array:
 func _on_time_changed(time_of_day: float) -> void:
 	if not is_inside_tree():
 		return
-	var elevation := sin((time_of_day - 0.25) * TAU) * 62.0
+	var elevation := GameClock.sun() * 62.0
 	var night := elevation < 0.0
 	var dark := smoothstep(0.0, 14.0, -elevation)
 	var look: Array
 	if night:
 		look = _mix(GOLD, NIGHT, smoothstep(0.0, 14.0, -elevation))
 	else:
-		look = _mix(GOLD, DAY, smoothstep(4.0, 26.0, elevation))
+		look = _mix(GOLD, _mix(DAY, FROST, GameClock.snow()), smoothstep(4.0, 26.0, elevation))
 	# At night the same light plays the moon, so it must stay above the horizon.
 	var lit := maxf(absf(elevation), 5.0)
-	rotation_degrees = Vector3(-lit, lerpf(-65.0, 65.0, fposmod(time_of_day - 0.25, 0.5) * 2.0) + 200.0, 0.0)
+	rotation_degrees = Vector3(-lit, lerpf(-65.0, 65.0, GameClock.sky_progress()) + 200.0, 0.0)
 	light_color = look[2]
 	light_energy = look[3] * smoothstep(0.0, 5.0, absf(elevation)) + 0.02
 	_ambient = look[4] * lerpf(1.2, 1.7, dark)

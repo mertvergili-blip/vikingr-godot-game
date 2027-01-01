@@ -78,6 +78,7 @@ Hero="*res://scripts/hero.gd"
 Story="*res://scripts/story.gd"
 Journey="*res://scripts/journey.gd"
 Curtain="*res://scripts/curtain.gd"
+Folk="*res://scripts/folk.gd"
 SaveGame="*res://scripts/save_game.gd"
 
 [display]
@@ -111,6 +112,14 @@ environment/defaults/default_clear_color=Color(0.4, 0.5, 0.6, 1)
 hero_pos={
 "type": "vec3",
 "value": Vector3(0, -1000, 0)
+}
+snow={
+"type": "float",
+"value": 0.0
+}
+autumn={
+"type": "float",
+"value": 0.0
 }
 wetness={
 "type": "float",

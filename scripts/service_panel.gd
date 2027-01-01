@@ -12,6 +12,7 @@ var _npc: Node
 var _name := UI.label("", 26, UI.GOLD, true)
 var _role := UI.label("", 17, UI.MUTED)
 var _text := UI.label("", 20)
+var _scroll := ScrollContainer.new()
 var _rows := VBoxContainer.new()
 
 
@@ -34,7 +35,10 @@ func _ready() -> void:
 	_text.custom_minimum_size.x = 660
 	v.add_child(_text)
 	_rows.add_theme_constant_override("separation", 4)
-	v.add_child(_rows)
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.add_child(_rows)
+	v.add_child(_scroll)
 	visible = false
 
 
@@ -60,6 +64,8 @@ func _refresh() -> void:
 	UI.clear(_rows)
 	for row: Dictionary in _npc.services():
 		_rows.add_child(_make_row(row))
+	# Long lists scroll instead of running off a phone screen.
+	_scroll.custom_minimum_size = Vector2(660, minf(_rows.get_combined_minimum_size().y, 330.0))
 
 
 func _make_row(row: Dictionary) -> Control:

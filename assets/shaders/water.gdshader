@@ -6,6 +6,7 @@ uniform vec3 deep : source_color = vec3(0.03, 0.10, 0.13);
 uniform vec3 shallow : source_color = vec3(0.13, 0.30, 0.29);
 uniform vec3 sky_color : source_color = vec3(0.6, 0.68, 0.74);
 uniform float swell = 0.0;
+global uniform float snow;
 varying vec3 wpos;
 varying float depth_m;
 
@@ -23,7 +24,7 @@ vec3 wave(vec2 p, float t) {
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	depth_m = COLOR.r * 8.0;
-	float a = smoothstep(0.3, 2.5, depth_m);
+	float a = smoothstep(0.3, 2.5, depth_m) * (1.0 - 0.6 * snow * (1.0 - smoothstep(2.0, 5.0, depth_m)));
 	VERTEX.y += a * wave(wpos.xz, TIME).x;
 	VERTEX.y += swell * (sin(wpos.z * 0.16 + TIME * 1.1) * 0.6 + sin(wpos.x * 0.11 + wpos.z * 0.05 + TIME * 0.8) * 0.45);
 }
@@ -46,5 +47,11 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ROUGHNESS = mix(0.14, 0.7, foam);
 	SPECULAR = 0.3;
-	ALPHA = clamp(mix(0.35, 0.96, smoothstep(0.0, 1.8, depth_m)) + fres * 0.5 + foam, 0.0, 1.0);
+	// Sheets of ice grow out from the shore.
+	float ice = smoothstep(0.05, 0.16, snow * 1.5 - depth_m * 0.45 - texture(noise_tex, wpos.xz * 0.05).r * 0.9);
+	float crack = smoothstep(0.035, 0.0, abs(textureLod(noise_tex, wpos.xz * 0.022, 2.0).g - 0.5));
+	ALBEDO = mix(ALBEDO, mix(vec3(0.44, 0.54, 0.62), vec3(0.20, 0.31, 0.39), crack * 0.6 + nz * 0.3), ice);
+	NORMAL = normalize(mix(NORMAL, normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), ice));
+	ROUGHNESS = mix(ROUGHNESS, 0.35, ice);
+	ALPHA = max(ice * 0.97, clamp(mix(0.35, 0.96, smoothstep(0.0, 1.8, depth_m)) + fres * 0.5 + foam, 0.0, 1.0));
 }

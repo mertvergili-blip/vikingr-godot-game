@@ -24,7 +24,7 @@ var _effects := 0.9
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("menu")
-	_touch = DisplayServer.is_touchscreen_available()
+	_touch = UI.touch()
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) == OK:
 		_sensitivity = cfg.get_value("controls", "sensitivity", 1.0)

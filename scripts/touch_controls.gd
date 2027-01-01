@@ -2,7 +2,11 @@ extends CanvasLayer
 
 ## Phone/tablet controls: drag left half to move, right half to look.
 
-const R := 74.0
+const R := 64.0
+## Writing and buttons are drawn this much larger for a small screen.
+const BIGGER := 1.25
+## ...while the round buttons keep nearly their size under the thumbs.
+const K := 0.88
 
 var _on := false
 var _move_id := -1
@@ -23,6 +27,8 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(_draw_controls)
 	add_child(_canvas)
+	if UI.touch():
+		get_window().content_scale_factor = BIGGER
 	if DisplayServer.is_touchscreen_available():
 		add_child(preload("res://scripts/phone_quality.gd").new())
 
@@ -55,6 +61,10 @@ func _spots() -> Dictionary:
 		spots["interact"] = [s - Vector2(262, 190), 42.0, "Kullan"]
 		spots["guard"] = [s - Vector2(206, 296), 42.0, "Korun"]
 		spots["crouch"] = [s - Vector2(352, 84), 36.0, "Eğil"]
+	for a: String in spots:
+		var corner := s if spots[a][0].y > 60.0 else Vector2(s.x * 0.5, 0)
+		spots[a][0] = corner + (spots[a][0] - corner) * K
+		spots[a][1] *= K
 	return spots
 
 
@@ -94,7 +104,7 @@ func _input(event: InputEvent) -> void:
 			_stick = ((drag.position - _origin) / R).limit_length(1.0)
 			get_tree().call_group("player", "touch_move", _stick if _stick.length() > 0.15 else Vector2.ZERO)
 		elif drag.index == _look_id:
-			get_tree().call_group("player", "look", moved * 1.7)
+			get_tree().call_group("player", "look", moved * 1.7 * BIGGER)
 	_canvas.queue_redraw()
 
 
@@ -106,7 +116,7 @@ func _press(action: String, down: bool) -> void:
 
 
 func _draw_controls() -> void:
-	var c := _origin if _move_id >= 0 else Vector2(140, _canvas.size.y - 140)
+	var c := _origin if _move_id >= 0 else Vector2(122, _canvas.size.y - 122)
 	_canvas.draw_circle(c, R, Color(0, 0, 0, 0.28))
 	_canvas.draw_arc(c, R, 0, TAU, 40, Color(UI.GOLD, 0.5), 2.0, true)
 	_canvas.draw_circle(c + _stick * R, 30, Color(UI.TEXT, 0.55))

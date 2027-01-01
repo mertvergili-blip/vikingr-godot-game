@@ -5,12 +5,20 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform float sway = 0.06;
 uniform float cutoff = 0.4;
 global uniform vec3 hero_pos;
+global uniform float snow;
+global uniform float autumn;
+// How strongly this plant turns in autumn, and sinks under the snow.
+uniform float turns = 0.0;
+uniform float sinks = 0.0;
+varying float up;
 varying float shade;
 varying float vary;
 
 void vertex() {
 	vec3 o = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX.y *= 1.0 - sinks * snow * 0.55;
+	up = normalize(mat3(MODEL_MATRIX) * NORMAL).y;
 	float t = TIME * 1.4 + w.x * 0.35 + w.z * 0.27;
 	VERTEX.x += COLOR.a * sway * (sin(t) + 0.5 * sin(t * 2.3 + w.y));
 	VERTEX.z += COLOR.a * sway * 0.6 * cos(t * 0.8);
@@ -25,7 +33,12 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(tex, UV);
-	ALBEDO = c.rgb * tint * shade * mix(vec3(0.8, 0.85, 0.8), vec3(1.12, 1.05, 0.92), vary);
+	vec3 col = c.rgb * tint * shade * mix(vec3(0.8, 0.85, 0.8), vec3(1.12, 1.05, 0.92), vary);
+	float grey = dot(c.rgb * tint, vec3(0.35, 0.5, 0.15)) * shade;
+	vec3 gold = mix(vec3(2.1, 1.35, 0.35), vec3(2.2, 0.95, 0.28), vary) * grey;
+	col = mix(col, gold, autumn * turns);
+	float cover = snow * clamp(smoothstep(0.1, 0.9, up) * 0.55 + (c.g - 0.35) * 0.9 + (shade - 0.95) * 0.5, 0.0, 0.7);
+	ALBEDO = mix(col, vec3(0.55, 0.59, 0.65), cover);
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	BACKLIGHT = vec3(0.10, 0.11, 0.05);
 	ROUGHNESS = 0.9;

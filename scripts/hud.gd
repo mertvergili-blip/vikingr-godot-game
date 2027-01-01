@@ -102,6 +102,8 @@ func _ready() -> void:
 	Hero.wrote.connect(func(_t: String) -> void: toast("Sagana yazıldı"))
 	Hero.changed.connect(_refresh_quest)
 	SaveGame.loaded.connect(_on_loaded)
+	Folk.changed.connect(_refresh_rumors)
+	Folk.changed.connect(_refresh_quest)
 	var timer := Timer.new()
 	timer.wait_time = 0.5
 	timer.autostart = true
@@ -175,7 +177,7 @@ func _build_purse() -> void:
 	_clock = UI.label("", 19)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	col.add_child(_clock)
-	if not DisplayServer.is_touchscreen_available():
+	if not UI.touch():
 		var hint := HBoxContainer.new()
 		hint.alignment = BoxContainer.ALIGNMENT_END
 		hint.add_child(UI.keycap("Tab"))
@@ -218,7 +220,7 @@ func _build_prompt() -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	_prompt_key = UI.keycap("E")
+	_prompt_key = UI.keycap("Kullan" if UI.touch() else "E")
 	h.add_child(_prompt_key)
 	_prompt_label = UI.label("", 21)
 	h.add_child(_prompt_label)
@@ -293,7 +295,7 @@ func _process(delta: float) -> void:
 		_counts[res].get_parent().visible = _count_shown[res] > 0.0
 		_counts[res].get_parent().modulate.a = minf(_count_shown[res], 1.0)
 	var hours := GameClock.time_of_day * 24.0
-	_clock.text = "Gün %d  ·  %02d:%02d" % [GameClock.day + 1, int(hours), int(fmod(hours, 1.0) * 6.0) * 10]
+	_clock.text = "%s %d  ·  %02d:%02d" % [GameClock.SEASONS[GameClock.season()], GameClock.season_day(), int(hours), int(fmod(hours, 1.0) * 6.0) * 10]
 
 
 func open_panel(npc: Node) -> void:
@@ -429,7 +431,7 @@ func _objective(player: Node3D) -> Array:
 	if not QuestManager.is_active():
 		return []
 	if QuestManager.current_quest().has("manual") and not QuestManager.raid_completed:
-		return [get_tree().get_first_node_in_group("sail_point"), "Gemi"]
+		return [] if GameClock.is_winter() else [get_tree().get_first_node_in_group("sail_point"), "Gemi"]
 	var missing := QuestManager.next_missing()
 	if missing == "":
 		return [get_tree().get_first_node_in_group("quest_giver"), "Halvard'a dön"]
@@ -515,7 +517,7 @@ func _refresh_quest() -> void:
 	if QuestManager.can_turn_in():
 		_quest_rows.add_child(UI.label("Reis Halvard'a götür" if not q.has("manual") else "Reis Halvard'a anlat", 18, UI.GOLD))
 	elif q.has("manual"):
-		_quest_rows.add_child(UI.label("İskeledeki gemiyle batıya yelken aç", 18, UI.GOLD))
+		_quest_rows.add_child(UI.label("Deniz buz tuttu. Baharı bekle" if GameClock.is_winter() else "İskeledeki gemiyle batıya yelken aç", 18, UI.GOLD))
 	UI.clickthrough(_quest_rows)
 	_refresh_rumors()
 
@@ -545,7 +547,7 @@ func set_struggle(value: float, text: String) -> void:
 		_struggle = null
 		return
 	if not is_instance_valid(_struggle):
-		_struggle = _center_bar(text, "Boşluk tuşuna art arda bas", 330)
+		_struggle = _center_bar(text, "Zıpla düğmesine art arda bas" if UI.touch() else "Boşluk tuşuna art arda bas", 330)
 	(_struggle.get_node("Bar") as ProgressBar).value = value
 
 

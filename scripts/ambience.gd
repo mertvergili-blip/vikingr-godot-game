@@ -6,6 +6,7 @@ extends Node3D
 const GULLS := 14
 
 var _motes: CPUParticles3D
+var _bloom := true
 var _flies: CPUParticles3D
 
 
@@ -49,10 +50,15 @@ func _process(_delta: float) -> void:
 		return
 	var outside := cam.global_position.y < 200.0
 	var t := GameClock.time_of_day
+	var bloom := GameClock.season() < GameClock.AUTUMN
+	if bloom != _bloom:
+		_bloom = bloom
+		get_tree().set_group("flowers", "visible", bloom)
 	var day := t > 0.27 and t < 0.76
 	var clear: bool = Sound.rain < 0.1
-	_motes.emitting = outside and day and clear
-	_flies.emitting = outside and not day and clear
+	var warm := GameClock.snow() < 0.2
+	_motes.emitting = outside and day and clear and warm
+	_flies.emitting = outside and not day and clear and GameClock.season() == GameClock.SUMMER
 	_motes.visible = outside
 	_flies.visible = outside
 	var at := cam.global_position - cam.global_basis.z * 8.0

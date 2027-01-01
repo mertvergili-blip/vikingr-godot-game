@@ -57,6 +57,7 @@ func save() -> bool:
 		"time": GameClock.time_of_day,
 		"day": GameClock.day,
 		"perks": Perks.to_data(),
+		"folk": Folk.to_data(),
 		"hero": Hero.to_data(),
 		"player": [at.x, at.y, at.z, player.get_yaw()],
 		"fields": fields,
@@ -78,6 +79,7 @@ func start_new() -> void:
 	GameClock.time_of_day = GameClock.START_TIME
 	GameClock.day = 0
 	Perks.from_data({})
+	Folk.reset()
 	active = true
 	loaded.emit()
 	save()
@@ -102,6 +104,7 @@ func continue_saved(keep_hero := false) -> void:
 	Perks.from_data(data.get("perks", {}))
 	if not keep_hero:
 		Hero.from_data(data.get("hero", {}))
+	Folk.from_data(data.get("folk", {}))
 	_restore_fields(data)
 	var p: Array = data["player"]
 	get_tree().get_first_node_in_group("player").place(Vector3(p[0], p[1], p[2]), p[3])

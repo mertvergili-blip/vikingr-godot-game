@@ -10,11 +10,17 @@ const TOOLS := {
 	"hook": [["Çift kanca", "Her çekişte 1 fazla balık", 35]],
 	"boots": [["Yumuşak çizme", "Koşarken yarı yarıya az yorulursun", 45]],
 }
+## Friends pay less; those who let him down pay more.
+func _price(base: int) -> int:
+	var b := Folk.bond("Bjorn")
+	return roundi(base * (0.8 if b >= 12.0 else 0.9 if b >= 5.0 else 1.0 if b > -3.0 else 1.25))
+
+
 const TOOL_ICONS := {"axe": "wood", "sickle": "wheat", "hook": "fish", "boots": "wool"}
 
 
 func panel_text() -> String:
-	return "%s\nKesen: %d altın" % [dialogue_lines[_line % dialogue_lines.size()], Inventory.get_amount("gold")]
+	return "%s\nKesen: %d altın" % [_spoken(), Inventory.get_amount("gold")]
 
 
 func services() -> Array:
@@ -28,14 +34,14 @@ func services() -> Array:
 		var level: int = Perks.tools[tool]
 		if level < TOOLS[tool].size():
 			var t: Array = TOOLS[tool][level]
-			rows.append({"icon": TOOL_ICONS[tool], "title": t[0], "detail": t[1], "buttons": [["%d altın" % t[2], Inventory.get_amount("gold") >= t[2], _buy.bind(tool, t)]]})
+			rows.append({"icon": TOOL_ICONS[tool], "title": t[0], "detail": t[1], "buttons": [["%d altın" % _price(t[2]), Inventory.get_amount("gold") >= _price(t[2]), _buy.bind(tool, t)]]})
 	if not Hero.shield:
 		var known: bool = Fame.player_fame >= 50
-		rows.append({"icon": "wood", "title": "Yuvarlak kalkan", "detail": "Akında darbeleri karşılar" if known else "Önce Savaşçı ol (50 şöhret)", "buttons": [["60 altın", known and Inventory.get_amount("gold") >= 60, _arm.bind("shield", 60, "Kalkan")]]})
+		rows.append({"icon": "wood", "title": "Yuvarlak kalkan", "detail": "Akında darbeleri karşılar" if known else "Önce Savaşçı ol (50 şöhret)", "buttons": [["%d altın" % _price(60), known and Inventory.get_amount("gold") >= _price(60), _arm.bind("shield", _price(60), "Kalkan")]]})
 	if not Hero.sword:
 		var worthy: bool = Fame.player_fame >= 120
-		rows.append({"icon": "gold", "title": "Kılıç", "detail": "Baltadan yarı yarıya güçlü vurur" if worthy else "Önce Reis Adayı ol (120 şöhret)", "buttons": [["120 altın", worthy and Inventory.get_amount("gold") >= 120, _arm.bind("sword", 120, "Kılıç")]]})
-	return rows
+		rows.append({"icon": "gold", "title": "Kılıç", "detail": "Baltadan yarı yarıya güçlü vurur" if worthy else "Önce Reis Adayı ol (120 şöhret)", "buttons": [["%d altın" % _price(120), worthy and Inventory.get_amount("gold") >= _price(120), _arm.bind("sword", _price(120), "Kılıç")]]})
+	return Folk.rows(self) + rows
 
 
 func _arm(what: String, price: int, label: String) -> void:
@@ -55,9 +61,9 @@ func _sell(res: String, amount: int) -> void:
 
 
 func _buy(tool: String, t: Array) -> void:
-	if Inventory.get_amount("gold") < t[2]:
+	if Inventory.get_amount("gold") < _price(t[2]):
 		return
-	Inventory.add("gold", -t[2])
+	Inventory.add("gold", -_price(t[2]))
 	Perks.tools[tool] += 1
 	Sound.play("anvil", -8.0)
 	hud(self).toast("%s artık senin" % t[0])

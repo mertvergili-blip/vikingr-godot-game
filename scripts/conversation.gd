@@ -82,7 +82,7 @@ func _frame() -> void:
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
 	_from = get_viewport().get_camera_3d()
 	# Lying or crouching speakers have a lower face.
-	var head := _focus.global_position + Vector3.UP * float(_focus.get_meta("head", 1.62))
+	var head := _focus.global_position + Vector3.UP * float(_focus.get_meta("head", _focus.get_meta("tall", 1.62)))
 	var d := (hero.global_position - _focus.global_position) * Vector3(1, 0, 1)
 	d = d.normalized() if d.length() > 0.1 else Vector3.BACK
 	var side := d.cross(Vector3.UP)

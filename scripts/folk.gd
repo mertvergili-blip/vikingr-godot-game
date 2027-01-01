@@ -1,0 +1,503 @@
+extends Node
+
+## The village as a living memory: who lives here, what each of them knows
+## about the hero, who told them, and how the shared store carries everyone
+## through the winter.
+
+signal news(text: String)
+signal aged()
+signal changed()
+
+## like: what pleases them; make: what they give back to a friend.
+const PEOPLE := {
+	"Halvard": {"n": "Halvard", "age": 61, "like": "milk", "make": "wood", "core": true},
+	"Bjorn": {"n": "Björn", "age": 44, "like": "fish", "make": "gold", "core": true},
+	"Audur": {"n": "Auður", "age": 58, "like": "milk", "make": "milk", "core": true},
+	"Freydis": {"n": "Freydis", "age": 21, "like": "fish", "make": "fish", "core": true},
+	"Steinar": {"n": "Steinar", "age": 38, "like": "gold", "make": "gold", "core": true},
+	"Torstein": {"n": "Torstein", "age": 66, "like": "milk", "make": "fish"},
+	"Ragnhild": {"n": "Ragnhild", "age": 42, "like": "wool", "make": "wool"},
+	"Ulf": {"n": "Ulf", "age": 11, "like": "milk", "make": "wood"},
+	"Gunnar": {"n": "Gunnar", "age": 35, "like": "wheat", "make": "wood"},
+	"Sigrid": {"n": "Sigrid", "age": 31, "like": "wheat", "make": "wheat"},
+	"Kenneth": {"n": "Kenneth", "age": 27, "like": "fish", "make": "fish", "guest": true},
+}
+
+## own: said by the one it happened to; heard: by those who were told. {o} is
+## the one it happened to. who: what it means to them; spread: to the others.
+const DEEDS := {
+	"quest": {"own": "Köyün işini kendi işin bildin", "heard": "Reisin verdiği işi yarım bırakmamışsın", "who": {"Halvard": 4}, "spread": 1},
+	"ring": {"own": "Kardeşimin halkasını geri getirdin", "heard": "Björn'e kardeşinin halkasını getirmişsin", "who": {"Bjorn": 10}, "spread": 3},
+	"stranger_saved": {"own": "Kıyıda bana el uzattın", "heard": "Kıyıya vuran yabancıya sahip çıkmışsın", "who": {"Kenneth": 10, "Freydis": 5, "Steinar": -2}, "spread": 2},
+	"stranger_sold": {"own": "O yabancıyı altına sattın", "heard": "Yardım isteyen bir adamı satmışsın", "who": {"Freydis": -8, "Steinar": 2}, "spread": -4},
+	"monk_spared": {"own": "O yaşlı keşişe dokunmadın", "heard": "Batıda yaşlı bir keşişi bağışlamışsın", "who": {"Freydis": 3, "Steinar": -2}, "spread": 2},
+	"monk_robbed": {"own": "O yaşlı keşişin her şeyini aldın", "heard": "Batıda yaşlı bir keşişi soymuşsun", "who": {"Freydis": -4, "Steinar": 2}, "spread": -2},
+	"sold_out": {"own": "Altınımı aldın", "heard": "Steinar'ın altınını cebine koymuşsun", "who": {"Steinar": 4}, "spread": -5},
+	"refused_gold": {"own": "Altınımı çamura attın", "heard": "Steinar'ın altınını ayağının dibine atmışsın", "who": {"Steinar": -8}, "spread": 3},
+	"duel": {"own": "Beni herkesin önünde yere serdin", "heard": "Steinar'ı halkada yenmişsin", "who": {"Steinar": -8}, "spread": 3},
+	"thief": {"own": "Beni ambarında yakaladın", "heard": "Steinar'ı hırsızlık yaparken yakalamışsın", "who": {"Steinar": -5}, "spread": 2},
+	"gift": {"own": "Bana armağan getirdin", "heard": "", "who": {}, "self": 3, "spread": 0},
+	"kept": {"own": "Bana verdiğin sözü tuttun", "heard": "{o} için verdiğin sözü tutmuşsun", "who": {}, "self": 6, "spread": 2},
+	"broken": {"own": "Bana söz verdin, getirmedin", "heard": "{o} boşuna beklemiş, sözünü tutmamışsın", "who": {}, "self": -6, "spread": -3},
+	"healed": {"own": "Hastayken başımda sen vardın", "heard": "{o} hastayken başında beklemişsin", "who": {}, "self": 9, "spread": 3},
+	"store": {"own": "Ambara kendi payından koydun", "heard": "Ambara kendi payından koymuşsun", "who": {"Halvard": 3, "Sigrid": 3}, "spread": 1},
+	"met": {"own": "Halimi hatırımı sordun", "heard": "", "who": {}, "self": 1, "spread": 0},
+}
+const FLAGS := {"ring_returned": "ring", "stranger_saved": "stranger_saved", "stranger_sold": "stranger_sold", "monk_spared": "monk_spared",
+	"monk_robbed": "monk_robbed", "sold_out": "sold_out", "refused_gold": "refused_gold"}
+
+## What people ask for: [good, amount, asking, thanking].
+const WISHES := {
+	"Torstein": [["wood", 6, "Kulübem rüzgâr alıyor. Altı odun bulsan bu kemikler ısınır.", "Ateş yanınca karım da yanımda oturuyor gibi olur. Sağ ol."],
+		["wool", 2, "Ellerim ağ tutmuyor artık. İki tutam yün olsa eldiven örerim.", "Sıcacık. Denize bir kış daha bakarım bunlarla."]],
+	"Ragnhild": [["wool", 3, "Ulf'un gömleği kısaldı. Üç tutam yün getirirsen ona bir şey dokurum.", "Bunun kumaşı benden çok yaşar. Ulf senin adını söyleyip duruyor."],
+		["fish", 4, "Evde balık kokmuyor artık. Kocam öldüğünden beri. Dört balık yeter.", "Bu akşam sofrada üç kişi varmış gibi olacak."]],
+	"Ulf": [["wood", 3, "Bana üç odun lazım. Kılıç yapacağım. Anneme söyleme!", "Gerçek kılıç gibi oldu! Ben de senin gibi olacağım."],
+		["milk", 1, "Annem süt içersem büyürüm diyor. Süt yok ki. Bir tane bulur musun?", "Bak, şimdiden uzadım. Ölç istersen."]],
+	"Gunnar": [["wheat", 6, "Ormanda ekmek bitmiyor. Altı buğday bulursan üç gün iz sürerim.", "Ekmek tamam. Kurtlar bu kış başka vadiye baksın."],
+		["wool", 2, "Kar gelince çizmem su alıyor. İki tutam yün işimi görür.", "Ayağı kuru adam geyikten hızlı koşar."]],
+	"Sigrid": [["wheat", 8, "Kazan boş duruyor. Sekiz buğday getir, köyün yüzü gülsün.", "Bira üç güne hazır. İlk kupa senin."],
+		["wood", 5, "Ocağın altı sönmesin diye beş odun lazım.", "Kazan kaynıyor. Gunnar kokusunu ormandan alır."]],
+}
+
+const SPOUSE := {"Gunnar": "Sigrid", "Sigrid": "Gunnar", "Ulf": "Ragnhild", "Ragnhild": "Ulf"}
+## Who falls ill first when the store runs dry.
+const FRAIL := ["Torstein", "Ulf", "Audur", "Halvard", "Ragnhild", "Kenneth", "Sigrid", "Gunnar", "Bjorn", "Freydis", "Steinar"]
+const FOOD_VALUE := {"wheat": 1, "milk": 1, "fish": 2}
+const MAX_FOOD := 120
+const MAX_WOOD := 80
+const WOOD_A_DAY := 6
+const KEEP := 12
+
+var food := 12
+var wood := 6
+## name -> [[deed, day, weight, told by, about], ...]
+var memory: Dictionary = {}
+## name -> days ill
+var ill: Dictionary = {}
+## name -> [day, age, cause]
+var dead: Dictionary = {}
+## name -> [good, amount, last day, index]
+var promises: Dictionary = {}
+var _wish: Dictionary = {}
+var _gift_day: Dictionary = {}
+var _store_day := -1
+var _given := 0
+var _last_day := 0
+## Things to be told once the hero can listen.
+var untold: Array = []
+
+
+func _ready() -> void:
+	reset()
+	QuestManager.quest_advanced.connect(func(_i: int) -> void: deed("quest"))
+
+
+func reset() -> void:
+	from_data({})
+
+
+func _process(_delta: float) -> void:
+	if SaveGame.active and GameClock.day > _last_day:
+		catch_up()
+
+
+# --- People -------------------------------------------------------------
+
+func here(who: String) -> bool:
+	return PEOPLE.has(who) and not dead.has(who) and (not PEOPLE[who].has("guest") or Hero.has("stranger_saved"))
+
+
+func everyone() -> Array:
+	return PEOPLE.keys().filter(here)
+
+
+func label(who: String) -> String:
+	return PEOPLE[who]["n"] if PEOPLE.has(who) else who
+
+
+## Everybody turns a year older with the first day of spring.
+func years_passed(at := -1) -> int:
+	return GameClock.year(at) - 1
+
+
+func age(who: String) -> int:
+	return PEOPLE[who]["age"] + years_passed()
+
+
+func hero_age() -> int:
+	return 18 + years_passed()
+
+
+static func greyed(hair: Color, years: int) -> Color:
+	return hair.lerp(Color(0.66, 0.65, 0.62), smoothstep(42.0, 68.0, years) * 0.9)
+
+
+## How tall someone of this age stands.
+static func growth(years: int) -> float:
+	return lerpf(0.72, 1.0, clampf((years - 11) / 7.0, 0.0, 1.0))
+
+
+func is_ill(who: String) -> bool:
+	return ill.has(who)
+
+
+# --- Memory -------------------------------------------------------------
+
+## Something the hero did. about: the villager it concerns, if any.
+func deed(key: String, about := "") -> void:
+	var d: Dictionary = DEEDS[key]
+	if about != "":
+		_remember(about, key, d["self"], "", about)
+	for who: String in d["who"]:
+		if here(who):
+			_remember(who, key, d["who"][who], "", about)
+	changed.emit()
+	SaveGame.request()
+
+
+func on_flag(flag: String) -> void:
+	if FLAGS.has(flag):
+		deed(FLAGS[flag])
+
+
+func _knows(who: String, key: String, about: String) -> bool:
+	return memory[who].any(func(m: Array) -> bool: return m[0] == key and m[4] == about)
+
+
+func _remember(who: String, key: String, weight: int, teller: String, about: String) -> void:
+	var list: Array = memory[who]
+	# The same kindness twice counts again, but ever less.
+	for m: Array in list:
+		if m[0] == key and m[4] == about:
+			m[1] = GameClock.day
+			if teller == "":
+				m[2] = clampi(m[2] + ceili(absi(weight) / 2.0) * signi(weight), -12, 12)
+				m[3] = ""
+			return
+	list.append([key, GameClock.day, weight, teller, about])
+	if list.size() > KEEP:
+		list.sort_custom(func(a: Array, b: Array) -> bool: return absf(_felt(a)) > absf(_felt(b)))
+		list.pop_back()
+
+
+## Good and bad both soften over the years but never quite vanish.
+func _felt(m: Array) -> float:
+	return m[2] * maxf(0.3, 1.0 - 0.25 * float(GameClock.day - m[1]) / GameClock.YEAR_DAYS)
+
+
+func bond(who: String) -> float:
+	var sum := 0.0
+	for m: Array in memory.get(who, []):
+		sum += _felt(m)
+	return sum
+
+
+func mood(who: String) -> String:
+	var b := bond(who)
+	return "Dost" if b >= 12.0 else "Yakın" if b >= 5.0 else "Tanıdık" if b > -3.0 else "Soğuk" if b > -9.0 else "Küskün"
+
+
+func _phrase(m: Array) -> String:
+	var d: Dictionary = DEEDS[m[0]]
+	var text: String = d["own"] if m[3] == "" else d["heard"]
+	return text.replace("{o}", label(m[4]))
+
+
+## Something this villager has on their mind about the hero, or "".
+func remark(who: String) -> String:
+	var list: Array = memory.get(who, []).filter(func(m: Array) -> bool: return absi(m[2]) >= 1 and m[0] != "met")
+	if list.is_empty():
+		return ""
+	list.sort_custom(func(a: Array, b: Array) -> bool: return absf(_felt(a)) > absf(_felt(b)))
+	var m: Array = list[randi() % mini(3, list.size())]
+	var ends: Array = ["Unutmadım.", "Bunu herkes yapmaz.", "Aklımda."] if m[2] > 0 else ["Unuttum sanma.", "Bunu kolay silemezsin.", "Yüzüme bakabiliyor musun?"]
+	if who == "Steinar":
+		ends = ["Güzel gösteriydi.", "Köy bunu konuşuyor. Şimdilik."] if m[3] != "" else ends
+	var line := "%s. %s" % [_phrase(m), ends.pick_random()]
+	return line if m[3] == "" else "%s söyledi. %s" % [label(m[3]), line]
+
+
+## For the book: [[text, good, when], ...], strongest first.
+func known(who: String) -> Array:
+	var list: Array = memory.get(who, []).duplicate()
+	list.sort_custom(func(a: Array, b: Array) -> bool: return absf(_felt(a)) > absf(_felt(b)))
+	return list.map(func(m: Array) -> Array: return [_phrase(m) + ("" if m[3] == "" else " (%s anlatmış)" % label(m[3])), m[2] > 0, m[1]])
+
+
+## Evening talk: each of them passes one thing on to one or two others.
+func _gossip() -> void:
+	var people := everyone()
+	for teller: String in people:
+		# Steinar keeps what shames him to himself.
+		var worth: Array = memory[teller].filter(func(m: Array) -> bool: return DEEDS[m[0]]["spread"] < 0 if teller == "Steinar" else DEEDS[m[0]]["spread"] != 0)
+		if worth.is_empty():
+			continue
+		var m: Array = worth.pick_random()
+		for i in randi_range(1, 2):
+			var ear: String = people.pick_random()
+			if ear == teller or _knows(ear, m[0], m[4]):
+				continue
+			var weight: int = DEEDS[m[0]]["spread"]
+			# Steinar hears praise for the hero with a sour face.
+			if ear == "Steinar":
+				weight = -1 if weight > 0 else 1
+			_remember(ear, m[0], weight, teller, m[4])
+
+
+# --- Gifts, wishes and care ---------------------------------------------
+
+## Good things to offer this villager, as service rows.
+func rows(npc: Node) -> Array:
+	var who := String(npc.name)
+	if not PEOPLE.has(who):
+		return []
+	var names: Dictionary = Interactable.hud(npc).NAMES
+	var out: Array = []
+	if is_ill(who):
+		out.append({"icon": "milk", "title": "Hastaya sıcak süt ver", "detail": "2 süt. Sabaha ayağa kalkar.",
+			"buttons": [["Ver", Inventory.get_amount("milk") >= 2, _heal.bind(who)]]})
+	if promises.has(who):
+		var p: Array = promises[who]
+		out.append({"icon": p[0], "title": "Sözün: %d %s" % [p[1], names[p[0]].to_lower()], "detail": _days_left(p[2]),
+			"buttons": [["Getirdim", Inventory.get_amount(p[0]) >= p[1], _keep.bind(npc)]]})
+	elif wish(who) != []:
+		var w := wish(who)
+		out.append({"icon": w[0], "title": "%d %s istiyor" % [w[1], names[w[0]].to_lower()], "detail": "Söz verirsen üç günün olur. Tutmazsan unutmaz.",
+			"buttons": [["Söz ver", true, _promise.bind(npc)]]})
+	if who != "Freydis":
+		var good: String = PEOPLE[who]["like"]
+		var n := 2 if good != "gold" else 15
+		var fresh: bool = _gift_day.get(who, -1) != GameClock.day
+		out.append({"icon": good, "title": "%d %s armağan et" % [n, names[good].to_lower()], "detail": "Sevdiği şey" if fresh else "Bugünlük yeter",
+			"buttons": [["Ver", fresh and Inventory.get_amount(good) >= n, _gift.bind(who, good, n)]]})
+	return out
+
+
+func _days_left(until: int) -> String:
+	var d := until - GameClock.day
+	return "Son gün bugün" if d <= 0 else "%d gün kaldı" % d
+
+
+func wish(who: String) -> Array:
+	if not WISHES.has(who) or promises.has(who) or is_ill(who) or GameClock.day < int(_wish.get(who, [0, 0])[1]):
+		return []
+	return WISHES[who][int(_wish.get(who, [0, 0])[0]) % WISHES[who].size()]
+
+
+func _promise(npc: Node) -> void:
+	var who := String(npc.name)
+	var w := wish(who)
+	promises[who] = [w[0], w[1], GameClock.day + 3]
+	Interactable.hud(npc).toast("%s için söz verdin" % label(who))
+	changed.emit()
+	SaveGame.request()
+
+
+func _keep(npc: Node) -> void:
+	var who := String(npc.name)
+	var p: Array = promises[who]
+	if Inventory.get_amount(p[0]) < p[1]:
+		return
+	Inventory.add(p[0], -p[1])
+	var i := int(_wish.get(who, [0, 0])[0])
+	npc.say_next = WISHES[who][i % WISHES[who].size()][3]
+	promises.erase(who)
+	_wish[who] = [i + 1, GameClock.day + 3]
+	Fame.add_player_fame(3)
+	Sound.play("quest", -8.0)
+	Hero.honor += 1
+	deed("kept", who)
+
+
+func _gift(who: String, good: String, n: int) -> void:
+	if Inventory.get_amount(good) < n or _gift_day.get(who, -1) == GameClock.day:
+		return
+	Inventory.add(good, -n)
+	_gift_day[who] = GameClock.day
+	Sound.play("gain", -6.0)
+	deed("gift", who)
+
+
+func _heal(who: String) -> void:
+	if Inventory.get_amount("milk") < 2 or not is_ill(who):
+		return
+	Inventory.add("milk", -2)
+	ill.erase(who)
+	Sound.play("bless", -8.0)
+	Hero.write("%s hastaydı. Başında bekledim, ayağa kalktı." % label(who))
+	deed("healed", who)
+
+
+# --- The store ----------------------------------------------------------
+
+func mouths() -> int:
+	return everyone().size()
+
+
+## Food and wood a whole winter asks for.
+func winter_food() -> int:
+	return mouths() * GameClock.SEASON_DAYS
+
+
+func winter_wood() -> int:
+	return WOOD_A_DAY * GameClock.SEASON_DAYS
+
+
+func store(res: String, amount: int) -> void:
+	amount = mini(amount, Inventory.get_amount(res))
+	if amount <= 0:
+		return
+	Inventory.add(res, -amount)
+	_put(res, amount)
+	_given += amount
+	while _given >= 8:
+		_given -= 8
+		Fame.add_player_fame(1)
+	Sound.play("gain", -6.0)
+	if _store_day != GameClock.day:
+		_store_day = GameClock.day
+		deed("store")
+	changed.emit()
+
+
+func _put(res: String, amount: int) -> void:
+	if res == "wood":
+		wood = mini(wood + amount, MAX_WOOD)
+	elif FOOD_VALUE.has(res):
+		food = mini(food + amount * FOOD_VALUE[res], MAX_FOOD)
+
+
+## What Halvard collects for the village ends up in the store.
+func quest_goods(needs: Dictionary) -> void:
+	for res: String in needs:
+		_put(res, needs[res])
+
+
+# --- Days ---------------------------------------------------------------
+
+func catch_up() -> void:
+	while _last_day < GameClock.day:
+		_last_day += 1
+		_day_passed(_last_day)
+	changed.emit()
+	SaveGame.request()
+
+
+func _tell(text: String, saga := false) -> void:
+	untold.append(text)
+	news.emit(text)
+	if saga:
+		Hero.write(text)
+
+
+func _day_passed(day: int) -> void:
+	_gossip()
+	for who: String in promises.keys():
+		if day > promises[who][2]:
+			promises.erase(who)
+			_wish[who] = [int(_wish.get(who, [0, 0])[0]) + 1, day + 4]
+			Hero.honor -= 1
+			deed("broken", who)
+			_tell("%s için verdiğin sözü tutmadın." % label(who))
+	if GameClock.season(day) == GameClock.WINTER:
+		_winter_day(day)
+	else:
+		food = mini(food + 2, MAX_FOOD)
+		wood = mini(wood + 1, MAX_WOOD)
+		for who: String in ill.keys():
+			ill.erase(who)
+	if GameClock.season_day(day) == 1:
+		_season_turned(day)
+	var friends := everyone().filter(func(w: String) -> bool: return bond(w) >= 12.0 and not is_ill(w) and w != "Steinar")
+	if not friends.is_empty() and randf() < 0.4:
+		var who: String = friends.pick_random()
+		var good: String = PEOPLE[who]["make"]
+		var n := 8 if good == "gold" else 3
+		Inventory.add(good, n)
+		_tell("Kapında bir armağan: %d %s. %s bırakmış." % [n, get_tree().get_first_node_in_group("hud").NAMES[good].to_lower(), label(who)])
+
+
+func _winter_day(_day: int) -> void:
+	food -= mouths()
+	wood -= WOOD_A_DAY
+	var hungry := food < 0
+	var cold := wood < 0
+	food = maxi(food, 0)
+	wood = maxi(wood, 0)
+	for who: String in ill.keys():
+		ill[who] += 1
+		# With bread and fire people mend on their own.
+		if not hungry and not cold and ill[who] >= 2:
+			ill.erase(who)
+		elif hungry and ill[who] >= 2 and not PEOPLE[who].has("core"):
+			_bury(who, "kışın açlığı")
+	if hungry or cold or randf() < 0.2:
+		for who: String in FRAIL:
+			if here(who) and not ill.has(who):
+				ill[who] = 0
+				_tell("%s hastalandı.%s" % [label(who), " Ambarda yiyecek kalmadı." if hungry else " Ambarda odun kalmadı." if cold else ""])
+				break
+
+
+func _season_turned(day: int) -> void:
+	match GameClock.season(day):
+		GameClock.SPRING:
+			_tell("Buzlar çözüldü. %d yaşındasın." % (18 + years_passed(day)), true)
+			for who in everyone():
+				if not PEOPLE[who].has("core") and age(who) >= 70 and randf() < 0.3:
+					_bury(who, "yaşlılık")
+			# Nothing keeps for ever: each year has to be earned again.
+			if food > 20 or wood > 20:
+				_tell("Ambarda artanın çoğu bozuldu. Yeni yıl, yeni emek.")
+				food = mini(food, 20 + (food - 20) / 5)
+				wood = mini(wood, 20 + (wood - 20) / 3)
+			aged.emit()
+		GameClock.WINTER:
+			_tell("Kar yağdı. Köy bundan sonra ambarla yaşayacak.")
+
+
+func _bury(who: String, cause: String) -> void:
+	dead[who] = [_last_day, age(who), cause]
+	ill.erase(who)
+	promises.erase(who)
+	_tell("%s öldü. %d yaşındaydı. Köy onu dikili taşların yanına gömdü." % [label(who), age(who)], true)
+
+
+# --- Saving -------------------------------------------------------------
+
+func to_data() -> Dictionary:
+	return {"food": food, "wood": wood, "memory": memory, "ill": ill, "dead": dead, "promises": promises, "wish": _wish,
+		"gift_day": _gift_day, "store_day": _store_day, "given": _given, "last": _last_day}
+
+
+func from_data(d: Dictionary) -> void:
+	food = int(d.get("food", 12))
+	wood = int(d.get("wood", 6))
+	memory = {}
+	for who: String in PEOPLE:
+		memory[who] = d.get("memory", {}).get(who, []).map(func(m: Array) -> Array: return [m[0], int(m[1]), int(m[2]), m[3], m[4]])
+	ill = _ints(d.get("ill", {}))
+	dead = {}
+	for who: String in d.get("dead", {}):
+		var e: Array = d["dead"][who]
+		dead[who] = [int(e[0]), int(e[1]), e[2]]
+	promises = {}
+	for who: String in d.get("promises", {}):
+		var e: Array = d["promises"][who]
+		promises[who] = [e[0], int(e[1]), int(e[2])]
+	_wish = {}
+	for who: String in d.get("wish", {}):
+		_wish[who] = d["wish"][who].map(func(v: Variant) -> int: return int(v))
+	_gift_day = _ints(d.get("gift_day", {}))
+	_store_day = int(d.get("store_day", -1))
+	_given = int(d.get("given", 0))
+	_last_day = int(d.get("last", GameClock.day))
+	untold.clear()
+
+
+func _ints(d: Dictionary) -> Dictionary:
+	var out := {}
+	for k: String in d:
+		out[k] = int(d[k])
+	return out

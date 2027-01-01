@@ -140,4 +140,5 @@ func _sow_flowers(chunks: Dictionary) -> void:
 		mi.position = origin
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = 36.0
+		mi.add_to_group("flowers")
 		add_child(mi)

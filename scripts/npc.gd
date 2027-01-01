@@ -32,8 +32,8 @@ func _ready() -> void:
 	_terrain = get_node(terrain_path)
 	add_range(0.5)
 	add_child(_rig)
-	_rig.setup(outfit)
-	_rig.scale = build
+	_dress()
+	Folk.aged.connect(_dress)
 	var body := AnimatableBody3D.new()
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -50,6 +50,21 @@ func _ready() -> void:
 	_pick_target()
 	position = Vector3(_target.x, 0, _target.y)
 	_rest = randf_range(0.0, 4.0)
+
+
+## Years show: hair greys, children grow.
+func _dress() -> void:
+	var who := String(name)
+	var look := outfit.duplicate()
+	var tall := 1.0
+	if Folk.PEOPLE.has(who):
+		look["hair"] = Folk.greyed(outfit["hair"], Folk.age(who))
+		tall = Folk.growth(Folk.age(who))
+		if Folk.PEOPLE[who]["age"] < 18 and Folk.age(who) >= 19:
+			look["beard"] = 0.5
+	_rig.setup(look)
+	set_meta("tall", 1.62 * tall)
+	_rig.scale = build * tall
 
 
 func _pick_target() -> void:
@@ -75,6 +90,9 @@ func _process(delta: float) -> void:
 		if to.length() > 5.0:
 			_end_talk()
 		return
+	if Folk.is_ill(String(name)):
+		_rig.play("Crouch_Idle")
+		return
 	if seat != Vector3.ZERO and evening():
 		_go_sit(delta)
 		return
@@ -96,6 +114,7 @@ func _process(delta: float) -> void:
 func _stride(to: Vector2, step: float) -> Vector2:
 	var here := Vector2(position.x, position.z)
 	var d := (_route.aim(here, to) - here).normalized()
+	var plain := d
 	var people := get_tree().get_nodes_in_group("villager")
 	people.append_array(get_tree().get_nodes_in_group("player"))
 	for o: Node3D in people:
@@ -103,6 +122,9 @@ func _stride(to: Vector2, step: float) -> Vector2:
 		# Step to the right of whoever is in front.
 		if o != self and away.length() < 1.1 and away.dot(d) < 0.0 and here.distance_to(to) > 1.2:
 			d = (d + Vector2(-d.y, d.x) * 1.3 * (1.1 - away.length()) / 0.5).normalized()
+	# Never sidestep into a wall or a crate.
+	if d != plain and Paths.current and Paths.current.ready_to_use and not Paths.current.is_free(here + d * 0.3):
+		d = plain
 	position.x += d.x * step
 	position.z += d.y * step
 	return d
@@ -142,14 +164,41 @@ func _turn(d: Vector2, delta: float) -> void:
 
 ## Rows for the service window; villagers without any just talk.
 func services() -> Array:
-	return []
+	return Folk.rows(self)
 
 
 func panel_text() -> String:
-	return ""
+	return _spoken()
+
+
+## What they say first: thanks, a wish, a memory or small talk.
+var say_next := ""
+
+
+func _spoken() -> String:
+	var who := String(name)
+	if say_next != "":
+		return say_next
+	if Folk.is_ill(who):
+		return "Başım ateş gibi, ellerim buz. Yaklaşma... ya da yaklaş. Yalnız kalmak daha kötü."
+	if _opening == "":
+		var w := Folk.wish(who)
+		var mind := Folk.remark(who)
+		if mind != "" and randf() < 0.6:
+			_opening = mind
+		else:
+			_opening = dialogue_lines[_line % dialogue_lines.size()]
+		if not w.is_empty():
+			_opening += "\n" + w[2]
+	return _opening
+
+
+var _opening := ""
 
 
 func panel_closed() -> void:
+	say_next = ""
+	_opening = ""
 	_line += 1
 	_end_talk()
 
@@ -173,6 +222,9 @@ func interact(player: Node) -> void:
 
 func _next_line() -> String:
 	_line += 1
+	var mind := Folk.remark(String(name))
+	if mind != "" and _line % 2 == 0:
+		return mind
 	return dialogue_lines[(_line - 1) % dialogue_lines.size()]
 
 

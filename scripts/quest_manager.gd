@@ -59,6 +59,9 @@ func turn_in() -> void:
 	var q := current_quest()
 	for res: String in q["needs"]:
 		Inventory.add(res, -q["needs"][res])
+	# The fourth task fits out the ship; the first three fill the store.
+	if current_index < 3:
+		Folk.quest_goods(q["needs"])
 	current_index += 1
 	Fame.add_player_fame(q["fame"])
 	quest_advanced.emit(current_index)

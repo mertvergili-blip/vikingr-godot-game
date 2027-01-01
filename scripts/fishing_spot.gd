@@ -60,7 +60,8 @@ func interact(player: Node) -> void:
 	_player = player
 	match _state:
 		State.IDLE:
-			_left = randf_range(min_wait, max_wait)
+			# Under the ice they bite slowly.
+			_left = randf_range(min_wait, max_wait) * (1.8 if GameClock.is_winter() else 1.0)
 			_set_state(State.WAITING)
 		State.WAITING:
 			hud(self).toast("Çok erken çektin!")

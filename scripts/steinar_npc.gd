@@ -18,8 +18,15 @@ var _step := 0
 var _loot_left := 0.0
 
 
+func services() -> Array:
+	return []
+
+
 func _next_line() -> String:
 	_line += 1
+	var mind := Folk.remark(String(name))
+	if mind != "" and _line % 2 == 0:
+		return mind
 	var lines: Array = HOSTILE if Fame.player_fame > Fame.steinar_fame else dialogue_lines
 	return lines[_line % lines.size()]
 
@@ -98,6 +105,7 @@ func interact(player: Node) -> void:
 		super(player)
 		return
 	Fame.add_player_fame(CAUGHT_FAME)
+	Folk.deed("thief")
 	Sound.play("quest", -6.0)
 	hud(self).toast("Steinar'ı suçüstü yakaladın  ·  +%d Şöhret" % CAUGHT_FAME)
 	_flee()

@@ -66,6 +66,22 @@ static func flat(color: Color, roughness := 0.9, metallic := 0.0, glow := 0.0) -
 	return _cache[key]
 
 
+static func snow() -> ShaderMaterial:
+	if not _cache.has("snow"):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://assets/shaders/snow_cap.gdshader")
+		m.set_shader_parameter("noise_tex", tex("noise.jpg"))
+		_cache["snow"] = m
+	return _cache["snow"]
+
+
+## Finished blanket of snow, drawn only while there is any.
+static func snow_cap(kit: MeshKit) -> MeshInstance3D:
+	var mi := instance(kit.commit(), false)
+	mi.set_script(load("res://scripts/snow_cap.gd"))
+	return mi
+
+
 static func foliage(file: String, tint := Color.WHITE, sway := 0.06) -> ShaderMaterial:
 	var key := "fol%s%s%s" % [file, tint, sway]
 	if not _cache.has(key):
@@ -74,6 +90,8 @@ static func foliage(file: String, tint := Color.WHITE, sway := 0.06) -> ShaderMa
 		m.set_shader_parameter("tex", tex(file))
 		m.set_shader_parameter("tint", tint)
 		m.set_shader_parameter("sway", sway)
+		m.set_shader_parameter("turns", {"leaves.png": 1.0, "tuft.png": 0.6}.get(file, 0.0))
+		m.set_shader_parameter("sinks", 1.0 if file == "tuft.png" else 0.0)
 		_cache[key] = m
 	return _cache[key]
 

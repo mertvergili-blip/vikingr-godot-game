@@ -11,7 +11,7 @@ const OFFERING_FAME := 4
 
 
 func panel_text() -> String:
-	var line := dialogue_lines[_line % dialogue_lines.size()]
+	var line := _spoken()
 	if Fame.player_fame > Fame.steinar_fame:
 		line = "Gölgeler kıskanınca uzar. Gece çökünce ambarını yalnız bırakma."
 	return line
@@ -26,7 +26,7 @@ func services() -> Array:
 			detail = "Şu an üzerinde"
 		rows.append({"icon": o[2], "title": "%s kutsaması" % o[0], "detail": detail,
 			"buttons": [["%d %s" % [o[3], hud(self).NAMES[o[2]]], Perks.blessing != kind and Inventory.get_amount(o[2]) >= o[3], _offer.bind(kind)]]})
-	return rows
+	return rows + Folk.rows(self)
 
 
 func _offer(kind: String) -> void:

@@ -12,15 +12,15 @@ func _next_line() -> String:
 
 
 func panel_text() -> String:
-	if Perks.gift_day == GameClock.day:
+	if Perks.gift_day == GameClock.day and not Perks.allied:
 		return THANKS[mini(Perks.gifts, THANKS.size()) - 1] + "\nYarın yine gel."
-	return "%s\nGüven: %d / %d" % [dialogue_lines[_line % dialogue_lines.size()], Perks.gifts, Perks.GIFTS_FOR_ALLIANCE]
+	return _spoken() if Perks.allied else "%s\nGüven: %d / %d" % [_spoken(), Perks.gifts, Perks.GIFTS_FOR_ALLIANCE]
 
 
 func services() -> Array:
+	var rows: Array = Folk.rows(self)
 	if Perks.allied:
-		return []
-	var rows: Array = []
+		return rows
 	for res: String in GIFTS:
 		var fresh: bool = Perks.gift_day != GameClock.day
 		rows.append({"icon": res, "title": "%d %s hediye et" % [GIFTS[res], hud(self).NAMES[res].to_lower()],
@@ -35,6 +35,7 @@ func _give(res: String) -> void:
 	Inventory.add(res, -GIFTS[res])
 	Perks.gift_day = GameClock.day
 	Perks.gifts += 1
+	Folk.deed("gift", "Freydis")
 	if Perks.gifts < Perks.GIFTS_FOR_ALLIANCE:
 		Sound.play("gain", -6.0)
 		return
