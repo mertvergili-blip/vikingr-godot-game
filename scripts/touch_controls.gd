@@ -22,6 +22,8 @@ var _last := {}
 
 func _ready() -> void:
 	add_to_group("touch_controls")
+	# New gear brings new buttons.
+	Hero.changed.connect(func() -> void: _canvas.queue_redraw())
 	visible = false
 	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -36,6 +38,7 @@ func _ready() -> void:
 func set_playing(on: bool) -> void:
 	_on = on
 	visible = on
+	_canvas.queue_redraw()
 	_release()
 
 
@@ -60,6 +63,9 @@ func _spots() -> Dictionary:
 		spots["attack"] = [s - Vector2(112, 128), 58.0, "Vur"]
 		spots["interact"] = [s - Vector2(262, 190), 42.0, "Kullan"]
 		spots["guard"] = [s - Vector2(206, 296), 42.0, "Korun"]
+		spots["crouch"] = [s - Vector2(352, 84), 36.0, "Eğil"]
+	elif Hero.bow:
+		spots["guard"] = [s - Vector2(238, 200), 48.0, "Yay"]
 		spots["crouch"] = [s - Vector2(352, 84), 36.0, "Eğil"]
 	for a: String in spots:
 		var corner := s if spots[a][0].y > 60.0 else Vector2(s.x * 0.5, 0)
@@ -103,7 +109,8 @@ func _input(event: InputEvent) -> void:
 		if drag.index == _move_id:
 			_stick = ((drag.position - _origin) / R).limit_length(1.0)
 			get_tree().call_group("player", "touch_move", _stick if _stick.length() > 0.15 else Vector2.ZERO)
-		elif drag.index == _look_id:
+		elif drag.index == _look_id or _buttons.get(drag.index, "") == "guard":
+			# The thumb that holds the bow string also aims.
 			get_tree().call_group("player", "look", moved * 1.7 * BIGGER)
 	_canvas.queue_redraw()
 

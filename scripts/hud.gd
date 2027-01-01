@@ -3,7 +3,7 @@ extends CanvasLayer
 ## In-game interface: portrait, quest, clock, prompt, talk, markers and the
 ## hero's book. What has not changed recently fades out of the way.
 
-const NAMES := {"wood": "Odun", "wheat": "Buğday", "fish": "Balık", "wool": "Yün", "milk": "Süt", "gold": "Altın"}
+const NAMES := {"wood": "Odun", "wheat": "Buğday", "fish": "Balık", "wool": "Yün", "milk": "Süt", "meat": "Et", "hide": "Post", "gold": "Altın"}
 const SOURCE_HINT := {"wood": "Ağaç", "wheat": "Tarla", "fish": "İskele", "wool": "Ağıl", "milk": "Ağıl"}
 
 const BLESSINGS := {"bounty": "Bereket", "wind": "Rüzgâr", "war": "Savaş"}
@@ -57,6 +57,7 @@ var _after_talk: Callable
 
 var _struggle: VBoxContainer
 var _champion: VBoxContainer
+var _sight := Crosshair.new()
 
 
 func _ready() -> void:
@@ -70,6 +71,7 @@ func _ready() -> void:
 	_hurt.modulate = Color(0.5, 0.03, 0.02, 0.0)
 	add_child(_hurt)
 	add_child(_root)
+	_root.add_child(_sight)
 	_build_standing()
 	_build_purse()
 	_build_prompt()
@@ -591,6 +593,11 @@ func set_prompt(text: String, usable := true) -> void:
 	_prompt.visible = text != ""
 	_prompt_label.text = text
 	_prompt_key.visible = usable
+
+
+## Bow sight: how raised, how far drawn, arrows left.
+func set_aim(raised: float, drawn: float, arrows: int) -> void:
+	_sight.show_aim(raised, drawn, arrows)
 
 
 func set_work(value: float) -> void:

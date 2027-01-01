@@ -208,7 +208,7 @@ func pass_season() -> void:
 	for i in days:
 		GameClock.day += 1
 		Fame.add_steinar_fame(Fame.rival_per_day())
-		for res: String in ["wheat", "milk", "fish"]:
+		for res: String in ["wheat", "milk", "fish", "meat"]:
 			if Inventory.get_amount(res) > 0:
 				Inventory.add(res, -1)
 				ate += 1

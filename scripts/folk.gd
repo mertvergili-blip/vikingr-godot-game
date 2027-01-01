@@ -63,7 +63,7 @@ const WISHES := {
 const SPOUSE := {"Gunnar": "Sigrid", "Sigrid": "Gunnar", "Ulf": "Ragnhild", "Ragnhild": "Ulf"}
 ## Who falls ill first when the store runs dry.
 const FRAIL := ["Torstein", "Ulf", "Audur", "Halvard", "Ragnhild", "Kenneth", "Sigrid", "Gunnar", "Bjorn", "Freydis", "Steinar"]
-const FOOD_VALUE := {"wheat": 1, "milk": 1, "fish": 2}
+const FOOD_VALUE := {"wheat": 1, "milk": 1, "fish": 2, "meat": 3}
 const MAX_FOOD := 120
 const MAX_WOOD := 80
 const WOOD_A_DAY := 6

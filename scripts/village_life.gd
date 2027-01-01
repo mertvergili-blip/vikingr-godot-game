@@ -98,14 +98,14 @@ func panel_text() -> String:
 
 func services() -> Array:
 	var out: Array = []
-	for res: String in ["wheat", "fish", "milk", "wood"]:
+	for res: String in ["wheat", "fish", "milk", "meat", "wood"]:
 		var have: int = Inventory.get_amount(res)
 		if have > 0:
 			out.append({"icon": res, "title": "%s  ×%d" % [Interactable.hud(self).NAMES[res], have],
 				"detail": "Tanesi %d öğün" % Folk.FOOD_VALUE[res] if res != "wood" else "Günde %d odun yanar" % Folk.WOOD_A_DAY,
 				"buttons": [["5 koy", have >= 5, Folk.store.bind(res, 5)], ["Hepsi", true, Folk.store.bind(res, have)]]})
 	if out.is_empty():
-		out.append({"icon": "wheat", "title": "Koyacak bir şeyin yok", "detail": "Buğday, balık, süt ve odun işe yarar", "buttons": []})
+		out.append({"icon": "wheat", "title": "Koyacak bir şeyin yok", "detail": "Buğday, balık, et, süt ve odun işe yarar", "buttons": []})
 	return out
 
 

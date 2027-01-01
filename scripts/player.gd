@@ -63,6 +63,10 @@ var _shake := 0.0
 var _coil := 0.0
 var _dodged := false
 var _limit := WORLD_RADIUS
+## Bow: seconds the string has been held, below zero when it is not.
+var _pull := -1.0
+var _loosed := 0.0
+var _aim := 0.0
 ## Duelling ring as (x, z, radius); nobody leaves it. Zero radius means none.
 var arena := Vector3.ZERO
 ## Out of the fight for good.
@@ -127,6 +131,8 @@ func dress() -> void:
 	if armed and Hero.shield:
 		_shield = CharacterRig.make_shield(Color(1.5, 0.45, 0.35))
 		rig.hold_shield(_shield)
+	if Hero.bow and not armed:
+		rig.give_bow()
 	_show_weapon(armed)
 
 
@@ -188,6 +194,7 @@ func set_enabled(on: bool) -> void:
 		_cancel_work()
 		_swing = -1.0
 		_queued = false
+		_pull = -1.0
 
 
 func get_yaw() -> float:
@@ -207,8 +214,10 @@ func touch_move(v: Vector2) -> void:
 
 
 func look(relative: Vector2) -> void:
-	_yaw -= relative.x * sensitivity
-	_pitch = clampf(_pitch - relative.y * sensitivity * (-1.0 if invert_y else 1.0), -1.2, 0.5)
+	# Finer hands while aiming.
+	var fine := sensitivity * lerpf(1.0, 0.42, _aim)
+	_yaw -= relative.x * fine
+	_pitch = clampf(_pitch - relative.y * fine * (-1.0 if invert_y else 1.0), -1.2, 0.5)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -246,7 +255,9 @@ func _process(delta: float) -> void:
 		sneaking = not sneaking
 	if armed:
 		_fight(delta)
-	var target: Interactable = _work if _work else (null if arena.z > 0.0 else zone.get_best(-rig.global_basis.z))
+	else:
+		_archery(delta)
+	var target: Interactable = _work if _work else (null if arena.z > 0.0 or _pull >= 0.0 else zone.get_best(-rig.global_basis.z))
 	hud.set_prompt(target.prompt_text if target else "", target == null or target.can_interact())
 	hud.set_work(_work_t / _work.work_time if _work else -1.0)
 	hud.set_stamina(stamina)
@@ -259,6 +270,76 @@ func _process(delta: float) -> void:
 			_start_work(target)
 		else:
 			target.interact(self)
+
+
+# --- Bow ----------------------------------------------------------------
+
+const DRAW_TIME := 0.85
+const ARROW_SPEED := 46.0
+
+
+func _can_shoot() -> bool:
+	return Hero.bow and not _work and not _swimming and not seated and global_position.y < 200.0
+
+
+## Hold to draw, look to aim, let go to loose. Jumping lets the string down.
+func _archery(delta: float) -> void:
+	_loosed = maxf(_loosed - delta, 0.0)
+	if _pull < 0.0:
+		if _can_shoot() and _loosed <= 0.0 and Input.is_action_just_pressed("guard"):
+			if Hero.arrows <= 0:
+				Interactable.hud(self).toast("Okun kalmadı. Av sehpasında odundan yap")
+			else:
+				_pull = 0.0
+				Sound.play("bow_draw", -6.0)
+		return
+	if not _can_shoot() or Input.is_action_just_pressed("jump"):
+		_pull = -1.0
+		return
+	_pull += delta
+	if not Input.is_action_pressed("guard") or Input.is_action_just_pressed("attack"):
+		if _strength() > 0.3:
+			_loose()
+		_pull = -1.0
+
+
+func _strength() -> float:
+	return clampf(_pull / DRAW_TIME, 0.0, 1.0)
+
+
+## What lies under the middle of the screen.
+func _sight() -> Vector3:
+	var from := camera.global_position
+	var ahead := -camera.global_basis.z
+	from += ahead * (arm.spring_length * 0.9)
+	var q := PhysicsRayQueryParameters3D.create(from, from + ahead * 90.0, 1)
+	q.exclude = [get_rid()]
+	var wall := get_world_3d().direct_space_state.intersect_ray(q)
+	var at: Vector3 = wall.position if wall else from + ahead * 90.0
+	for d: Node3D in get_tree().get_nodes_in_group("game"):
+		var chest := d.global_position + Vector3.UP * 0.95
+		var along := (chest - from).dot(ahead)
+		if along > 2.0 and along < from.distance_to(at) and (from + ahead * along).distance_to(chest) < 0.9:
+			at = from + ahead * along
+	return at
+
+
+func _loose() -> void:
+	var s := _strength()
+	var from := global_position + Vector3.UP * (1.0 if sneaking else 1.45) - camera.global_basis.z * 0.55
+	var to := _sight() - from
+	# A practised hand allows for the drop of a fully drawn shot.
+	var time := to.length() / ARROW_SPEED
+	var aim := (to + Vector3.UP * 0.5 * Arrow.PULL * time * time).normalized()
+	var a := Arrow.new()
+	get_parent().add_child(a)
+	a.ease = 0.10 if UI.touch() else 0.03
+	a.launch(from, aim * ARROW_SPEED * lerpf(0.45, 1.0, s), s, self)
+	Hero.arrows -= 1
+	_loosed = 0.45
+	rig.pull = 0.0
+	shake(0.12)
+	Sound.play("bow_shot", -3.0)
 
 
 func _start_work(target: Interactable) -> void:
@@ -462,10 +543,18 @@ func _struggle(delta: float) -> void:
 
 
 func _update_camera(delta: float) -> void:
+	_aim = move_toward(_aim, 1.0 if _pull >= 0.0 or (_loosed > 0.1 and not armed) else 0.0, delta * 4.5)
+	rig.aim = _aim
+	rig.pull = _strength() if _pull >= 0.0 else 0.0
+	rig.aim_dir = -camera.global_basis.z
+	Interactable.hud(self).set_aim(_aim if _pull >= 0.0 else 0.0, _strength(), Hero.arrows)
+	# Over the right shoulder while aiming.
+	arm.position.x = lerpf(arm.position.x, 0.52 * _aim, 1.0 - exp(-12.0 * delta))
 	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (0.95 if _swimming else (1.1 if sneaking or seated else 1.6)), 1.0 - exp(-16.0 * delta))
 	pivot.rotation = Vector3(_pitch, _yaw, 0)
-	arm.spring_length = lerpf(arm.spring_length, minf(_zoom, 2.3) if global_position.y > 200.0 else _zoom, 1.0 - exp(-9.0 * delta))
+	arm.spring_length = lerpf(arm.spring_length, minf(_zoom, 2.3) if global_position.y > 200.0 else lerpf(_zoom, 1.75, _aim), 1.0 - exp(-9.0 * delta))
 	var wide := 74.0 if Vector2(velocity.x, velocity.z).length() > JOG + 1.0 else 66.0
+	wide = lerpf(wide, 46.0, _aim)
 	camera.fov = lerpf(camera.fov, wide, 1.0 - exp(-5.0 * delta))
 	# Keep the lens above the waves and the ground.
 	var p := camera.global_position
@@ -498,7 +587,7 @@ func _physics_process(delta: float) -> void:
 	if _swimming and not was_swimming:
 		Sound.play("splash", -5.0)
 
-	var sprinting := enabled and Input.is_action_pressed("sprint") and dir != Vector3.ZERO and not _exhausted and not _swimming and _guarding <= 0.0 and _swing < 0.0
+	var sprinting := enabled and Input.is_action_pressed("sprint") and dir != Vector3.ZERO and not _exhausted and not _swimming and _guarding <= 0.0 and _swing < 0.0 and _pull < 0.0
 	if sprinting or _swimming:
 		sneaking = false
 	stamina = clampf(stamina + delta * (-0.16 / (1 + Perks.tools["boots"]) if sprinting else (0.05 if _guarding > 0.0 else 0.24)), 0.0, 1.0)
@@ -512,6 +601,8 @@ func _physics_process(delta: float) -> void:
 		speed *= 0.75
 	if _guarding > 0.0:
 		speed = GUARD_WALK
+	if _pull >= 0.0:
+		speed = minf(speed, 1.3)
 	if _swing >= 0.0:
 		speed *= 0.3
 	if _reel > 0.0:
@@ -526,7 +617,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = (FLOAT_Y - global_position.y) * 5.0
 	else:
 		velocity.y -= GRAVITY * delta
-		if enabled and not armed and not _work and is_on_floor() and _coil <= 0.0 and Input.is_action_just_pressed("jump"):
+		if enabled and not armed and not _work and _pull < 0.0 and is_on_floor() and _coil <= 0.0 and Input.is_action_just_pressed("jump"):
 			# Knees first, then up.
 			_coil = COIL
 			rig.press(0.16)
@@ -563,6 +654,8 @@ func _physics_process(delta: float) -> void:
 	var foe := _nearest_foe(6.0) if _guarding > 0.0 else null
 	if foe:
 		face(foe.global_position)
+	elif _aim > 0.3:
+		rig.global_rotation.y = lerp_angle(rig.global_rotation.y, _yaw, 1.0 - exp(-14.0 * delta))
 	elif flat.length() > 0.4 and _swing < 0.0:
 		rig.global_rotation.y = lerp_angle(rig.global_rotation.y, atan2(-flat.x, -flat.z), 1.0 - exp(-12.0 * delta))
 	_animate(Vector2(get_real_velocity().x, get_real_velocity().z).length(), delta)

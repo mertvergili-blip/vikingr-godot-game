@@ -117,6 +117,8 @@ func _bag() -> void:
 		gear.append("Yuvarlak kalkan")
 	if Hero.sword:
 		gear.append("Kılıç")
+	if Hero.bow:
+		gear.append("Babanın yayı, %d ok" % Hero.arrows)
 	if Hero.has("ring_found") and not Hero.has("ring_returned"):
 		gear.append("Torvald'ın gümüş halkası")
 	_body.add_child(UI.divider(660))

@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=25 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="player"]
 [ext_resource type="Script" path="res://scripts/terrain.gd" id="terrain"]
@@ -23,6 +23,7 @@
 [ext_resource type="Script" path="res://scripts/village_life.gd" id="village_life"]
 [ext_resource type="Script" path="res://scripts/weather.gd" id="weather"]
 [ext_resource type="Script" path="res://scripts/tracks.gd" id="tracks"]
+[ext_resource type="Script" path="res://scripts/hunt.gd" id="hunt"]
 
 [sub_resource type="Environment" id="Env"]
 background_mode = 1
@@ -183,3 +184,6 @@ environment_path = NodePath("../WorldEnvironment")
 
 [node name="Tracks" type="Node3D" parent="."]
 script = ExtResource("tracks")
+
+[node name="Hunt" type="Node3D" parent="."]
+script = ExtResource("hunt")

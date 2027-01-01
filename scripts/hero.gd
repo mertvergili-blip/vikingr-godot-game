@@ -11,7 +11,8 @@ const MAX_HEALTH := 100.0
 ## A full stomach lasts a bit over two days.
 const HUNGER_PER_SECOND := 0.19
 ## Food and health given by one unit.
-const MEALS := {"fish": [30, 14], "milk": [16, 8], "wheat": [10, 4]}
+const MEALS := {"fish": [30, 14], "milk": [16, 8], "wheat": [10, 4], "meat": [36, 18]}
+const MAX_ARROWS := 24
 const HAIR := [Color(0.36, 0.22, 0.12), Color(0.62, 0.42, 0.18), Color(0.46, 0.17, 0.07), Color(0.09, 0.07, 0.06), Color(0.60, 0.58, 0.54)]
 const CLOTH := [Color(0.20, 0.29, 0.36), Color(0.36, 0.13, 0.10), Color(0.19, 0.27, 0.16), Color(0.33, 0.26, 0.17), Color(0.15, 0.15, 0.17)]
 
@@ -30,6 +31,8 @@ var cunning := 0
 var might := 0
 var shield := false
 var sword := false
+var bow := false
+var arrows := 0
 var raids := 0
 var flags: Dictionary = {}
 ## [day, text] in the order they happened.
@@ -106,7 +109,7 @@ func reset() -> void:
 
 func to_data() -> Dictionary:
 	return {"name": hero_name, "father": father, "woman": woman, "hair": hair, "cut": cut, "cloth": cloth, "health": health, "food": food,
-		"honor": honor, "cunning": cunning, "might": might, "shield": shield, "sword": sword, "raids": raids, "flags": flags, "saga": saga}
+		"honor": honor, "cunning": cunning, "might": might, "shield": shield, "sword": sword, "bow": bow, "arrows": arrows, "raids": raids, "flags": flags, "saga": saga}
 
 
 func from_data(d: Dictionary) -> void:
@@ -123,6 +126,8 @@ func from_data(d: Dictionary) -> void:
 	might = int(d.get("might", 0))
 	shield = d.get("shield", false)
 	sword = d.get("sword", false)
+	bow = d.get("bow", false)
+	arrows = int(d.get("arrows", 0))
 	raids = int(d.get("raids", 0))
 	flags = d.get("flags", {})
 	saga = d.get("saga", []).map(func(e: Array) -> Array: return [int(e[0]), e[1]])

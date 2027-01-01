@@ -32,6 +32,15 @@ var gaze := Vector3.INF
 var talking := false
 var smile := 0.0
 
+## Archery, on top of any clip: 0..1 how far the bow is raised, how far the
+## string is drawn, and the world direction of the shot.
+var aim := 0.0
+var pull := 0.0
+var aim_dir := Vector3.FORWARD
+var _bow: Bow
+var _slung: Node3D
+var _arms: Array = []
+
 var _bones: Dictionary = {}
 var _legs: Array = []
 var _warp := 1.0
@@ -66,6 +75,8 @@ func setup(outfit: Dictionary) -> void:
 		c.queue_free()
 	_current = ""
 	_guard_pose.clear()
+	_bow = null
+	_slung = null
 	_model = SCENE.instantiate()
 	# The model faces +Z; gameplay code moves characters along -Z.
 	_model.rotation.y = PI
@@ -76,12 +87,15 @@ func setup(outfit: Dictionary) -> void:
 	anim.playback_default_blend_time = 0.2
 	for b: String in ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"]:
 		_bones[b] = _skeleton.find_bone(b)
+	_arms.clear()
+	for side: String in ["l", "r"]:
+		_arms.append([_skeleton.find_bone("upperarm_" + side), _skeleton.find_bone("lowerarm_" + side), _skeleton.find_bone("hand_" + side)])
 	_legs.clear()
 	for l: Array in LEGS:
 		_legs.append({"thigh": _skeleton.find_bone(l[0]), "calf": _skeleton.find_bone(l[1]), "foot": _skeleton.find_bone(l[2]), "ball": _skeleton.find_bone(l[3]),
 			"down": true, "held": false, "lock": Vector3.ZERO, "slip": Vector3.ZERO, "lift": 0.0, "tilt": Vector3.UP})
 	_clean.clear()
-	for b: String in ["spine_01", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]:
+	for b: String in ["spine_01", "spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]:
 		var i := _skeleton.find_bone(b)
 		_clean[i] = _skeleton.get_bone_pose_rotation(i)
 		_mine[i] = _clean[i]
@@ -232,7 +246,10 @@ func _adjust() -> void:
 		var q := Quaternion(Vector3.RIGHT, bend * 0.5) * Quaternion(Vector3.BACK, -_jolt.y * 0.5 - _lean.y * 0.25)
 		_turn_bone(_bones["spine_01"], q)
 		_turn_bone(_bones["spine_03"], q)
-	_look_around()
+	if _bow:
+		_stand_to_shoot()
+	else:
+		_look_around()
 	if grounded and _current in STANDING:
 		_plant()
 	else:
@@ -242,6 +259,8 @@ func _adjust() -> void:
 			l.slip = Vector3.ZERO
 			l.lift = 0.0
 			l.down = false
+	if _bow:
+		_draw_bow()
 
 
 ## Turns one bone by a rotation given in the model's own space.
@@ -359,6 +378,106 @@ func _reach(l: Dictionary, goal: Vector3, up: Vector3, flat: float) -> void:
 	var parent := _skeleton.get_bone_global_pose(l.calf).basis.get_rotation_quaternion()
 	var tilt := Quaternion(Vector3.UP, up) if up.y < 0.9999 else Quaternion.IDENTITY
 	_skeleton.set_bone_pose_rotation(l.foot, (parent.inverse() * Quaternion.IDENTITY.slerp(tilt, flat) * sole).normalized())
+
+
+# --- archery -----------------------------------------------------------------
+
+## A bow in hand when aiming, on the back otherwise, with the quiver.
+func give_bow() -> void:
+	_bow = Bow.new()
+	_bow.visible = false
+	_skeleton.add_child(_bow)
+	_slung = Bow.new()
+	_sling(_slung, Transform3D(Basis(Vector3.BACK, 0.62) * Basis(Vector3.UP, PI), Vector3(0.02, 1.27, -0.215)))
+	var kit := MeshKit.new()
+	var hide := Mats.textured("cloth", Color(0.44, 0.27, 0.16))
+	kit.tube(hide, [Vector3(0, -0.25, 0), Vector3(0, -0.24, 0), Vector3(0, 0.22, 0)], [0.01, 0.045, 0.058], 10)
+	kit.tube(Mats.flat(Color(0.72, 0.54, 0.25), 0.4, 0.8), [Vector3(0, 0.19, 0), Vector3(0, 0.225, 0)], [0.061, 0.063], 10)
+	var quiver := Node3D.new()
+	quiver.add_child(Mats.instance(kit.commit()))
+	for i in 5:
+		var a := Arrow.make()
+		a.position = Vector3(sin(i * 2.5) * 0.028, 0.40, cos(i * 2.5) * 0.028)
+		a.rotation = Vector3(-PI * 0.5 + sin(i * 4.0) * 0.05, 0, cos(i * 3.0) * 0.05)
+		a.scale = Vector3(1, 1, 0.8)
+		quiver.add_child(a)
+	_sling(quiver, Transform3D(Basis(Vector3.BACK, 0.45), Vector3(-0.07, 1.33, -0.185)))
+
+
+func _sling(item: Node3D, want: Transform3D) -> void:
+	var at := BoneAttachment3D.new()
+	_skeleton.add_child(at)
+	at.bone_name = "spine_03"
+	at.add_child(item)
+	item.transform = _skeleton.get_bone_global_rest(_skeleton.find_bone("spine_03")).affine_inverse() * want
+
+
+## Side on to the target, face towards it.
+func _stand_to_shoot() -> void:
+	_bow.visible = aim > 0.3
+	_slung.visible = aim <= 0.3
+	if aim < 0.01:
+		_look_around()
+		return
+	var d := (_skeleton.global_basis.inverse() * aim_dir).normalized()
+	var k := smoothstep(0.0, 1.0, aim)
+	var turn := -0.95 * k
+	var tip := Quaternion(Vector3.RIGHT, -asin(clampf(d.y, -0.9, 0.9)) * 0.55 * k)
+	# Out of a stoop first: nobody draws a bow bent double.
+	var back := (_skeleton.get_bone_global_pose(_bones["neck_01"]).origin - _skeleton.get_bone_global_pose(_bones["spine_01"]).origin).normalized()
+	var upright := Quaternion(back, Vector3(0, 1, 0.14).normalized())
+	_turn_bone(_bones["spine_01"], Quaternion.IDENTITY.slerp(upright, k))
+	for part: Array in [["spine_01", 0.25], ["spine_02", 0.35], ["spine_03", 0.40]]:
+		_turn_bone(_bones[part[0]], Quaternion.IDENTITY.slerp(tip, part[1]) * Quaternion(Vector3.UP, turn * part[1]))
+	# The face lines up with the arrow.
+	var i: int = _bones["Head"]
+	var f := _skeleton.get_bone_global_pose(i).basis * _skeleton.get_bone_global_rest(i).basis.inverse() * Vector3(0, 0, 1)
+	var yaw := angle_difference(atan2(f.x, f.z), atan2(d.x, d.z)) * k
+	var nod := (asin(clampf(f.y, -1.0, 1.0)) - asin(clampf(d.y, -1.0, 1.0))) * k
+	_turn_bone(_bones["neck_01"], Quaternion(Vector3.UP, yaw * 0.45) * Quaternion(Vector3.RIGHT, nod * 0.4))
+	_turn_bone(i, Quaternion(Vector3.UP, yaw * 0.55) * Quaternion(Vector3.RIGHT, nod * 0.6))
+	_look = Vector2.ZERO
+
+
+func _draw_bow() -> void:
+	if aim < 0.01:
+		return
+	var d := (_skeleton.global_basis.inverse() * aim_dir).normalized()
+	var k := smoothstep(0.0, 1.0, aim)
+	var side := Vector3.UP.cross(d).normalized()
+	# The string comes back to the corner of the mouth; the bow sits ahead of it.
+	var face := _skeleton.get_bone_global_pose(_bones["Head"]).origin + Vector3(0, 0.035, 0) + d * 0.075 - side * 0.055
+	var grip := face + d * Bow.FULL
+	# Arrow at rest height while walking, up to the eye when drawn.
+	grip.y -= (1.0 - k) * 0.5
+	_bow.pull = pull
+	_bow.nocked = pull > 0.04
+	var up := (d.cross(side) + side * -0.16).normalized()
+	var x := up.cross(d).normalized()
+	_bow.transform = Transform3D(Basis(x, d.cross(x).normalized(), d), grip)
+	_bend_arm(_arms[0], grip - d * 0.045, Vector3(0.5, -1.0, 0.0), k)
+	_bend_arm(_arms[1], _bow.transform * _bow.nock() - d * 0.06 - side * 0.02, -d * 0.8 - side + Vector3(0, 0.25, 0), k)
+
+
+## Shoulder and elbow turn until the wrist is at `goal`, elbow towards `pole`.
+func _bend_arm(arm: Array, goal: Vector3, pole: Vector3, k: float) -> void:
+	var s := _skeleton.get_bone_global_pose(arm[0]).origin
+	var e := _skeleton.get_bone_global_pose(arm[1]).origin
+	var w := _skeleton.get_bone_global_pose(arm[2]).origin
+	goal = w.lerp(goal, k)
+	var upper := s.distance_to(e)
+	var lower := e.distance_to(w)
+	var to := goal - s
+	var far := clampf(to.length(), absf(upper - lower) + 0.02, (upper + lower) * 0.997)
+	to = to.normalized()
+	var bend := (e - s).normalized().lerp(pole.normalized(), k)
+	bend = (bend - to * bend.dot(to)).normalized()
+	var c := clampf((upper * upper + far * far - lower * lower) / (2.0 * upper * far), -1.0, 1.0)
+	var joint := s + to * upper * c + bend * upper * sqrt(1.0 - c * c)
+	_turn_bone(arm[0], Quaternion((e - s).normalized(), (joint - s).normalized()))
+	var e2 := _skeleton.get_bone_global_pose(arm[1]).origin
+	var w2 := _skeleton.get_bone_global_pose(arm[2]).origin
+	_turn_bone(arm[1], Quaternion((w2 - e2).normalized(), (s + to * far - e2).normalized()))
 
 
 func hold(bone: String, item: Node3D) -> void:

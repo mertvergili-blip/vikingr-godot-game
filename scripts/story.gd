@@ -72,6 +72,10 @@ func rumors() -> Array[String]:
 		out.append("Söz: %s, %d %s (%s)" % [Folk.label(who), p[1], Interactable.hud(self).NAMES[p[0]].to_lower(), Folk._days_left(p[2]).to_lower()])
 	if GameClock.is_winter():
 		out.append("Ambar: %d günlük yiyecek, %d günlük odun" % [Folk.food / Folk.mouths(), Folk.wood / Folk.WOOD_A_DAY])
+	if h.has("met_halvard") and not h.bow:
+		out.append("Gunnar babanın yayını av sehpasına astı")
+	elif h.bow and not h.has("first_hunt"):
+		out.append("Geyik izini sür" if h.has("read_tracks") else "Ormanın kıyısında taze iz var")
 	if duel_open():
 		out.append("Steinar'a meydan okuyabilirsin")
 	return out
@@ -92,6 +96,14 @@ func rumor_goal(tree: SceneTree) -> Array:
 		return [main.get_node_or_null("Audur"), "Auður"]
 	if h.has("ring_found") and not h.has("ring_returned"):
 		return [main.get_node_or_null("Bjorn"), "Björn"]
+	if h.has("met_halvard") and not h.bow:
+		return [tree.get_first_node_in_group("bow_stand"), "Babanın yayı"]
+	if h.bow and not h.has("first_hunt") and not h.has("read_tracks"):
+		return [tree.get_first_node_in_group("fresh_tracks"), "Taze iz"]
+	if h.has("read_tracks") and not h.has("first_hunt"):
+		var hunt := tree.get_first_node_in_group("hunt")
+		if hunt and not hunt._way.is_empty():
+			return [hunt._ahead, "İz"]
 	return []
 
 

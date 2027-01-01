@@ -2,7 +2,7 @@ extends "res://scripts/npc.gd"
 
 ## Smith and trader: buys goods for gold, sells better tools.
 
-const PRICES := {"wood": 1, "wheat": 2, "fish": 3, "milk": 4, "wool": 5}
+const PRICES := {"wood": 1, "wheat": 2, "fish": 3, "milk": 4, "wool": 5, "meat": 4, "hide": 9}
 ## [name, effect, gold] per level.
 const TOOLS := {
 	"axe": [["Keskin balta", "Ağaçlar 4 yerine 3 vuruşta devrilir", 30], ["Usta baltası", "2 vuruş yeter, her ağaçtan 2 fazla odun", 80]],
