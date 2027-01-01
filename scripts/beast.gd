@@ -8,6 +8,7 @@ const FOLDER := "res://assets/animals/"
 
 static var _looks: Dictionary = {}
 
+var _beat := randi() % 5
 var _who: Deer
 var _bones: Skeleton3D
 var _hock := 1.0
@@ -104,6 +105,12 @@ func fangs(upper: Node3D, lower: Node3D) -> void:
 func _process(_delta: float) -> void:
 	if not _who.visible:
 		return
+	if Mats.plain:
+		_beat += 1
+		var cam := get_viewport().get_camera_3d()
+		var off := cam.global_position.distance_to(_who.global_position) if cam else 0.0
+		if off > 12.0 and _beat % (2 if off < 35.0 and cam.is_position_in_frustum(_who.global_position + Vector3.UP * 0.6) else 5) != 0:
+			return
 	# The neck bends along its length, most of it at the withers.
 	_turn("neck_a", Quaternion.IDENTITY.slerp(_who._neck.quaternion, 0.65))
 	_turn("neck_b", Quaternion.IDENTITY.slerp(_who._neck.quaternion, 0.35))

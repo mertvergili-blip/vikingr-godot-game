@@ -5,8 +5,8 @@ class_name Flora
 static var _meshes: Dictionary = {}
 
 
-static func conifer(variant: int) -> ArrayMesh:
-	var key := "conifer%d" % variant
+static func conifer(variant: int, plain := false) -> ArrayMesh:
+	var key := "conifer%d%s" % [variant, plain]
 	if _meshes.has(key):
 		return _meshes[key]
 	var rng := RandomNumberGenerator.new()
@@ -14,19 +14,19 @@ static func conifer(variant: int) -> ArrayMesh:
 	var kit := MeshKit.new()
 	var h: float = [8.5, 7.0, 10.5][variant]
 	var spread: float = [2.3, 2.1, 2.5][variant]
-	kit.tube(Mats.textured("bark"), [Vector3(0, -0.4, 0), Vector3(0, 0.3, 0), Vector3(0.05, h * 0.5, 0), Vector3(0, h * 0.96, 0)], [0.34, 0.23, 0.14, 0.02], 7, 0.3)
+	kit.tube(Mats.textured("bark"), [Vector3(0, -0.4, 0), Vector3(0, 0.3, 0), Vector3(0.05, h * 0.5, 0), Vector3(0, h * 0.96, 0)], [0.34, 0.23, 0.14, 0.02], 3 if plain else 7, 0.3)
 	var leaf := Mats.foliage("conifer.png", Color(1.25, 1.35, 1.1), 0.07)
-	var whorls := 15
+	var whorls := 8 if plain else 15
 	for i in whorls:
 		var t := float(i) / (whorls - 1)
 		var y := lerpf(h * 0.24, h * 0.95, pow(t, 0.9))
 		var length := spread * pow(1.0 - t, 0.8) + 0.45
-		var count := 7 if t < 0.6 else 5
+		var count := 5 if plain else 7 if t < 0.6 else 5
 		for k in count:
 			var a := TAU * k / count + i * 0.9 + rng.randf_range(-0.2, 0.2)
 			var l := length * rng.randf_range(0.82, 1.12)
 			var out := Vector3(cos(a), lerpf(-0.42, 0.25, t), sin(a)).normalized()
-			_card(kit, leaf, Vector3(0, y, 0), out, l, l * 0.72, lerpf(0.62, 1.1, t), 1.0)
+			_card(kit, leaf, Vector3(0, y, 0), out, l, l * (1.15 if plain else 0.72), lerpf(0.62, 1.1, t), 1.0)
 	_card(kit, leaf, Vector3(0, h * 0.88, 0), Vector3(0.02, 1, 0), 1.2, 0.6, 1.1, 1.0)
 	_meshes[key] = kit.commit()
 	return _meshes[key]
@@ -70,8 +70,8 @@ static func birch() -> ArrayMesh:
 	return _meshes["birch"]
 
 
-static func tree_mesh(kind: int) -> ArrayMesh:
-	return birch() if kind == 3 else conifer(kind)
+static func tree_mesh(kind: int, plain := false) -> ArrayMesh:
+	return birch() if kind == 3 else conifer(kind, plain)
 
 
 static func rock(variant: int, squash := Vector3(1.0, 0.7, 1.0)) -> ArrayMesh:

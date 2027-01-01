@@ -35,6 +35,10 @@ var _probe := PhysicsShapeQueryParameters3D.new()
 var _shore: Variant = null
 var _look_in := 0.0
 var _bump := 0.0
+## Backing water: stern first, out of a place too tight to turn in.
+var backing := false
+## How long the keel has kept the boat from turning.
+var _held := 0.0
 
 
 func _ready() -> void:
@@ -59,7 +63,8 @@ func _ready() -> void:
 	hull.size = Vector3(1.45, 0.7, 4.3)
 	_probe.shape = hull
 	_probe.collision_mask = 1
-	_board = InteractPoint.create("Kayığa bin", 2.3, _enter)
+	# As far as one can step out, so the way back in is never out of reach.
+	_board = InteractPoint.create("Kayığa bin", 3.5, _enter)
 	_board.available = func() -> bool: return rower == null
 	add_child(_board)
 	_old = get_node("../Village").old_boat
@@ -202,6 +207,10 @@ func row(want: Vector2, hard: bool, delta: float) -> void:
 	var bend := 0.0
 	if push > 0.15:
 		bend = angle_difference(rotation.y, atan2(-want.x, -want.y))
+	_think(push, bend)
+	if backing:
+		# The bow swings the other way while the stern leads.
+		bend = clampf(angle_difference(bend, signf(bend) * PI) * -1.0, -0.6, 0.6)
 	_turn = lerpf(_turn, clampf(bend * 1.6, -1.0, 1.0), 1.0 - exp(-4.0 * delta))
 	_effort = move_toward(_effort, push, delta * 1.6)
 	var pace := (6.4 if hard else 4.7) * (1.25 if Hero.has("long_oars") else 1.0)
@@ -212,7 +221,7 @@ func row(want: Vector2, hard: bool, delta: float) -> void:
 			_bite()
 		if phase < DRIVE:
 			var pull := pow(sin(phase / DRIVE * PI), 2.0)
-			speed += pull * pace * DRAG / (DRIVE * 0.5) * _effort * maxf(cos(bend), 0.15) * delta
+			speed += (-0.6 if backing else 1.0) * pull * pace * DRAG / (DRIVE * 0.5) * _effort * maxf(cos(bend), 0.15) * delta
 	elif phase > 0.04 and phase < 0.96:
 		# Finishes the stroke and rests with the blades out of the water.
 		phase = minf(phase + delta * 0.6, 0.96)
@@ -226,6 +235,26 @@ func row(want: Vector2, hard: bool, delta: float) -> void:
 		_look_in = 0.2
 		_shore = _find_shore() if absf(speed) < 3.5 else null
 		_note()
+
+
+## Whoever wants to go back from a beach backs water until there is room to
+## come about.
+func _think(push: float, bend: float) -> void:
+	if push <= 0.15 or absf(bend) < 0.6:
+		backing = false
+	elif not backing:
+		backing = (absf(bend) > 1.75 or _held > 0.5) and not _can_come_about(0.4)
+	elif _can_come_about(1.2):
+		backing = false
+
+
+## Room for the whole hull to turn on the spot, and this much to spare.
+func _can_come_about(spare: float) -> bool:
+	var ahead := -global_basis.z * spare
+	for k in 8:
+		if _trouble(position + (ahead if k < 4 else Vector3.ZERO), rotation.y + k % 4 * PI / 4.0) > 0.02:
+			return false
+	return true
 
 
 func _bite() -> void:
@@ -253,8 +282,12 @@ func _trouble(at: Vector3, yaw: float) -> float:
 ## the boat fast: any move that does not make matters worse is allowed.
 func _move(spin: float, step: Vector3) -> void:
 	var now := _trouble(position, rotation.y)
-	if absf(spin) > 0.00001 and _trouble(position, rotation.y + spin) <= now + 0.0001:
-		rotation.y = wrapf(rotation.y + spin, -PI, PI)
+	if absf(spin) > 0.0005:
+		if _trouble(position, rotation.y + spin) <= now + 0.0001:
+			rotation.y = wrapf(rotation.y + spin, -PI, PI)
+			_held = 0.0
+		else:
+			_held += get_physics_process_delta_time()
 	if step.length_squared() < 0.0000001:
 		return
 	for part: Vector3 in [step, Vector3(step.x, 0, 0), Vector3(0, 0, step.z)]:
@@ -263,7 +296,7 @@ func _move(spin: float, step: Vector3) -> void:
 			if part != step:
 				speed *= exp(-2.5 * get_physics_process_delta_time())
 			return
-	if speed > 1.6 and _bump <= 0.0:
+	if absf(speed) > 1.6 and _bump <= 0.0:
 		_bump = 1.0
 		Sound.play("land", -6.0)
 		get_tree().call_group("player", "shake", 0.35)
@@ -311,10 +344,14 @@ func _process(delta: float) -> void:
 		_drift_home()
 
 
-## Left on the far side while the hero is home again: neighbours bring it.
+## Left far off while the hero is home again: neighbours bring it.
 func _drift_home() -> void:
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
-	if hero and position.z > 70.0 and hero.global_position.z < 30.0:
+	if not hero or hero.global_position.z > 30.0 or hero.global_position.y > 200.0:
+		return
+	var home := Vector2(0.55, _terrain.shore_z(3.0) + 6.2)
+	var here := Vector2(position.x, position.z)
+	if here.distance_to(home) > 45.0 and here.distance_to(Vector2(hero.global_position.x, hero.global_position.z)) > 45.0:
 		_moor()
 		Interactable.hud(self).toast("Balıkçılar kayığını iskeleye getirdi")
 
@@ -330,6 +367,9 @@ func _set_oars() -> void:
 		var u := (phase - DRIVE) / (1.0 - DRIVE)
 		sweep = lerpf(0.55, -0.62, (1.0 - cos(u * PI)) * 0.5)
 		lift = -0.26 + 0.32 * minf(sin(u * PI) * 1.7, 1.0)
+	if backing:
+		# The same stroke, pushed instead of pulled.
+		sweep = -sweep
 	for i in 2:
 		var s := 1.0 if i == 0 else -1.0
 		# The oar on the outside of the turn does the work.

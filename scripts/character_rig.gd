@@ -96,6 +96,9 @@ var _dt := 0.016
 var _drop := 0.0
 var _clean: Dictionary = {}
 var _mine: Dictionary = {}
+## Phones move people who are far off or out of sight in coarser steps.
+var _late := 0.0
+var _beat := randi() % 6
 var _hip_clean := Vector3.ZERO
 var _hip_mine := Vector3.INF
 
@@ -187,10 +190,15 @@ func jolt(along: Vector3, force: float) -> void:
 func _process(delta: float) -> void:
 	if _skin == null or not is_visible_in_tree():
 		return
+	var cam := get_viewport().get_camera_3d()
+	var off := cam.global_position.distance_to(global_position) if cam else 999.0
+	_near = off < NEAR
+	if Mats.plain:
+		delta = _ration(delta, cam, off)
+		if delta <= 0.0:
+			return
 	_dt = clampf(delta, 0.001, 0.05)
 	_time += delta
-	var cam := get_viewport().get_camera_3d()
-	_near = cam != null and cam.global_position.distance_to(global_position) < NEAR
 	var here := global_position
 	var yaw := global_rotation.y
 	if not _last.is_finite() or here.distance_to(_last) > 2.0:
@@ -237,6 +245,32 @@ func _process(delta: float) -> void:
 	if _over:
 		for i in _over.get_surface_override_material_count():
 			(_over.get_surface_override_material(i) as ShaderMaterial).set_shader_parameter("pull", local)
+
+
+## Time to move on by in this frame: 0 while it is not this one's turn.
+func _ration(delta: float, cam: Camera3D, off: float) -> float:
+	var seen := off < 4.0 or (cam != null and (cam.is_position_in_frustum(global_position + Vector3.UP) or cam.is_position_in_frustum(global_position + Vector3.UP * 2.0)))
+	var every := 1
+	if seen:
+		every = 1 if off < 14.0 else 2 if off < 32.0 else 3
+	else:
+		every = 3 if off < 14.0 else 6
+	if every == 1:
+		if anim.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE:
+			anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+			delta += _late
+			_late = 0.0
+		return delta
+	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_late += delta
+	_beat += 1
+	if _beat < every:
+		return 0.0
+	_beat = 0
+	var all := _late
+	_late = 0.0
+	anim.advance(all)
+	return all
 
 
 func _face() -> void:

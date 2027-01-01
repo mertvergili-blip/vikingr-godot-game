@@ -77,7 +77,7 @@ func _process(delta: float) -> void:
 	_next -= delta
 	if _next > 0.0:
 		return
-	_next = 0.05
+	_next = 0.12 if Mats.plain else 0.05
 	_mat.set_shader_parameter("land", ground.chart())
 	_mat.set_shader_parameter("winter", 1.0 if GameClock.is_winter() else 0.0)
 	_mat.set_shader_parameter("middle", _middle() / Terrain.SIZE + Vector2(0.5, 0.5))

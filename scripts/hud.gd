@@ -9,6 +9,9 @@ const SOURCE_HINT := {"wood": "Ağaç", "wheat": "Tarla", "fish": "İskele", "wo
 const BLESSINGS := {"bounty": "Bereket", "wind": "Rüzgâr", "war": "Savaş"}
 
 var _root := Control.new()
+## The words by the portrait, and the picture they are shown as.
+var _standing: VBoxContainer
+var _still: Still
 var _portrait := Portrait.new()
 var _name: Label
 var _title: Label
@@ -26,6 +29,7 @@ var hold_title := false
 var _quest_title: Label
 var _quest_rows: VBoxContainer
 var _rumors: VBoxContainer
+var _told: Array = []
 var _purse: HBoxContainer
 var _counts: Dictionary = {}
 var _count_shown: Dictionary = {}
@@ -102,7 +106,8 @@ func _ready() -> void:
 	add_child(_book)
 	_toasts = VBoxContainer.new()
 	_toasts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_toasts.position = Vector2(-300, 78)
+	# On a phone the free strip between the bars and the map lies off centre.
+	_toasts.position = Vector2(-240 if UI.touch() else -300, 78)
 	_toasts.custom_minimum_size.x = 600
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_toasts)
@@ -182,7 +187,9 @@ func _build_standing() -> void:
 	col.add_child(_rumors)
 	col.add_child(_blessing)
 	col.add_child(_fame_box)
-	_place(col, Control.PRESET_TOP_LEFT)
+	_standing = col
+	_still = Still.of(col)
+	_place(_still, Control.PRESET_TOP_LEFT)
 
 
 ## Clock, and only those goods that just changed.
@@ -212,8 +219,10 @@ func _build_purse() -> void:
 		_count_shown[res] = 0.0
 		cell.visible = false
 	col.add_child(_purse)
-	_place(col, Control.PRESET_TOP_RIGHT)
-	col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var pic := Still.of(col)
+	_place(pic, Control.PRESET_TOP_RIGHT)
+	pic.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	pic.rightward = true
 
 
 ## Centers a panel horizontally, its lower edge this far above the bottom.
@@ -284,7 +293,7 @@ func _build_marker(color: Color) -> VBoxContainer:
 func _process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var resting: bool = player != null and player.get("seated") == true or solemn
-	_quest_title.get_parent().visible = not solemn
+	_standing.visible = not solemn
 	var goal := _objective(player) if player and not resting else []
 	if is_instance_valid(_banner):
 		goal = []
@@ -419,10 +428,13 @@ func banner(title: String, sub: String) -> void:
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_banner.offset_top = 170
 	_banner.modulate.a = 0.0
+	# The list on the left would stand behind these words on a phone.
+	_rumors.modulate.a = 0.0
 	var tw := _banner.create_tween()
 	tw.tween_property(_banner, "modulate:a", 1.0, 0.8)
 	tw.tween_interval(2.6)
 	tw.tween_property(_banner, "modulate:a", 0.0, 1.0)
+	tw.tween_callback(func() -> void: _rumors.modulate.a = 1.0)
 	tw.tween_callback(_banner.queue_free)
 
 
@@ -481,7 +493,9 @@ func _update_marker(m: VBoxContainer, goal: Array, player: Node3D) -> void:
 		p = cam.unproject_position(at)
 	else:
 		p = Vector2(size.x if local.x > 0.0 else 0.0, size.y * 0.5)
-	var inner := Rect2(Vector2(350, 130), size - Vector2(590, 360))
+	# Clear of the words on the left, however long they are.
+	var left := maxf(350.0, _still.position.x + _standing.size.x + 70.0)
+	var inner := Rect2(Vector2(left, 130), size - Vector2(left + 240.0, 360))
 	p = p.clamp(inner.position, inner.end)
 	m.position = p - Vector2(m.size.x * 0.5, m.size.y)
 	# The second marker gives way when both point the same way.
@@ -499,6 +513,7 @@ func _on_loaded() -> void:
 	_last_fame = Fame.player_fame
 	_name.text = Hero.hero_name
 	_portrait.refresh()
+	_still.again()
 	_refresh_fame()
 	if not _mission:
 		_refresh_quest()
@@ -551,12 +566,13 @@ func _refresh_quest() -> void:
 
 
 func _refresh_rumors() -> void:
-	UI.clear(_rumors)
-	if _mission:
+	var all := Story.rumors() if not _mission else ([] as Array[String])
+	if all.slice(0, 5) == _told:
 		return
-	var all := Story.rumors()
+	_told = all.slice(0, 5)
+	UI.clear(_rumors)
 	# A long list is only noise; the book holds the rest.
-	for r: String in all.slice(0, 5):
+	for r: String in _told:
 		_rumors.add_child(UI.label(r, 17, Color(0.70, 0.83, 0.92)))
 	UI.clickthrough(_rumors)
 	for l: Label in _rumors.get_children() + _quest_rows.find_children("*", "Label", true, false):

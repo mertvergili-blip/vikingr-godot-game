@@ -102,7 +102,7 @@ func _on_time_changed(time_of_day: float) -> void:
 	light_energy = look[3] * smoothstep(0.0, 5.0, absf(elevation)) + 0.02
 	_ambient = look[4] * lerpf(1.2, 1.7, dark)
 	# Rebuilding the light from the sky costs a little, so only when it moved.
-	if absf(time_of_day - _lit_at) > 0.005:
+	if absf(time_of_day - _lit_at) > (0.02 if Mats.plain else 0.005):
 		_lit_at = time_of_day
 		# Eyes get used to the dark, so moonlight is lifted a little.
 		_light_sky.set_shader_parameter("top", (look[0] as Color).lightened(0.16 * dark))

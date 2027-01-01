@@ -11,6 +11,9 @@ extends Node3D
 const ResourceTree := preload("res://scenes/resource_tree.tscn")
 const GRASS_RADIUS := 78.0
 const CHUNK := 18.0
+const SLICES := 8
+## Distance to the middle of a slice from which plain trees will do.
+const PLAIN_FROM := 85.0
 
 var _rng := RandomNumberGenerator.new()
 var _terrain: Node
@@ -78,10 +81,18 @@ func _plant_trees() -> void:
 			_body.add_child(cs)
 	_terrain.shaped = true
 	for kind in 4:
-		var forest := Flora.multimesh(Flora.tree_mesh(kind), far[kind])
-		# Mostly beyond shadow range; skipping them halves the triangle count.
-		forest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(forest)
+		for part: Array in _split(far[kind]):
+			var forest := Flora.multimesh(Flora.tree_mesh(kind), part)
+			# Mostly beyond shadow range; skipping them halves the triangle count.
+			forest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(forest)
+			if Mats.plain:
+				# Phones see plainer trees once they stand well away.
+				var dim := Flora.multimesh(Flora.tree_mesh(kind, true), part)
+				dim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				dim.visibility_range_begin = PLAIN_FROM
+				forest.visibility_range_end = PLAIN_FROM
+				add_child(dim)
 
 
 func _place_rocks() -> void:
@@ -101,7 +112,21 @@ func _place_rocks() -> void:
 			cs.position = Vector3(p.x, y, p.y)
 			_body.add_child(cs)
 	for v in 3:
-		add_child(Flora.multimesh(Flora.rock(v), sets[v]))
+		for part: Array in _split(sets[v]):
+			add_child(Flora.multimesh(Flora.rock(v), part))
+
+
+## Sorts scenery into slices around the village, so that what lies behind the
+## camera is not drawn at all.
+func _split(all: Array) -> Array:
+	var parts := {}
+	for t: Transform3D in all:
+		var p := Vector2(t.origin.x, t.origin.z)
+		var key := Vector2i(int((p.angle() + PI) / TAU * SLICES) % SLICES, 1 if p.length() > 90.0 else 0)
+		if not parts.has(key):
+			parts[key] = []
+		parts[key].append(t)
+	return parts.values()
 
 
 func _grow_grass() -> void:
