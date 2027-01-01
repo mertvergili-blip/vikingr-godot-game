@@ -17,6 +17,8 @@ var _knees: Array[int] = []
 var _jaw: Node3D
 var _tail: Node3D
 var _fangs: Array[Node3D] = []
+## Extra turn of the hocks, for animals that sit on them.
+var hock_bend := 0.0
 
 
 static func facts(kind: String) -> Dictionary:
@@ -31,7 +33,7 @@ static func at(kind: String, joint: String) -> Vector3:
 
 
 ## Lays out the empty joints and puts the skin on them.
-func wear(who: Deer, kind: String, tint := Color.WHITE, jaw: Node3D = null, tail: Node3D = null) -> void:
+func wear(who: Deer, kind: String, tint := Color.WHITE, jaw: Node3D = null, tail: Node3D = null, frost := 0.0) -> void:
 	_who = who
 	_jaw = jaw
 	_tail = tail
@@ -50,7 +52,7 @@ func wear(who: Deer, kind: String, tint := Color.WHITE, jaw: Node3D = null, tail
 		var ear := Node3D.new()
 		who._head.add_child(ear)
 		who._ears.append(ear)
-	var skin := hide_of(kind, tint)
+	var skin := hide_of(kind, tint, frost)
 	add_child(skin)
 	_bones = skin.find_children("*", "Skeleton3D", true, false)[0]
 	for i in 4:
@@ -68,12 +70,15 @@ func wear(who: Deer, kind: String, tint := Color.WHITE, jaw: Node3D = null, tail
 
 
 ## The skin on its skeleton, with its picture.
-static func hide_of(kind: String, tint := Color.WHITE) -> Node3D:
+static func hide_of(kind: String, tint := Color.WHITE, frost := 0.0) -> Node3D:
 	var skin: Node3D = (load(FOLDER + kind + ".glb") as PackedScene).instantiate()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://assets/shaders/beast.gdshader")
-	var small := FOLDER + kind + "_s.jpg"
-	mat.set_shader_parameter("look", load(small if Mats.plain and ResourceLoader.exists(small) else FOLDER + kind + ".jpg"))
+	# The doe shares the stag's picture.
+	var pic := FOLDER + ("deer" if kind == "doe" else kind)
+	var small := pic + "_s.jpg"
+	mat.set_shader_parameter("look", load(small if Mats.plain and ResourceLoader.exists(small) else pic + ".jpg"))
+	mat.set_shader_parameter("frost", frost)
 	mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	mat.set_shader_parameter("glow", 0.9 if kind == "wolf" else 0.0)
 	for m: MeshInstance3D in skin.find_children("*", "MeshInstance3D", true, false):
@@ -103,6 +108,10 @@ func _process(_delta: float) -> void:
 	_turn("neck_a", Quaternion.IDENTITY.slerp(_who._neck.quaternion, 0.65))
 	_turn("neck_b", Quaternion.IDENTITY.slerp(_who._neck.quaternion, 0.35))
 	_turn("head", _who._head.quaternion)
+	if _who.reach > 0.0:
+		for b: String in ["neck_b", "head"]:
+			var i := _bones.find_bone(b)
+			_bones.set_bone_pose_position(i, _bones.get_bone_rest(i).origin * (1.0 + _who.stretch))
 	for i in 2:
 		_turn("ear_%d" % i, _who._ears[i].quaternion)
 	if _jaw:
@@ -116,7 +125,7 @@ func _process(_delta: float) -> void:
 		_bones.set_bone_pose_rotation(_knees[i], (_who._legs[i][1] as Node3D).quaternion)
 	for i in 2:
 		# A hind leg folds like a Z: the hock gives the other way.
-		_bones.set_bone_pose_rotation(_hocks[i], Quaternion(Vector3.RIGHT, -(_who._legs[i + 2][1] as Node3D).rotation.x * _hock))
+		_bones.set_bone_pose_rotation(_hocks[i], Quaternion(Vector3.RIGHT, -(_who._legs[i + 2][1] as Node3D).rotation.x * _hock + hock_bend))
 
 
 func _turn(bone: String, q: Quaternion) -> void:

@@ -13,8 +13,6 @@ const LEG := 0.84
 ## How far a careless hunter is noticed, by what they are doing.
 const HEARS := {"run": 40.0, "walk": 30.0, "still": 19.0, "sneak": 12.0}
 
-static var _coat: StandardMaterial3D
-
 var stag := false
 ## What sets one kind of game apart from another.
 var size := 1.0
@@ -25,14 +23,13 @@ var dash := 10.5
 var ears := 1.0
 var voice := "deer"
 var hoofed := true
-## Shaggy beasts: the skin takes the same tone as the hair on it.
-var shaggy := false
 ## How close to the village fires it dares to come.
 var shy := 33.0
+## How much the neck reaches out to the grass, and by how much now.
+var reach := 0.0
+var stretch := 0.0
 ## Turn of the neck and of the head when it feeds from the ground.
 var browse := Vector2(-1.95, 0.72)
-var coat_back := Color.WHITE
-var coat_belly := Color.WHITE
 var state := State.GRAZE
 var home := Vector2.ZERO
 var wounded := false
@@ -82,134 +79,14 @@ func _stature(male: bool) -> float:
 
 # --- The animal itself --------------------------------------------------
 
-static func _fur() -> StandardMaterial3D:
-	if _coat == null:
-		_coat = StandardMaterial3D.new()
-		_coat.vertex_color_use_as_albedo = true
-		_coat.vertex_color_is_srgb = true
-		_coat.albedo_texture = Mats.tex("fur.jpg")
-		_coat.albedo_color = Color(1.3, 1.25, 1.2)
-		# Short hair lying along the body.
-		_coat.uv1_scale = Vector3(2.0, 1.6, 1.0)
-		_coat.roughness = 0.95
-		_coat.metallic_specular = 0.2
-	return _coat
-
-
-## Skin over oval rings: [centre, half width, half height].
-func _loft(st: SurfaceTool, rings: Array, back: Color, belly: Color, sides := 12) -> void:
-	var made: Array = []
-	var run := 0.0
-	var last := Vector3.ZERO
-	for i in rings.size():
-		var dir: Vector3 = (rings[mini(i + 1, rings.size() - 1)][0] - rings[maxi(i - 1, 0)][0]).normalized()
-		var up := Vector3.RIGHT.cross(dir).normalized()
-		if (up.y < 0.0 if last == Vector3.ZERO else up.dot(last) < 0.0):
-			up = -up
-		last = up
-		if i > 0:
-			run += rings[i][0].distance_to(rings[i - 1][0])
-		var ring: Array = []
-		for s in sides + 1:
-			var a := TAU * s / sides
-			var off: Vector3 = Vector3.RIGHT * cos(a) * rings[i][1] + up * sin(a) * rings[i][2]
-			var n := (Vector3.RIGHT * cos(a) / maxf(rings[i][1], 0.01) + up * sin(a) / maxf(rings[i][2], 0.01)).normalized()
-			var tone := belly.lerp(back, smoothstep(-0.75, -0.15, sin(a)))
-			ring.append([rings[i][0] + off, n, Vector2(float(s) / sides, run), tone.darkened(0.16 * smoothstep(0.75, 1.0, sin(a)))])
-		made.append(ring)
-	var flow: Vector3 = rings[-1][0] - rings[0][0]
-	for i in made.size() - 1:
-		for s in sides:
-			var q := [made[i][s], made[i][s + 1], made[i + 1][s + 1], made[i + 1][s]]
-			# Front faces run clockwise seen from outside.
-			var turned: bool = (q[1][0] - q[0][0]).cross(q[3][0] - q[0][0]).dot(q[0][1] + q[2][1]) > 0.0
-			for k: int in ([0, 3, 2, 0, 2, 1] if turned else [0, 1, 2, 0, 2, 3]):
-				st.set_color(q[k][3])
-				st.set_normal(q[k][1])
-				st.set_uv(q[k][2])
-				st.add_vertex(q[k][0])
-	assert(flow.length() > 0.0)
-
-
-func _mesh(rings: Array, back: Color, belly: Color, sides := 12) -> MeshInstance3D:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if shaggy:
-		back = (back * 1.12).srgb_to_linear()
-		belly = (belly * 1.12).srgb_to_linear()
-	_loft(st, rings, back, belly, sides)
-	st.index()
-	st.set_material(_fur())
-	return Mats.instance(st.commit())
-
-
 func _build() -> void:
-	var back := Color(0.44, 0.27, 0.15) if not stag else Color(0.37, 0.23, 0.14)
-	var belly := Color(0.66, 0.53, 0.38)
-	var dark := Color(0.22, 0.15, 0.10)
 	add_child(_body)
-	_body.add_child(_mesh([
-		[Vector3(0, 1.02, 0.66), 0.02, 0.03], [Vector3(0, 1.01, 0.63), 0.10, 0.12], [Vector3(0, 0.99, 0.54), 0.155, 0.195],
-		[Vector3(0, 0.97, 0.40), 0.182, 0.232], [Vector3(0, 0.955, 0.22), 0.168, 0.212], [Vector3(0, 0.935, 0.04), 0.178, 0.222],
-		[Vector3(0, 0.925, -0.14), 0.186, 0.245], [Vector3(0, 0.935, -0.30), 0.172, 0.255], [Vector3(0, 0.975, -0.44), 0.135, 0.22],
-		[Vector3(0, 1.02, -0.54), 0.085, 0.14], [Vector3(0, 1.04, -0.59), 0.02, 0.04]], back, belly, 16))
-	# Pale rump and a short tail.
-	_body.add_child(_mesh([[Vector3(0, 1.10, 0.60), 0.03, 0.03], [Vector3(0, 1.06, 0.665), 0.042, 0.03], [Vector3(0, 0.95, 0.69), 0.030, 0.022], [Vector3(0, 0.90, 0.685), 0.005, 0.005]], belly, Color(0.85, 0.78, 0.66), 8))
-	_neck.position = Vector3(0, 1.03, -0.46)
-	_body.add_child(_neck)
-	var thick := 1.25 if stag else 1.0
-	_neck.add_child(_mesh([
-		[Vector3(0, -0.11, 0.10), 0.01, 0.01], [Vector3(0, -0.075, 0.07), 0.07, 0.10], [Vector3(0, -0.01, 0.01), 0.098 * thick, 0.145], [Vector3(0, 0.08, -0.07), 0.092 * thick, 0.138 * thick], [Vector3(0, 0.20, -0.17), 0.075 * thick, 0.112 * thick],
-		[Vector3(0, 0.34, -0.26), 0.062, 0.085], [Vector3(0, 0.45, -0.325), 0.058, 0.072], [Vector3(0, 0.50, -0.35), 0.03, 0.04]], back, belly))
-	_head.position = Vector3(0, 0.46, -0.33)
-	_neck.add_child(_head)
-	_head.add_child(_mesh([
-		[Vector3(0, 0.035, 0.065), 0.02, 0.02], [Vector3(0, 0.035, 0.04), 0.052, 0.058], [Vector3(0, 0.03, -0.02), 0.068, 0.076], [Vector3(0, 0.012, -0.09), 0.060, 0.068],
-		[Vector3(0, -0.018, -0.17), 0.041, 0.050], [Vector3(0, -0.045, -0.25), 0.034, 0.038], [Vector3(0, -0.055, -0.285), 0.030, 0.032], [Vector3(0, -0.058, -0.305), 0.008, 0.01]], back.lightened(0.05), belly, 12))
-	var kit := MeshKit.new()
-	var black := Mats.flat(Color(0.02, 0.015, 0.012), 0.95)
-	kit.box(black, Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(0, -0.040, -0.300)), Vector3(0.040, 0.026, 0.016))
-	for s: float in [-1.0, 1.0]:
-		kit.tube(black, [Vector3(s * 0.050, 0.040, -0.075), Vector3(s * 0.064, 0.040, -0.078), Vector3(s * 0.067, 0.040, -0.079)], [0.016, 0.013, 0.002], 8)
-		if stag:
-			_antler(kit, s)
-	_head.add_child(Mats.instance(kit.commit()))
-	for s: float in [-1.0, 1.0]:
-		var ear := Node3D.new()
-		ear.position = Vector3(s * 0.052, 0.085, 0.02)
-		ear.rotation = Vector3(0.25, 0, -s * 0.95)
-		ear.add_child(_mesh([[Vector3.ZERO, 0.014, 0.014], [Vector3(0, 0.05, 0), 0.036, 0.012], [Vector3(0, 0.11, 0.004), 0.030, 0.010], [Vector3(0, 0.165, 0.010), 0.004, 0.004]], back, belly, 8))
-		_head.add_child(ear)
-		_ears.append(ear)
-	# Legs: [hip node, knee node, phase offset, front]
-	for front: bool in [true, false]:
-		for s: float in [-1.0, 1.0]:
-			var hip := Node3D.new()
-			hip.position = Vector3(s * 0.095, 0.84, -0.36) if front else Vector3(s * 0.105, 0.86, 0.44)
-			_body.add_child(hip)
-			var knee := Node3D.new()
-			knee.position = Vector3(0, -0.42, 0.0) if front else Vector3(0, -0.43, 0.07)
-			if front:
-				hip.add_child(_mesh([[Vector3(0, 0.10, 0.02), 0.03, 0.05], [Vector3(0, 0.0, 0.01), 0.066, 0.094], [Vector3(0, -0.16, 0.0), 0.046, 0.058], [Vector3(0, -0.34, 0.0), 0.031, 0.034], [Vector3(0, -0.45, 0.0), 0.031, 0.034]], back, back, 9))
-			else:
-				hip.add_child(_mesh([[Vector3(0, 0.16, -0.02), 0.03, 0.06], [Vector3(0, 0.04, -0.02), 0.080, 0.150], [Vector3(0, -0.14, -0.05), 0.064, 0.108], [Vector3(0, -0.29, 0.0), 0.040, 0.052], [Vector3(0, -0.40, 0.065), 0.028, 0.036], [Vector3(0, -0.45, 0.07), 0.028, 0.034]], back, back, 9))
-			hip.add_child(knee)
-			var low := knee.position.y + hip.position.y
-			knee.add_child(_mesh([[Vector3(0, 0.03, 0), 0.028, 0.032], [Vector3(0, -0.08, 0), 0.021, 0.025], [Vector3(0, -low + 0.13, 0), 0.018, 0.021], [Vector3(0, -low + 0.075, -0.004), 0.025, 0.029], [Vector3(0, -low + 0.05, -0.012), 0.022, 0.025]], back.darkened(0.12), back.darkened(0.12), 8))
-			var hoof := MeshKit.new()
-			hoof.tube(Mats.flat(dark, 0.6), [Vector3(0, -low + 0.055, -0.012), Vector3(0, -low + 0.03, -0.018), Vector3(0, -low, -0.026), Vector3(0, -low - 0.002, -0.026)], [0.022, 0.028, 0.034, 0.002], 8)
-			knee.add_child(Mats.instance(hoof.commit()))
-			_legs.append([hip, knee, 0.0 if s > 0.0 else PI, front])
-
-
-func _antler(kit: MeshKit, s: float) -> void:
-	var bone := Mats.textured("bark", Color(3.2, 2.7, 2.1), 2.0)
-	var main := [Vector3(0.030, 0.09, 0.0), Vector3(0.07, 0.19, 0.07), Vector3(0.17, 0.34, 0.14), Vector3(0.25, 0.50, 0.10), Vector3(0.25, 0.66, 0.0)]
-	var side := func(p: Vector3) -> Vector3: return p * Vector3(s, 1, 1)
-	kit.tube(bone, main.map(side), [0.020, 0.018, 0.016, 0.013, 0.003], 7)
-	for t: Array in [[main[0] + Vector3(0.01, 0.03, 0), Vector3(0.07, 0.15, -0.10), Vector3(0.08, 0.24, -0.17)], [main[1], Vector3(0.13, 0.25, -0.03), Vector3(0.15, 0.34, -0.09)],
-		[main[2], Vector3(0.20, 0.40, 0.02), Vector3(0.20, 0.50, -0.05)], [main[3], Vector3(0.31, 0.58, 0.13), Vector3(0.34, 0.68, 0.14)]]:
-		kit.tube(bone, t.map(side), [0.013, 0.010, 0.002], 6)
+	browse = Vector2(-2.25, 0.85)
+	reach = 0.28
+	# Does are paler and carry no antlers.
+	var tone := randf_range(0.92, 1.05)
+	var tint := Color(1.12, 1.0, 0.90) * tone if stag else Color(1.22, 1.06, 0.92) * tone
+	(Beast.new() as Beast).wear(self, "deer" if stag else "doe", tint)
 
 
 # --- What it does -------------------------------------------------------
@@ -380,6 +257,12 @@ func _move_limbs(delta: float) -> void:
 	_body.position.y = sin(_gait + 0.6) * 0.075 * fast + sin(_gait * 2.0) * 0.008 * minf(_speed, 1.0)
 	_body.rotation.x = sin(_gait + 1.9) * 0.085 * fast
 	var graze := state == State.GRAZE and fmod(_t, 13.0) > 3.0
+	stretch = lerpf(stretch, reach if graze else 0.0, ease * 0.3)
+	if stretch > 0.001:
+		# The chest dips between the front legs.
+		_body.rotation.x -= stretch * 0.28
+		for l: Array in _legs:
+			l[0].rotation.x += stretch * 0.28
 	# Nibbling: the whole neck swings down to the grass.
 	_neck.rotation.x = lerpf(_neck.rotation.x, (browse.x - _pitch + sin(_t * 2.3) * 0.04) if graze else ((0.30 if state == State.ALERT else 0.12) - _pitch * 0.7 -0.42 * fast - 0.12 * minf(_speed, 1.0) + sin(_gait * 2.0) * 0.03 * minf(_speed, 1.0)), ease * (0.45 if not fast else 1.0))
 	_head.rotation.x = lerpf(_head.rotation.x, browse.y if graze else (-0.25 if state == State.ALERT else -0.05), ease * 0.5)
@@ -394,7 +277,7 @@ func struck(a: Vector3, b: Vector3, ease: float) -> String:
 	if state == State.DOWN:
 		return ""
 	for s: Array in [[Vector3(0, 0.93, -0.27), 0.20, "heart"], [_neck.position + _neck.basis * (_head.position + Vector3(0, 0, -0.06)), 0.12, "heart"], [_neck.position + _neck.basis * (_head.position * 0.5), 0.12, "heart"],
-		[Vector3(0, 0.95, 0.06), 0.24, "body"], [Vector3(0, 0.97, 0.40), 0.24, "body"], [Vector3(0, 1.0, -0.38), 0.2, "body"]]:
+		[Vector3(0, 0.90, -0.04), 0.26, "body"], [Vector3(0, 0.90, 0.20), 0.26, "body"], [Vector3(0, 0.95, 0.44), 0.25, "body"], [Vector3(0, 0.98, -0.42), 0.24, "body"]]:
 		var c: Vector3 = _body.global_transform * s[0]
 		if Geometry3D.get_closest_point_to_segment(c, a, b).distance_to(c) < (s[1] + ease) * size:
 			return s[2]

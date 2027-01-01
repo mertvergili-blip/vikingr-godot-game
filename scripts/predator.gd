@@ -56,7 +56,6 @@ func setup_as(what: String, hunt: Node3D, terrain: Node, at: Vector2, big := fal
 
 func _stature(male: bool) -> float:
 	hoofed = false
-	shaggy = true
 	if kind == "bear":
 		title = "Ayı"
 		health = 340.0

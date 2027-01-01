@@ -5,6 +5,8 @@ uniform sampler2D look : source_color, filter_linear_mipmap_anisotropic;
 uniform vec3 tint = vec3(1.0);
 // Wolves' eyes throw back what little light there is.
 uniform float glow = 0.0;
+// Winter coat: the fur goes white, eyes and ear tips stay dark.
+uniform float frost = 0.0;
 varying vec3 at;
 
 void vertex() {
@@ -13,6 +15,8 @@ void vertex() {
 
 void fragment() {
 	vec3 c = texture(look, UV).rgb * tint;
+	float l = dot(c, vec3(0.3, 0.6, 0.1));
+	c = mix(c, vec3(0.44, 0.43, 0.41) + 0.8 * l, frost * smoothstep(0.025, 0.11, l));
 	// Seen from within, the head is a mouth.
 	float maw = FRONT_FACING ? 0.0 : COLOR.r;
 	ALBEDO = mix(c, vec3(0.16, 0.022, 0.018), maw);

@@ -45,7 +45,6 @@ func _ready() -> void:
 func _stature(_male: bool) -> float:
 	kind = "dog"
 	hoofed = false
-	shaggy = true
 	leg = 0.55
 	chest = 0.58
 	amble = 1.5
@@ -298,6 +297,8 @@ func _carry() -> void:
 	var jaws := _head.global_transform * Vector3(0, -0.05, -0.17)
 	_spoil.global_transform = Transform3D(Basis(Vector3.UP, _yaw + PI * 0.5).scaled(Vector3.ONE * _spoil.size), jaws - Vector3(0, 0.10, 0))
 	_spoil.get_meta("spoil").global_position = jaws
+	if _spoil is Hare:
+		_spoil.hang(true)
 
 
 func _drop() -> void:
@@ -305,6 +306,8 @@ func _drop() -> void:
 		var at := _flat() + Vector2(-sin(_yaw), -cos(_yaw)) * 0.45
 		_spoil.global_position = Vector3(at.x, _terrain.get_height(at.x, at.y), at.y)
 		_spoil.set_meta("brought", true)
+		if _spoil is Hare:
+			_spoil.hang(false)
 		var p: Variant = _spoil.get_meta("spoil")
 		if is_instance_valid(p):
 			p.global_position = _spoil.global_position

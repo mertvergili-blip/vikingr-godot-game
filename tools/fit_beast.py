@@ -7,10 +7,13 @@ D={
 "horse":dict(s=1.22,off=-.08,fh=(.36,.80),fk=(.345,.42),ff=(.38,0),hh=(-.52,.90),hk=(-.43,.70),ho=(-.60,.46),hf=(-.54,0),na=(.28,.98),nb=(.47,1.22),hd=(.66,1.40),nose=(.90,1.10),tail=[(-.70,1.08),(-.80,1.0),(-.84,.1)],ear=(.72,1.47),eart=(.75,1.57),body=[(-.6,.98),(.35,.92)],low=[(-.25,.78),(.3,.74)]),
 "wolf":dict(s=.66,off=0,fh=(.30,.78),fk=(.30,.38),ff=(.38,0),hh=(-.55,.95),hk=(-.42,.66),ho=(-.68,.36),hf=(-.60,0),na=(.22,1.02),nb=(.42,1.16),hd=(.58,1.30),nose=(.90,1.17),tail=[(-.72,1.08),(-.84,.9),(-.84,.3)],ear=(.64,1.48),eart=(.68,1.63),body=[(-.55,1.02),(.2,.98)],low=[(-.2,.8),(.3,.85)],hinge=(.69,1.185),lip=[(.755,1.172),(.90,1.118)]),
 "dog":dict(s=.62,off=-.06,fh=(.27,.74),fk=(.28,.36),ff=(.35,0),hh=(-.70,.92),hk=(-.56,.64),ho=(-.85,.37),hf=(-.78,0),na=(.20,1.05),nb=(.36,1.22),hd=(.48,1.38),nose=(.90,1.30),tail=[(-.85,1.10),(-.90,1.22),(-.78,1.34),(-.6,1.36),(-.5,1.28)],ear=(.52,1.58),eart=(.57,1.76),body=[(-.7,1.02),(.2,1.0)],low=[(-.4,.82),(.3,.85)],hinge=(.65,1.29),lip=[(.72,1.272),(.91,1.262)]),
+"deer":dict(s=1.05,off=-.17,fh=(.17,.74),fk=(.155,.36),ff=(.19,0),hh=(-.56,.88),hk=(-.50,.62),ho=(-.745,.44),hf=(-.68,0),na=(.22,.92),nb=(.40,1.12),hd=(.50,1.30),nose=(.80,1.22),tail=[(-.77,1.02),(-.81,.93),(-.80,.82)],ear=(.47,1.36),eart=(.42,1.43),body=[(-.58,.90),(.15,.90)],low=[(-.4,.72),(.15,.72)]),
+"doe":dict(s=1.05,off=-.17,fh=(.17,.74),fk=(.155,.36),ff=(.19,0),hh=(-.56,.88),hk=(-.50,.62),ho=(-.745,.44),hf=(-.68,0),na=(.22,.92),nb=(.40,1.12),hd=(.50,1.30),nose=(.80,1.22),tail=[(-.77,1.02),(-.81,.93),(-.80,.82)],ear=(.47,1.36),eart=(.42,1.43),body=[(-.58,.90),(.15,.90)],low=[(-.4,.72),(.15,.72)]),
+"hare":dict(s=.25,off=.02,fh=(.24,.82),fk=(.27,.44),ff=(.44,.03),hh=(-.42,.92),hk=(-.36,.60),ho=(-.68,.33),hf=(-.33,.04),na=(.36,1.08),nb=(.46,1.20),hd=(.56,1.28),nose=(.90,1.25),tail=[(-.77,.88),(-.84,.91),(-.92,.93)],ear=(.53,1.47),eart=(.50,1.88),body=[(-.5,1.05),(.25,1.05)],low=[(-.35,.90),(.25,.85)]),
 "bear":dict(s=1.0,off=-.15,fh=(.27,.72),fk=(.22,.36),ff=(.36,0),hh=(-.66,.74),hk=(-.60,.42),ho=(-.72,.14),hf=(-.55,.02),na=(.32,.92),nb=(.46,.92),hd=(.60,.93),nose=(.90,.82),tail=[(-.93,.76),(-.95,.72)],ear=(.62,1.07),eart=(.63,1.15),body=[(-.6,.82),(.25,.88)],low=[(-.5,.62),(.3,.66)],hinge=(.67,.80),lip=[(.74,.782),(.92,.770)]),
 "sheep":dict(s=.66,off=.0,fh=(.25,.78),fk=(.245,.30),ff=(.30,0),hh=(-.62,.88),hk=(-.55,.58),ho=(-.75,.38),hf=(-.66,0),na=(.36,1.0),nb=(.48,1.14),hd=(.60,1.33),nose=(.92,1.20),tail=[(-.86,1.05),(-.92,.9),(-.91,.75)],ear=(.55,1.4),eart=(.55,1.5),noear=1,body=[(-.65,.92),(.3,.95)],low=[(-.45,.62),(.35,.68)]),
 "goat":dict(s=.68,off=.0,fh=(.26,.76),fk=(.28,.33),ff=(.33,0),hh=(-.58,.84),hk=(-.50,.56),ho=(-.72,.37),hf=(-.60,0),na=(.34,.96),nb=(.48,1.10),hd=(.64,1.30),nose=(.92,1.10),tail=[(-.80,.93),(-.90,.85),(-.92,.75)],ear=(.55,1.4),eart=(.55,1.55),noear=1,body=[(-.6,.88),(.3,.90)],low=[(-.4,.60),(.3,.62)])}[n]
-P,N,UV,I,T=load(n)
+P,N,UV,I,T=load('deer' if n=='doe' else n)
 def xat(z,y,front):   # middle of the leg at a height
     m=(abs(P[:,1]-y)<.05)&(abs(P[:,2]-z)<.13); x=abs(P[m,0]); return float((x.min()+x.max())/2 if y<.5 else 0) 
 def leg(h,k,o,f):
@@ -23,6 +26,8 @@ def leg(h,k,o,f):
     return r
 pt=lambda q,x=0.:np.array([x,q[1],q[0]])
 top=P[P[:,1]>D["eart"][1]-.05]; ex=float(np.median(abs(top[abs(top[:,2]-D["eart"][0])<.08][:,0]))); eb=abs(ex)*.85
+if n in("deer","doe"): ex,eb=.25,.10
+if n=="hare": ex,eb=.20,.085
 F=leg(D["fh"],D["fk"],None,D["ff"]); H=leg(D["hh"],D["hk"],D["ho"],D["hf"])
 # name, parent, joint, segments
 B=[["body",-1,np.zeros(3),[(pt(D["body"][0]),pt(D["body"][1])),(pt(D["low"][0]),pt(D["low"][1]))]],
@@ -41,13 +46,36 @@ S=sp.coo_matrix((np.concatenate(v),(np.concatenate(r),np.concatenate(c))),(m,m))
 def seg(p,a,b): d=b-a; k=np.clip(((p-a)@d)/(d@d+1e-12),0,1); return np.linalg.norm(p-a-k[:,None]*d,axis=1)
 d=np.stack([np.min([seg(W0,a,b) for a,b in x[3]],0) if x[3] else np.full(m,9.) for x in B],1)
 d[:,0]*=.62          # the barrel is thick, its axis far from the skin
-d[:,1:3]*={"horse":.8,"wolf":.55,"dog":.55,"bear":.5,"sheep":.6,"goat":.6}[n]; d[:,3]*=.8
+d[:,1:3]*={"horse":.8,"wolf":.55,"dog":.55,"bear":.5,"sheep":.6,"goat":.6,"deer":.62,"doe":.62,"hare":.6}[n]; d[:,3]*=.8
 if n in("sheep","goat"): d[:,3]*=.5
 if n=="bear": d[:,0]*=.9; d[:,7]=9
 if n=="wolf": bk=(W0[:,2]<-.72)&(W0[:,1]>.2)&~((W0[:,2]>-.78)&(W0[:,1]<.5)); d[bk,8:]=9; d[bk,7]=.01
 near=d.argmin(1); A=np.maximum(A,1e-7); h=1.0/np.maximum(d.min(1),.01)**2; K=(L+sp.diags(A*h)).tocsc(); lu=sl.splu(K)
 Wt=np.stack([lu.solve(A*h*(near==i)) for i in range(len(B))],1)[inv]; Wt=np.clip(Wt,0,1); Wt/=Wt.sum(1,keepdims=True)
 k=np.clip((P[:,1]-D["ear"][1]+.03)/.07,0,1)[:,None]*(0 if "noear" in D else 1); Wt[:,3]+=(Wt[:,5:7]*(1-k)).sum(1); Wt[:,5:7]*=k
+if n=="hare":            # soles the pictures never showed
+    from PIL import ImageFilter
+    fn=np.cross(P[I[:,1]]-P[I[:,0]],P[I[:,2]]-P[I[:,0]]); fn/=np.linalg.norm(fn,axis=1,keepdims=True)+1e-12; so=(fn[:,1]<-.45)&(P[I][:,:,1].max(1)<.16)
+    im=Image.new("L",(T.shape[1],T.shape[0])); dd=ImageDraw.Draw(im)
+    for t_ in I[so]: dd.polygon([(UV[i,0]%1*T.shape[1],UV[i,1]%1*T.shape[0]) for i in t_],fill=255)
+    mk=np.asarray(im.filter(ImageFilter.MaxFilter(7)))/255.; lum=T.mean(2); mk=(mk*np.clip((95-lum)/35,0,1))[...,None]; gr=np.random.default_rng(3).normal(0,9,lum.shape)[...,None]
+    T=np.clip(T*(1-mk)+(np.array([138,120,98])+gr)*mk,0,255).astype(np.uint8); print("soles",so.sum())
+if n in("deer","doe"):   # the ears stand out sideways, the antlers are part of the skull
+    ax=abs(P[:,0]); horn=(P[:,1]>np.where(ax<.09,1.425,1.402+.26*(ax-.09)))&(P[:,1]>1.40); k=np.clip((ax-.095)/.05,0,1)*((P[:,1]>1.27)&(P[:,2]>.3)&~horn); up=((P[:,1]>1.27)&(P[:,2]>.36))|horn
+    Wt[up]=0; Wt[up,3]=1; Wt[:,3]-=k; Wt[:,5]+=k*(P[:,0]>0); Wt[:,6]+=k*(P[:,0]<0)
+if n=="doe":             # no antlers, no mane
+    gone=horn[I].all(1)|(horn[I].any(1)&(P[I][:,:,1].max(1)>1.445)); E={}; I=I[~gone]; w_=lambda i:tuple(np.round(P[i],4))
+    for t_ in I:
+        for a,b in((0,1),(1,2),(2,0)):
+            e=(w_(t_[a]),w_(t_[b])); E[e]=(t_[a],t_[b])
+    rim=[v for k_,v in E.items() if (k_[1],k_[0]) not in E and P[v[0],1]>1.38 and P[v[0],2]>.35]; print("antlers off",gone.sum(),"rim",len(rim))
+    low_=horn&np.isin(np.arange(len(P)),I); P[low_,1]=np.minimum(P[low_,1],1.432)
+    for sg in(1,-1):
+        side=[v for v in rim if P[v[0],0]*sg>0]; c=np.mean([P[v[0]] for v in side],0)+[0,.006,0]; at=len(P); near_=min(side,key=lambda v:P[v[0],2])[0]
+        P=np.r_[P,[c]]; N=np.r_[N,[[0,1,0]]]; UV=np.r_[UV,[UV[near_]]]; Wt=np.r_[Wt,[np.eye(len(B))[3]]]; I=np.r_[I,[[v[1],v[0],at] for v in side]]
+        for v in side: UV[v[0]]=UV[near_]*.8+UV[v[0]]*.2
+    a_,b_=pt(D["na"]),pt(D["hd"]); u=np.clip(((P-a_)@(b_-a_))/((b_-a_)@(b_-a_)),0,1); ax_=a_+u[:,None]*(b_-a_); k=(Wt[:,1]+Wt[:,2])*np.clip(u/.25,0,1)*np.clip((1-u)/.2,0,1)
+    P=P+(ax_-P)*(k*.30)[:,None]; horn=np.zeros(len(P),bool)
 red=np.zeros(len(P))
 if "lip" in D:
     (z0,y0),(z1,y1)=D["lip"]; line=lambda q:y0+(q[:,2]-z0)*(y1-y0)/(z1-z0)-q[:,1]   # >0 below the lips
@@ -89,7 +117,7 @@ s,off=D["s"],D["off"]; G_=lambda q:np.asarray(q)*[-s,s,-s]+[0,0,off]
 Q=G_(P); J=[np.zeros(3) if i==0 else G_(b[2]) for i,b in enumerate(B)]
 def ray(o,dr):       # farthest skin along a ray, in model units
     a,b,c=(P[I[:,k]] for k in range(3)); e1,e2=b-a,c-a; h=np.cross(dr,e2); q=(e1*h).sum(1); ok=abs(q)>1e-12; f=1/np.where(ok,q,1); so=o-a; u=f*(so*h).sum(1); g=np.cross(so,e1); v=f*(g@dr); tt=f*(e2*g).sum(1); k=ok&(u>=0)&(v>=0)&(u+v<=1)&(tt>0); return tt[k].max() if k.any() else 0.
-js={"joints":{b[0]:[round(float(x),4) for x in j] for b,j in zip(B,J)},"hock":{"horse":.9,"wolf":1.1,"dog":1.25,"bear":.5,"sheep":1.0,"goat":1.0}[n],"leg":round(D["fh"][1]*s,3)}
+js={"joints":{b[0]:[round(float(x),4) for x in j] for b,j in zip(B,J)},"hock":{"horse":.9,"wolf":1.1,"dog":1.25,"bear":.5,"sheep":1.0,"goat":1.0,"deer":1.0,"doe":1.0,"hare":1.0}[n],"leg":round(D["fh"][1]*s,3)}
 if "lip" in D:
     y=y0+(z1-.035-z0)*(y1-y0)/(z1-z0); z=z1-.035; m=(abs(P[:,2]-z)<.03)&(abs(P[:,1]-y)<.03); hw=float(abs(P[m,0]).max())*.62; g=G_([0,y,z]); js["mouth"]=[round(float(x),4) for x in g]+[round(hw*s,4)]
 if n=="horse":
@@ -112,7 +140,7 @@ g={"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[len(B)+1]}],"nodes":n
 q=json.dumps(g).encode(); q+=b" "*(-len(q)%4); os.makedirs(os.path.dirname(out),exist_ok=True)
 open(out+".glb","wb").write(struct.pack("<III",0x46546C67,2,28+len(q)+len(buf))+struct.pack("<II",len(q),0x4E4F534A)+q+struct.pack("<II",len(buf),0x4E4942)+buf)
 json.dump(js,open(out+".json","w"),indent=1 if n!="horse" else None)
-im=Image.fromarray(T); im.resize((1024,1024),3).save(out+".jpg",quality=90); im.resize((512,512),3).save(out+"_s.jpg",quality=90)
+if n!="doe": im=Image.fromarray(T); im.resize((1024,1024),3).save(out+".jpg",quality=90); im.resize((512,512),3).save(out+"_s.jpg",quality=90)
 print(n,len(Q),len(I),Q.min(0).round(2),Q.max(0).round(2),{b[0]:int((near==i).sum()) for i,b in enumerate(B)},js.get("mouth"))
 # weight picture
 C=np.array([[200,200,200],[240,200,60],[240,140,30],[220,60,60],[160,0,160],[0,160,160],[0,160,160],[120,80,40],[60,120,240],[20,40,140],[60,120,240],[20,40,140],[60,200,90],[10,110,40],[160,240,60],[60,200,90],[10,110,40],[160,240,60]]); C=C[:len(B)]
