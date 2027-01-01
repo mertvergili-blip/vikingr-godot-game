@@ -128,6 +128,10 @@ func _approach() -> void:
 
 
 func feast_rows() -> Array:
+	var guests := Allies.waiting()
+	if not guests.is_empty() and Hero.has("chief"):
+		return [{"icon": "meat", "title": "Büyük şölen: %s" % " ve ".join(guests), "detail": "Misafirin salonda ağırlanmayı bekliyor",
+			"buttons": [["%d et + %d buğday" % [Allies.MEAT, Allies.WHEAT], Allies.fed(), get_node("../GreatFeast").begin]]}]
 	var can: bool = _feast_open() and Inventory.get_amount("meat") >= 5 and Inventory.get_amount("wheat") >= 5
 	return [{"icon": "meat", "title": "Şölen ver", "detail": "Bütün köy gelir ve unutmaz" if _feast_open() else "Mevsim dönünce yeniden", "buttons": [["5 et + 5 buğday", can, _feast]]}]
 
@@ -352,7 +356,8 @@ func _feast() -> void:
 	_feasting = true
 
 
-func _fill_hall() -> void:
+## Places in `kept` stay empty.
+func _fill_hall(kept: Array = []) -> void:
 	_seats.clear()
 	_clear_party()
 	var side := 0
@@ -378,13 +383,19 @@ func _fill_hall() -> void:
 			a.rotation.y = -PI * 0.5 if who == "Sigrid" else PI * 0.5
 			a.clip = "Dance"
 		else:
+			while kept.any(func(k: Vector3) -> bool: return k.distance_to(_bench(side)) < 0.3):
+				side += 1
 			var s := -1.0 if side % 2 == 0 else 1.0
-			a.position = Vector3(s * 3.62, 0, -3.3 + (side / 2) * 1.75)
+			a.position = _bench(side)
 			a.rotation.y = -s * -PI * 0.5
 			a.clip = "Sitting_Talking" if side % 3 != 1 else "Sitting_Idle"
 			side += 1
 		_seats.append(a)
 	_bark_wait = 6.0
+
+
+static func _bench(i: int) -> Vector3:
+	return Vector3(-3.62 if i % 2 == 0 else 3.62, 0, -3.3 + (i / 2) * 1.75)
 
 
 func _clear_party() -> void:
@@ -430,7 +441,9 @@ func _process(delta: float) -> void:
 			_bark_wait = 5.5
 			_next_guest = (_next_guest + 1) % _seats.size()
 			var a: Actor = _seats[_next_guest]
-			if TABLE_TALK.has(String(a.name)):
+			if Allies.LIST.has(String(a.name)):
+				Interactable.hud(self).bark(a, Allies.LIST[String(a.name)]["barks"]["ally" if Allies.sworn(String(a.name)) else "calm"], 5.0)
+			elif TABLE_TALK.has(String(a.name)):
 				Interactable.hud(self).bark(a, TABLE_TALK[String(a.name)].pick_random(), 5.0)
 	_tick -= delta
 	if _tick > 0.0 or not SaveGame.active:

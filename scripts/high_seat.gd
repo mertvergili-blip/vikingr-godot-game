@@ -99,6 +99,7 @@ func _gather_share() -> void:
 	while int(Hero.flags["share_season"]) < now:
 		Hero.flags["share_season"] = int(Hero.flags["share_season"]) + 1
 		_collect()
+		Allies.send_goods()
 
 
 func _collect() -> void:
@@ -194,6 +195,8 @@ static func rumors() -> Array[String]:
 
 
 func goal() -> Array:
+	if not Allies.waiting().is_empty() and Allies.fed() and _hero().global_position.y < 200.0:
+		return [get_node("../Rites").door, "Misafirler"]
 	if not due() or not daylight() or _hero().global_position.y > 200.0:
 		return []
 	return [get_node("../Rites").door, "Reisin salonu"]

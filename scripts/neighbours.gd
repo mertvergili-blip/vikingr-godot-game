@@ -99,6 +99,7 @@ func _build_market() -> void:
 		["Ketil", "Aşçı", {"tunic": Color(0.50, 0.38, 0.20), "trim": Color(0.3, 0.2, 0.1), "hair": Color(0.24, 0.15, 0.09), "beard": 1.0, "apron": true}, "Idle", ["Taze balık! Bu sabah denizdeydi!", "Aç yola çıkılmaz. Aç pazarlık hiç yapılmaz."], Vector2(6.5, -5.2), PI * 0.5, _trade.bind("Ketil")],
 		["Orm", "Silahçı", {"tunic": Color(0.20, 0.24, 0.30), "trim": Color(0.5, 0.5, 0.5), "hair": Color(0.58, 0.55, 0.50), "beard": 1.4, "apron": true, "years": 55}, "Idle", ["Björn'ü tanırım. İyi döver, pahalı satar.", "Bu kürekler dişbudak. Denize küfretmezler."], Vector2(-6.5, 0.6), -PI * 0.5, _trade.bind("Orm")],
 		["Davud", "Doğulu tüccar", {"tunic": Color(0.12, 0.30, 0.26), "trim": Color(0.85, 0.66, 0.24), "hair": Color(0.07, 0.05, 0.04), "beard": 0.9, "hood": true}, "Idle_Talking", ["Miklagard'da evlerin damı altın gibi parlar.", "Üç nehir, iki deniz geçtim. Bir bakmadan geçme."], Vector2(6.5, 0.6), PI * 0.5, _trade.bind("Davud")],
+		["Arnkel", Allies.LIST["Arnkel"]["role"], Allies.LIST["Arnkel"]["look"], "Idle", ["Bu kıyıdaki her gemi bana selam verir.", "Yüksek koltuğa yakın oturmayan adamı kimse hatırlamaz."], Vector2(2.4, 4.4), 0.5, _arnkel, Vector3(1.05, 1.03, 1.05)],
 		["Solveig", "Silfrvikli", {"tunic": Color(0.24, 0.34, 0.44), "trim": Color(0.8, 0.74, 0.5), "hair": Color(0.72, 0.56, 0.30), "beard": 0.0, "long_hair": true, "woman": true}, "Idle_Talking", ["{wanted}", "Karşı köyden misin? Gün batınca ateşinizi görürüz."], Vector2(1.9, -7.6), 2.4, Callable()],
 		["Haki", "Gemici", {"tunic": Color(0.34, 0.28, 0.20), "trim": Color(0.2, 0.15, 0.1), "hair": Color(0.45, 0.22, 0.08), "beard": 1.2}, "Idle", ["Hrafney'de tek ağaç yoktur. Odun götüren eli boş dönmez.", "{wanted}"], Vector2(-1.5, -10.4), -0.6, Callable()],
 	]
@@ -134,7 +135,7 @@ func _build_isle() -> void:
 	near.add_child(MarketKit.trodden(_terrain, [[m + Vector2(2, 0.5), m + Vector2(2, 0.5), 4.0], [m + Vector2(2, 0), m + Vector2(9, -9), 1.1], [m + Vector2(2, 1), m + Vector2(-6, 4), 0.9], [m + Vector2(2, 1), m + Vector2(9, 2), 1.3]], Rect2(m - Vector2(11, 13), Vector2(25, 26))))
 	_grow(near, m, 17.0, 800)
 	_people[1] = [
-		["Gro", "Hrafney'in büyüğü", {"tunic": Color(0.20, 0.24, 0.32), "trim": Color(0.62, 0.56, 0.44), "hair": Color(0.70, 0.69, 0.67), "beard": 0.0, "long_hair": true, "woman": true, "years": 66, "fur": true}, "Idle", ["Bu adada rüzgâr herkesi adıyla çağırır.", "Kuzgunlar geldi mi fırtına arkalarındadır."], Vector2(0.2, -1.6), 2.6, _gro],
+		["Gro", "Hrafney'in büyüğü", Allies.LIST["Gro"]["look"], "Idle", ["Bu adada rüzgâr herkesi adıyla çağırır.", "Kuzgunlar geldi mi fırtına arkalarındadır."], Vector2(0.2, -1.6), 2.6, _gro],
 		["Kark", "Balıkçı", {"tunic": Color(0.36, 0.34, 0.28), "trim": Color(0.25, 0.2, 0.15), "hair": Color(0.60, 0.42, 0.20), "beard": 1.1}, "Idle", ["Balık çok, ateş az. Çiğ yemeye alıştık.", "Koyunlar dolaşır, kaçacak yerleri yok."], Vector2(7.2, 1.2), -1.2, _kark],
 		["Inga", "Gro'nun torunu", {"tunic": Color(0.52, 0.34, 0.20), "trim": Color(0.8, 0.7, 0.4), "hair": Color(0.78, 0.62, 0.34), "beard": 0.0, "long_hair": true, "woman": true, "child": true}, "Idle", ["Senin köyünde ağaç var mı? Kaç tane?", "Ben kuzgunlara ekmek veriyorum. Onlar da bana bakıyor."], Vector2(3.9, -2.4), 0.8, Callable(), Vector3.ONE * 0.74],
 	]
@@ -231,6 +232,10 @@ func goal() -> Array:
 		return [_docks[0], "Silfrvik"]
 	if not Hero.has("seen_isle"):
 		return [_docks[1], "Hrafney"]
+	if Allies.waiting().is_empty() and not Allies.called("Arnkel") and not Allies.called("Gro"):
+		for who: String in Allies.LIST:
+			if Allies.can_call(who):
+				return [_docks[0 if who == "Arnkel" else 1], "Arnkel" if who == "Arnkel" else "Gro"]
 	return []
 
 
@@ -263,7 +268,7 @@ static func _set_mark(who: String, what: String, value: int) -> void:
 ## 1 after a good bargain today, -1 after a bad one.
 static func price(who: String, res: String) -> int:
 	var bargain := _mark(who, "haggle")
-	return maxi(1, roundi(BUYS[who][res] * _today(res) * (1.2 if bargain > 0 else 0.9 if bargain < 0 else 1.0)))
+	return maxi(1, roundi(BUYS[who][res] * _today(res) * (1.2 if bargain > 0 else 0.9 if bargain < 0 else 1.0) * Allies.market()))
 
 
 static func odds() -> float:
@@ -277,6 +282,10 @@ func _trade(who: String) -> Array:
 	var words: String = {"Yrsa": "Postu göster, gerisini konuşuruz.", "Ketil": "Ne avladıysan tencerede yeri var.", "Orm": "Demir alırım, demir satarım.", "Davud": "Uzaktan geldim, uzağı satarım."}[who]
 	if BUYS.has(who):
 		var purse := PURSE - _mark(who, "spent")
+		if Allies.market() > 1.0:
+			words = "Arnkel'in dostu bizim dostumuzdur."
+		elif Allies.market() < 1.0:
+			words = "Arnkel senden hoşnut değil. Fiyatlar da değil."
 		words += "\nBugün verecek %d altını var. En çok aranan: %s" % [purse, _name(wanted())]
 		if _mark(who, "haggle") == 0:
 			rows.append({"icon": "gold", "title": "Pazarlık et", "detail": "Günde bir kez. Tutma ihtimali %%%d (kurnazlık). Tutarsa %%20 fazla öder, tutmazsa %%10 az" % roundi(odds() * 100.0), "buttons": [["Dene", true, _haggle.bind(who)]]})
@@ -382,13 +391,44 @@ func _gro() -> Array:
 		words = "Tepedeki çember hâlâ soğuk. %d odun yeter." % BEACON_WOOD
 	else:
 		words = "Ateşini her gece görüyoruz, {name}. Hrafney'de sana kapı kapanmaz."
+	if Allies.words("Gro") != "":
+		words = Allies.words("Gro")
+	if Hero.has("isle_asked"):
+		rows.append_array(Allies.call_row("Gro", _call.bind("Gro")))
 	var left := 20 - _mark("Gro", "wood")
 	var have: int = Inventory.get_amount("wood")
-	var each := 4 if _friend() else 3
+	var each := _wood_price()
 	var most := mini(have, left)
 	rows.append({"icon": "wood", "title": "Odun  ×%d" % have, "detail": "Tanesi %d altın. Bugün %d tane daha alır" % [each, left],
 		"buttons": [["1 sat", most > 0, _sell_wood.bind(1)], ["%d sat" % most if most > 1 else "Hepsi", most > 1, _sell_wood.bind(most)]]})
 	return [Story.fill(words), rows]
+
+
+static func _wood_price() -> int:
+	return 3 + (1 if _friend() else 0) + (1 if Allies.sworn("Gro") else 0) - (1 if Allies.pact("Gro") == "sour" else 0)
+
+
+static func _stock() -> int:
+	return STOCK * 2 if Allies.sworn("Gro") else STOCK
+
+
+func _arnkel() -> Array:
+	return [Story.fill(Allies.words("Arnkel")), Allies.call_row("Arnkel", _call.bind("Arnkel"))]
+
+
+## Asking one of the two leaders to the hall.
+func _call(who: String) -> void:
+	var hud := Interactable.hud(self)
+	hud.close_panel()
+	var at: Foreigner = null
+	for i in 2:
+		for f: Node in _fine[i].get_children():
+			if f is Foreigner and f.npc_name == who:
+				at = f
+	hud.converse("ally:%s:call" % who, who, Allies.LIST[who]["role"], at, func() -> void:
+		if Allies.called(who):
+			Sound.play("quest", -8.0)
+			hud.toast("%s yarın geliyor  ·  %d et, %d buğday hazırla" % [who, Allies.MEAT, Allies.WHEAT]))
 
 
 func _promise() -> void:
@@ -403,7 +443,7 @@ func _sell_wood(amount: int) -> void:
 		return
 	_set_mark("Gro", "wood", _mark("Gro", "wood") + amount)
 	Inventory.add("wood", -amount)
-	Inventory.add("gold", amount * (4 if _friend() else 3))
+	Inventory.add("gold", amount * _wood_price())
 	Sound.play("coin", -6.0)
 
 
@@ -411,8 +451,8 @@ func _kark() -> Array:
 	var rows: Array = []
 	var gold: int = Inventory.get_amount("gold")
 	for res: String in CATCH:
-		var each: int = CATCH[res] - (1 if _friend() else 0)
-		var left := STOCK - _mark("Kark", res)
+		var each: int = maxi(CATCH[res] - (1 if _friend() or Allies.sworn("Gro") else 0) + (1 if Allies.pact("Gro") == "sour" else 0), 1)
+		var left := _stock() - _mark("Kark", res)
 		var most := mini(left, gold / each)
 		rows.append({"icon": res, "title": "%s satın al" % _name(res), "detail": "Tanesi %d altın. Bugün %d tane var" % [each, left],
 			"buttons": [["1 al", most > 0, _take.bind(res, 1, each)], ["%d al" % most if most > 1 else "Hepsi", most > 1, _take.bind(res, most, each)]]})
@@ -420,7 +460,7 @@ func _kark() -> Array:
 
 
 func _take(res: String, amount: int, each: int) -> void:
-	if _mark("Kark", res) + amount > STOCK or not _pay(amount * each):
+	if _mark("Kark", res) + amount > _stock() or not _pay(amount * each):
 		return
 	_set_mark("Kark", res, _mark("Kark", res) + amount)
 	Inventory.add(res, amount)

@@ -73,6 +73,8 @@ const DEEDS := {
 	"bribed": {"own": "Koltukta otururken altın aldın", "heard": "Davada Steinar'ın kesesini almışsın", "who": {"Halvard": -6, "Freydis": -5}, "spread": -4},
 	"share_light": {"own": "Payı hafif tuttun, ambarda yiyecek kaldı", "heard": "", "who": {"Halvard": 1, "Bjorn": 2, "Audur": 2, "Freydis": 2, "Torstein": 2, "Ragnhild": 2, "Gunnar": 2, "Sigrid": 2, "Kenneth": 2, "Toke": 2, "Dalla": 2}, "spread": 0},
 	"share_heavy": {"own": "Payı ağır tuttun, soframız küçüldü", "heard": "", "who": {"Halvard": -4, "Bjorn": -5, "Audur": -5, "Freydis": -4, "Torstein": -5, "Ragnhild": -5, "Gunnar": -5, "Sigrid": -5, "Kenneth": -5, "Toke": -5, "Dalla": -5}, "spread": 0},
+	"allied": {"own": "Denizin öte yakasını dost yaptın", "heard": "", "who": {"Halvard": 5, "Freydis": 4, "Torstein": 3, "Bjorn": 2, "Audur": 2, "Sigrid": 2, "Steinar": -3}, "spread": 0},
+	"guest_shamed": {"own": "Misafiri soframızdan küstürdün", "heard": "", "who": {"Halvard": -4, "Sigrid": -3, "Torstein": -2, "Steinar": 2}, "spread": 0},
 	"taught": {"own": "Bana balta tutmayı gösterdin", "heard": "{o} ile talim yapmışsın", "who": {}, "self": 3, "spread": 1},
 	"met": {"own": "Halimi hatırımı sordun", "heard": "", "who": {}, "self": 1, "spread": 0},
 }

@@ -134,7 +134,7 @@ func rumors() -> Array[String]:
 		out.push_front("Yan iş: " + Errands.title(Errands.job()))
 	if duel_open():
 		out.push_front("Düello: Steinar'ın yanına git ve konuş")
-	for line: String in Council.rumors() + HighSeat.rumors():
+	for line: String in Council.rumors() + Allies.rumors() + HighSeat.rumors():
 		out.push_front(line)
 	return out
 
@@ -253,7 +253,8 @@ func apply(e: Dictionary) -> void:
 			"health": Hero.health = maxf(Hero.health + v, 10.0)
 			"loot": Journey.add_loot(v)
 			"duel": get_tree().call_group.call_deferred("duel", "begin")
-			"speech", "answer", "ruling": Hero.flags[key] = v
+			"speech", "answer", "ruling", "host": Hero.flags[key] = v
+			"summon": Hero.flags["summon_" + v] = GameClock.day
 			"council": get_tree().call_group.call_deferred("council", "convene")
 			"sail": Journey.set_sail.call_deferred()
 			_: Inventory.add(key, v)
