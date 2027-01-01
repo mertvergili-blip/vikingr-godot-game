@@ -24,9 +24,11 @@ var _rig := CharacterRig.new()
 var _bark_wait := 2.0
 ## While set, stands still and watches this spot (x, z).
 var watching := Vector2.INF
+var _route := Paths.Route.new()
 
 
 func _ready() -> void:
+	add_to_group("villager")
 	_terrain = get_node(terrain_path)
 	add_range(0.5)
 	add_child(_rig)
@@ -54,6 +56,9 @@ func _pick_target() -> void:
 	# Zones are (x, z, radius).
 	var zone := night_zone if GameClock.get_period() == "night" else day_zone
 	_target = Vector2(zone.x, zone.y) + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * zone.z
+	if Paths.current and Paths.current.ready_to_use and not Paths.current.is_free(_target):
+		_rest = 0.2
+		_target = Vector2(position.x, position.z)
 
 
 func _process(delta: float) -> void:
@@ -80,13 +85,27 @@ func _process(delta: float) -> void:
 		if _rest <= 0.0:
 			_pick_target()
 	elif to_target.length() > 0.2:
-		var d := to_target.normalized()
-		position.x += d.x * walk_speed * delta
-		position.z += d.y * walk_speed * delta
+		var d := _stride(_target, walk_speed * delta)
 		_turn(d, delta)
 		_rig.play("Walk", walk_speed / 1.25)
 	else:
 		_rest = randf_range(3.0, 9.0)
+
+
+## One step towards a place, around walls and past other people.
+func _stride(to: Vector2, step: float) -> Vector2:
+	var here := Vector2(position.x, position.z)
+	var d := (_route.aim(here, to) - here).normalized()
+	var people := get_tree().get_nodes_in_group("villager")
+	people.append_array(get_tree().get_nodes_in_group("player"))
+	for o: Node3D in people:
+		var away := here - Vector2(o.global_position.x, o.global_position.z)
+		# Step to the right of whoever is in front.
+		if o != self and away.length() < 1.1 and away.dot(d) < 0.0 and here.distance_to(to) > 1.2:
+			d = (d + Vector2(-d.y, d.x) * 1.3 * (1.1 - away.length()) / 0.5).normalized()
+	position.x += d.x * step
+	position.z += d.y * step
+	return d
 
 
 static func evening() -> bool:
@@ -96,9 +115,7 @@ static func evening() -> bool:
 func _go_sit(delta: float) -> void:
 	var to := Vector2(seat.x, seat.y) - Vector2(position.x, position.z)
 	if to.length() > 0.12:
-		var d := to.normalized()
-		position.x += d.x * minf(walk_speed * 1.3 * delta, to.length())
-		position.z += d.y * minf(walk_speed * 1.3 * delta, to.length())
+		var d := _stride(Vector2(seat.x, seat.y), minf(walk_speed * 1.3 * delta, to.length()))
 		_turn(d, delta)
 		_rig.play("Walk", 1.3)
 		return

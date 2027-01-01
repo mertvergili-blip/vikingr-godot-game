@@ -101,6 +101,7 @@ func _ready() -> void:
 	add_to_group("terrain")
 	_build_ground()
 	_build_water()
+	add_child(Paths.new())
 
 
 func _build_ground() -> void:

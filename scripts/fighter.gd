@@ -94,6 +94,16 @@ func _foes() -> String:
 	return "norse" if side == "saxon" else "saxon"
 
 
+var _route := Paths.Route.new()
+
+
+## Turns a straight wish into one that leads around walls.
+func _around(wish: Vector3, to: Vector3) -> Vector3:
+	var here := Vector2(global_position.x, global_position.z)
+	var aim := _route.aim(here, here + Vector2(to.x, to.z)) - here
+	return wish if aim.length() < 0.05 else Vector3(aim.x, 0, aim.y).normalized() * wish.length()
+
+
 func _physics_process(delta: float) -> void:
 	if state == State.DEAD:
 		return
@@ -183,7 +193,7 @@ func _post(delta: float) -> Vector3:
 		_rest = randf_range(2.0, 5.0)
 		return Vector3.ZERO
 	_face(to, delta)
-	return to.normalized() * 1.3
+	return _around(to.normalized() * 1.3, to)
 
 
 func _follow() -> Vector3:
@@ -197,7 +207,7 @@ func _follow() -> Vector3:
 	if to.length() < 1.2:
 		return Vector3.ZERO
 	_face(to, get_physics_process_delta_time())
-	return to.normalized() * clampf(to.length() * 1.6, 1.3, 7.2)
+	return _around(to.normalized() * clampf(to.length() * 1.6, 1.3, 7.2), to)
 
 
 ## Slowly notices the hero by distance, facing and posture.
@@ -259,7 +269,7 @@ func _chase() -> Vector3:
 		_start_swing(0.62)
 		return Vector3.ZERO
 	if to.length() > 1.75:
-		return to.normalized() * (speed if to.length() > 3.0 else speed * 0.6)
+		return _around(to.normalized() * (speed if to.length() > 3.0 else speed * 0.6), to)
 	if _cool <= 0.0:
 		_lunge = false
 		_start_swing(0.72 if furious else 0.5)
