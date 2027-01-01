@@ -11,10 +11,13 @@ uniform float sea_clock = 0.0;
 // Turns world places into ship places; the sea stays out of the hull.
 uniform mat4 to_hull;
 uniform float has_hull = 0.0;
+uniform mat4 to_boat;
+uniform float has_boat = 0.0;
 global uniform float snow;
 varying vec3 wpos;
 varying float depth_m;
 varying vec3 hull;
+varying vec3 boat;
 
 // Three crossing waves; returns height and the slope along x and z.
 vec3 wave(vec2 p, float t) {
@@ -34,6 +37,7 @@ void vertex() {
 	VERTEX.y += a * wave(wpos.xz, TIME).x;
 	VERTEX.y += swell * (sin(wpos.z * 0.16 + sea_clock * 1.1) * 0.6 + sin(wpos.x * 0.11 + wpos.z * 0.05 + sea_clock * 0.8) * 0.45);
 	hull = (to_hull * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz;
+	boat = (to_boat * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz;
 }
 
 // The same curves as the planks in Structures.longship().
@@ -49,7 +53,24 @@ bool aboard(vec3 p) {
 	return abs(p.x) < beam * sqrt(u) - 0.01;
 }
 
+// The same curves as the planks in Rowboat.
+bool in_boat(vec3 p) {
+	float t = abs(p.z) / 2.2;
+	if (t >= 1.0) {
+		return false;
+	}
+	float beam = 0.78 * pow(1.0 - t * t, 0.6) + 0.03;
+	float sheer = 0.42 + 0.42 * pow(t, 3.2);
+	float keel = -0.30 + 0.50 * pow(t, 4.0);
+	float u = pow(clamp((p.y - keel) / (sheer - keel), 0.0, 1.0), 0.588);
+	// As far as the outer face of the planks.
+	return abs(p.x) < beam * sqrt(u) + 0.02 * (1.0 - pow(t, 6.0));
+}
+
 void fragment() {
+	if (has_boat > 0.5 && in_boat(boat)) {
+		discard;
+	}
 	if (has_hull > 0.5 && aboard(hull)) {
 		discard;
 	}

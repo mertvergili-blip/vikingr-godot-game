@@ -72,14 +72,24 @@ func _spots() -> Dictionary:
 	elif Hero.bow:
 		spots["guard"] = [s - Vector2(238, 200), 48.0, "Yay"]
 		spots["crouch"] = [s - Vector2(352, 84), 36.0, "Eğil"]
+	var map := get_tree().get_first_node_in_group("minimap")
+	if map and map.is_visible_in_tree():
+		if map.big:
+			return {"map": [s * 0.5, 9999.0, ""]}
 	if rides:
 		spots.erase("crouch")
+	if get_tree().get_first_node_in_group("player").get("boat") != null:
+		for a: String in ["crouch", "jump", "guard", "bow", "falcon"]:
+			spots.erase(a)
+		spots["sprint"][2] = "Asıl"
 	if not armed and Hero.has("falcon_out"):
 		spots["falcon"] = [s - Vector2(346, 196), 38.0, "Şahin"]
 	for a: String in spots:
 		var corner := s if spots[a][0].y > 60.0 else Vector2(s.x * 0.5, 0)
 		spots[a][0] = corner + (spots[a][0] - corner) * K
 		spots[a][1] *= K
+	if map and map.is_visible_in_tree():
+		spots["map"] = [MiniMap.corner(s), MiniMap.SMALL * 0.45, ""]
 	return spots
 
 
@@ -138,6 +148,8 @@ func _draw_controls() -> void:
 	_canvas.draw_circle(c + _stick * R, 30, Color(UI.TEXT, 0.55))
 	var font: Font = load("res://assets/fonts/AlegreyaSans-Bold.ttf")
 	for a: String in _spots():
+		if a == "map":
+			continue
 		var s: Array = _spots()[a]
 		var held: bool = a in _buttons.values()
 		_canvas.draw_circle(s[0], s[1], Color(0.45, 0.13, 0.09, 0.8) if held else Color(0, 0, 0, 0.4))

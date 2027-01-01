@@ -8,6 +8,8 @@ const DOCK_Y := 0.62
 
 ## Comes down when the field is widened.
 var east_fence: Node3D
+## The hero's father's boat, until it is mended.
+var old_boat := Structures.boat()
 
 var _terrain: Node
 
@@ -58,7 +60,7 @@ func _ready() -> void:
 	_put(Structures.log_pile(), -8.2, -6.6, 0.5)
 	_put(Structures.log_pile(), 9.6, -5.4, 1.2)
 	_put(Structures.signpost(), 3.9, 6.4, 0.3)
-	_put(Structures.boat(), -4.6, s - 3.4, 0.5)
+	_put(old_boat, -4.6, s - 3.4, 0.5)
 	_put(Structures.boat(), -7.4, s - 4.6, 0.9)
 	for p: Vector2 in [Vector2(-3.2, -9.2), Vector2(3.2, -9.2), Vector2(1.4, 22), Vector2(-9.5, -1.5), Vector2(10.6, 0.3)]:
 		_torch(p)

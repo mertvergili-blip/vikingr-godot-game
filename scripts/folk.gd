@@ -63,6 +63,8 @@ const DEEDS := {
 	"built_house": {"own": "Köye kendi ellerinle bir ev yaptın", "heard": "", "who": {"Halvard": 5, "Bjorn": 3, "Ragnhild": 3, "Sigrid": 2, "Steinar": -2}, "spread": 0},
 	"built_dock": {"own": "İskeleyi derin suya uzattın", "heard": "", "who": {"Torstein": 7, "Freydis": 4, "Halvard": 2}, "spread": 0},
 	"home_given": {"own": "Başımızın üstündeki çatıyı sen kurdun", "heard": "", "who": {"Toke": 8, "Dalla": 8}, "spread": 0},
+	"cloth": {"own": "Denizin öte yanından bana mavi kumaş getirdin", "heard": "Auður'a karşı kıyıdan kumaş getirmişsin", "who": {"Audur": 9}, "spread": 1},
+	"beacon": {"own": "Hrafney'in ateşini yaktın, artık denizde yolumu bulurum", "heard": "", "who": {"Torstein": 6, "Freydis": 4, "Halvard": 4, "Audur": 2}, "spread": 0},
 	"taught": {"own": "Bana balta tutmayı gösterdin", "heard": "{o} ile talim yapmışsın", "who": {}, "self": 3, "spread": 1},
 	"met": {"own": "Halimi hatırımı sordun", "heard": "", "who": {}, "self": 1, "spread": 0},
 }

@@ -161,7 +161,7 @@ func _mark(id: String, root: Node3D) -> void:
 
 
 func ask(id: String) -> Vector3:
-	return Vector3(3.0, 0.66, _shore() + 7.0) if id == "dock" else _ground(PLANS[id]["ask"])
+	return Vector3(3.0, 0.66, _shore() + 1.0) if id == "dock" else _ground(PLANS[id]["ask"])
 
 
 func _corners(r: Rect2) -> Array:

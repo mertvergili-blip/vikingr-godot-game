@@ -62,6 +62,7 @@ var _hold: VBoxContainer
 var _struggle: VBoxContainer
 var _champion: VBoxContainer
 var _sight := Crosshair.new()
+var _map := MiniMap.new()
 
 
 func _ready() -> void:
@@ -78,6 +79,7 @@ func _ready() -> void:
 	_root.add_child(_sight)
 	_build_standing()
 	_build_purse()
+	_root.add_child(_map)
 	_build_prompt()
 	_build_dialogue()
 	_marker = _build_marker(UI.GOLD)
@@ -284,8 +286,10 @@ func _process(delta: float) -> void:
 		goal = []
 	_update_marker(_marker, goal, player)
 	_marker.modulate = Color(1.0, 0.45, 0.35) if _alert else Color.WHITE
-	_update_marker(_whisper, Story.rumor_goal(get_tree()) if player and not _mission and not resting else [], player)
+	var hint := Story.rumor_goal(get_tree()) if player and not _mission and not resting else []
+	_update_marker(_whisper, hint, player)
 	var others := Story.side_goals(get_tree()) if player and not _mission and not resting and not _alert else []
+	_map.goals = others.map(func(g: Array) -> Array: return [g, Color(0.62, 0.72, 0.45)]) + [[hint, Color(0.55, 0.76, 0.92)], [goal, UI.GOLD]]
 	for i in _sides.size():
 		_update_marker(_sides[i], others[i] if i < others.size() else [], player)
 	_update_barks(delta)
@@ -462,7 +466,7 @@ func _update_marker(m: VBoxContainer, goal: Array, player: Node3D) -> void:
 	var at: Vector3 = goal[0].global_position + Vector3.UP * 2.5
 	var dist := player.global_position.distance_to(goal[0].global_position)
 	# Nothing outside can be pointed at from inside the house.
-	if dist < 3.5 or dist > 190.0:
+	if dist < 3.5 or dist > (150.0 if m in _sides else 190.0):
 		return
 	m.visible = true
 	m.get_child(0).text = "%s  %d m" % [goal[1], int(dist)]
@@ -473,7 +477,7 @@ func _update_marker(m: VBoxContainer, goal: Array, player: Node3D) -> void:
 		p = cam.unproject_position(at)
 	else:
 		p = Vector2(size.x if local.x > 0.0 else 0.0, size.y * 0.5)
-	var inner := Rect2(Vector2(350, 130), size - Vector2(450, 360))
+	var inner := Rect2(Vector2(350, 130), size - Vector2(590, 360))
 	p = p.clamp(inner.position, inner.end)
 	m.position = p - Vector2(m.size.x * 0.5, m.size.y)
 	# The second marker gives way when both point the same way.

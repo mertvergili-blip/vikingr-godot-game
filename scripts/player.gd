@@ -76,6 +76,7 @@ var leave_pose := Callable()
 var pose := ""
 ## The horse under the hero, if any. An unbroken one goes where it likes.
 var mount: Horse
+var boat: Rowboat
 var _own_horse := true
 var _probe: PhysicsShapeQueryParameters3D
 var _swing := -1.0
@@ -172,6 +173,8 @@ func dress() -> void:
 	if Hero.bow:
 		rig.give_bow()
 	rig.wear_seax()
+	if Hero.has("arm_ring"):
+		rig.hold("lowerarm_r", CharacterRig.make_arm_ring())
 	_show_weapon(armed)
 
 
@@ -339,6 +342,61 @@ func dismount(thrown := false) -> void:
 	Hero.changed.emit()
 
 
+func go_aboard(what: Rowboat) -> void:
+	_cancel_work()
+	stand()
+	sneaking = false
+	_pull = -1.0
+	if armed:
+		_arm(false)
+	boat = what
+	_await_release = true
+	velocity = Vector3.ZERO
+	$CollisionShape3D.set_deferred("disabled", true)
+	rig.grounded = false
+	rig.boat = what
+	rig.play("Sitting_Idle")
+	_yaw = boat.rotation.y
+	Hero.changed.emit()
+
+
+## Steps out at `at`, or is simply no longer aboard when it is null.
+func come_ashore(at: Variant) -> void:
+	var yaw := boat.rotation.y if boat else 0.0
+	boat = null
+	rig.boat = null
+	rig.rotation = Vector3(0, yaw, 0)
+	rig.position = Vector3.ZERO
+	$CollisionShape3D.set_deferred("disabled", false)
+	velocity = Vector3.ZERO
+	_await_release = true
+	if at != null:
+		var spot: Vector3 = at
+		face(spot)
+		global_position = spot + Vector3.UP * 0.1
+	rig.play("Idle")
+	Hero.changed.emit()
+
+
+## Called by the boat once it lies where it lies this frame.
+func sit_in_boat(what: Rowboat) -> void:
+	global_position = what.global_transform * Vector3(0, 0.1, Rowboat.SEAT.z)
+	rig.seat(what.global_transform * Rowboat.SEAT + Vector3.UP * 0.10, what.global_basis * Basis(Vector3.UP, PI))
+
+
+func _row(delta: float) -> void:
+	var w := wish() if enabled else Vector2.ZERO
+	var dir := Vector3(w.x, 0, w.y).rotated(Vector3.UP, _yaw)
+	var hard := enabled and Input.is_action_pressed("sprint") and w.length() > 0.2 and not _exhausted
+	stamina = clampf(stamina + delta * (-0.07 if hard else 0.16), 0.0, 1.0)
+	if stamina <= 0.0:
+		_exhausted = true
+	elif stamina > 0.3:
+		_exhausted = false
+	boat.row(Vector2(dir.x, dir.z), hard, delta)
+	velocity = Vector3.ZERO
+
+
 ## Where the stick is pushed, whatever the body is doing.
 func wish() -> Vector2:
 	return _touch_move if _touch_move != Vector2.ZERO else Input.get_vector("move_left", "move_right", "move_forward", "move_back", 0.2)
@@ -394,8 +452,8 @@ func _ride(delta: float) -> void:
 		velocity.x = ahead.x * minf(real, pace)
 		velocity.z = ahead.z * minf(real, pace)
 	var r := Vector2(global_position.x, global_position.z)
-	if r.length() > _limit:
-		r = r.normalized() * _limit
+	if Terrain.edge(r, _limit) != r:
+		r = Terrain.edge(r, _limit)
 		global_position = Vector3(r.x, global_position.y, r.y)
 	var ground: float = terrain.get_height(global_position.x, global_position.z)
 	if global_position.y < ground - 0.5:
@@ -553,6 +611,8 @@ func get_yaw() -> float:
 
 func place(at: Vector3, yaw: float) -> void:
 	dismount()
+	if boat:
+		boat.leave()
 	global_position = at
 	velocity = Vector3.ZERO
 	_yaw = yaw
@@ -606,6 +666,15 @@ func _process(delta: float) -> void:
 	var hud := Interactable.hud(self)
 	if not enabled:
 		hud.set_prompt("")
+		return
+	if boat:
+		hud.set_work(-1.0)
+		hud.set_stamina(stamina)
+		hud.set_prompt("Karaya çık" if boat.can_land() else "")
+		if not Input.is_action_pressed("interact"):
+			_await_release = false
+		elif not _await_release and boat.can_land():
+			boat.leave(true)
 		return
 	if mount:
 		hud.set_work(-1.0)
@@ -1017,9 +1086,9 @@ func _update_camera(delta: float) -> void:
 	Interactable.hud(self).set_aim(_aim if _pull >= 0.0 else 0.0, _strength(), Hero.arrows)
 	# Over the right shoulder while aiming.
 	arm.position.x = lerpf(arm.position.x, 0.52 * _aim, 1.0 - exp(-12.0 * delta))
-	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (2.45 if mount else 0.95 if _swimming else (1.1 if sneaking or seated else 1.6)), 1.0 - exp(-16.0 * delta))
+	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (1.25 if boat else 2.45 if mount else 0.95 if _swimming else (1.1 if sneaking or seated else 1.6)), 1.0 - exp(-16.0 * delta))
 	pivot.rotation = Vector3(_pitch, _yaw, 0)
-	arm.spring_length = lerpf(arm.spring_length, minf(_zoom, 2.3) if global_position.y > 200.0 else lerpf(_zoom + (0.5 if mount else 0.0), 1.75, _aim), 1.0 - exp(-9.0 * delta))
+	arm.spring_length = lerpf(arm.spring_length, minf(_zoom, 2.3) if global_position.y > 200.0 else lerpf(_zoom + (2.2 if boat else 0.5 if mount else 0.0), 1.75, _aim), 1.0 - exp(-9.0 * delta))
 	var wide := 74.0 if Vector2(velocity.x, velocity.z).length() > JOG + 1.0 else 66.0
 	wide = lerpf(wide, 46.0, _aim)
 	camera.fov = lerpf(camera.fov, wide, 1.0 - exp(-5.0 * delta))
@@ -1029,6 +1098,9 @@ func _update_camera(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if boat:
+		_row(delta)
+		return
 	if mount:
 		_ride(delta)
 		return
@@ -1114,8 +1186,8 @@ func _physics_process(delta: float) -> void:
 
 	# Invisible edge of the world, and a safety net under it.
 	var r := Vector2(global_position.x, global_position.z)
-	if r.length() > _limit:
-		r = r.normalized() * _limit
+	if Terrain.edge(r, _limit) != r:
+		r = Terrain.edge(r, _limit)
 		global_position.x = r.x
 		global_position.z = r.y
 	if arena.z > 0.0:

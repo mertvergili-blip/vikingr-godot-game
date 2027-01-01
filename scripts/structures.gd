@@ -40,6 +40,7 @@ static func shield(kit: MeshKit, xf: Transform3D, color: Color, r := 0.42) -> vo
 ## Longhouse along Z with its door at +Z. Roof ridge sags like a ship's keel.
 static func longhouse(length: float, width: float, grand := false) -> Node3D:
 	var root := Node3D.new()
+	root.add_to_group("roof", true)
 	var kit := MeshKit.new()
 	var wall := 2.5 if grand else 2.0
 	var ridge := wall + width * 0.62
@@ -318,6 +319,12 @@ static func dock(length: float) -> Node3D:
 static func keep_dry(ship: Node3D, sea: ShaderMaterial) -> void:
 	sea.set_shader_parameter("to_hull", ship.global_transform.affine_inverse())
 	sea.set_shader_parameter("has_hull", 1.0)
+
+
+## The same for the hero's own rowing boat.
+static func keep_boat_dry(boat: Node3D, sea: ShaderMaterial) -> void:
+	sea.set_shader_parameter("to_boat", boat.global_transform.affine_inverse())
+	sea.set_shader_parameter("has_boat", 1.0)
 
 
 static func longship() -> Node3D:

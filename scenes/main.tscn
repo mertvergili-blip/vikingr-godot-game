@@ -1,4 +1,4 @@
-[gd_scene load_steps=33 format=3]
+[gd_scene load_steps=35 format=3]
 
 [ext_resource type="Script" path="res://scripts/rites.gd" id="rites_gd"]
 [ext_resource type="Script" path="res://scripts/troubles.gd" id="troubles_gd"]
@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/companions.gd" id="companions_gd"]
 [ext_resource type="Script" path="res://scripts/training.gd" id="training_gd"]
 [ext_resource type="Script" path="res://scripts/forge.gd" id="forge_gd"]
+[ext_resource type="Script" path="res://scripts/rowboat.gd" id="rowboat_gd"]
+[ext_resource type="Script" path="res://scripts/neighbours.gd" id="neighbours_gd"]
 [ext_resource type="Script" path="res://scripts/cabin.gd" id="cabin_gd"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="player"]
 [ext_resource type="Script" path="res://scripts/terrain.gd" id="terrain"]
@@ -219,3 +221,9 @@ script = ExtResource("training_gd")
 
 [node name="Forge" type="Node3D" parent="."]
 script = ExtResource("forge_gd")
+
+[node name="Rowboat" type="Node3D" parent="."]
+script = ExtResource("rowboat_gd")
+
+[node name="Neighbours" type="Node3D" parent="."]
+script = ExtResource("neighbours_gd")

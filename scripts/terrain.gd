@@ -1,3 +1,4 @@
+class_name Terrain
 extends StaticBody3D
 
 ## Fjord valley: a level village clearing at the origin, sea to the south (+Z)
@@ -19,10 +20,20 @@ const PATHS := [
 	[Vector2(12.6, 21.0), Vector2(15.4, 21.0), 3.4],
 ]
 
+## Level ground for the neighbours: [middle, radius of the flat, width of its
+## slope, height, hill beside it as [offset, height, radius]].
+const SITES := [
+	[Vector2(48, 166), 17.0, 19.0, 1.7, []],
+	[Vector2(-72, 100), 15.0, 20.0, 1.6, [Vector2(-9, 5), 4.2, 9.0]],
+]
+
 var _noise := FastNoiseLite.new()
 var _ridge := FastNoiseLite.new()
 var _path_image: Image
 var _path_tex: ImageTexture
+var _chart: ImageTexture
+## Off while the forest is dealt out, so that it stays where it always was.
+var shaped := true
 
 
 func _paths() -> Array:
@@ -63,7 +74,29 @@ func _raw(x: float, z: float) -> float:
 	y = lerpf(y, lerpf(y, 1.2, 0.8), smoothstep(s - 26.0, s - 8.0, z) * (1.0 - mount * 0.5))
 	y = lerpf(y, -7.5, smoothstep(s - 5.0, s + 26.0, z))
 	# The far side of the fjord rises again.
-	return y + smoothstep(135.0, 205.0, z) * (12.0 + ridge * ridge * 44.0)
+	y += smoothstep(135.0, 205.0, z) * (12.0 + ridge * ridge * 44.0)
+	if shaped and z > 60.0:
+		for site: Array in SITES:
+			var off: Vector2 = Vector2(x, z) - site[0]
+			var far := off.length() + n * 9.0
+			if far < site[1] + site[2]:
+				var level: float = site[3] + n * 0.35
+				if not site[4].is_empty():
+					level += site[4][1] * exp(-(off - site[4][0]).length_squared() / (site[4][2] * site[4][2]))
+				y = lerpf(level, y, smoothstep(site[1], site[1] + site[2], far))
+	return y
+
+
+static func settled(p: Vector2) -> bool:
+	return SITES.any(func(site: Array) -> bool: return p.distance_to(site[0]) < site[1] + site[2] + 4.0)
+
+
+## Nearest place still inside the world: a circle on the land side, and the
+## whole fjord with its far shore to the south.
+static func edge(p: Vector2, radius: float) -> Vector2:
+	if radius < 120.0 or p.y < 0.0:
+		return p.limit_length(radius)
+	return Vector2(clampf(p.x, -radius, radius), minf(p.y, 182.0))
 
 
 ## Height of the rendered ground (same triangle interpolation as the mesh).
@@ -125,6 +158,7 @@ func _build_ground() -> void:
 			var u := verts[maxi(z - 1, 0) * n + x]
 			var d := verts[mini(z + 1, RES) * n + x]
 			norms[z * n + x] = (d - u).cross(r - l).normalized()
+	_draw_chart(verts, norms)
 	var idx := PackedInt32Array()
 	for z in RES:
 		for x in RES:
@@ -157,6 +191,33 @@ func _build_ground() -> void:
 	$MeshInstance3D.mesh = mesh
 	$MeshInstance3D.material_override = mat
 	$CollisionShape3D.shape = mesh.create_trimesh_shape()
+
+
+## The valley seen from above, one point for every corner of the ground.
+func _draw_chart(verts: PackedVector3Array, norms: PackedVector3Array) -> void:
+	var n := RES + 1
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var light := Vector3(-0.5, 0.75, -0.45).normalized()
+	for z in n:
+		for x in n:
+			var v := verts[z * n + x]
+			var c: Color
+			if v.y < 0.0:
+				c = Color(0.30, 0.46, 0.50).lerp(Color(0.13, 0.25, 0.32), clampf(-v.y / 6.0, 0.0, 1.0))
+				c.a = 0.0
+			else:
+				var wood := _noise.get_noise_2d(v.x * 5.0, v.z * 5.0) * 0.5 + 0.5
+				c = Color(0.66, 0.57, 0.38) if v.y < 0.9 else Color(0.42, 0.47, 0.24).lerp(Color(0.20, 0.29, 0.16), smoothstep(2.5, 7.0, v.y + wood * 2.0))
+				c = c.lerp(Color(0.52, 0.49, 0.45), smoothstep(18.0, 30.0, v.y))
+				c = c.lerp(Color(0.84, 0.84, 0.82), smoothstep(34.0, 42.0, v.y))
+				var lit := clampf(0.55 + 0.62 * norms[z * n + x].dot(light), 0.3, 1.25)
+				c = Color(c.r * lit, c.g * lit, c.b * lit, 1.0)
+			img.set_pixel(x, z, c)
+	_chart = ImageTexture.create_from_image(img)
+
+
+func chart() -> Texture2D:
+	return _chart
 
 
 ## Wears the grass off a stretch of ground, soft towards its edges.

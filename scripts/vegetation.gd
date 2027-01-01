@@ -40,6 +40,8 @@ func _plant_trees() -> void:
 		if placed.size() >= want:
 			break
 		var p := _point(31.0, 62.0) if near < 46 else _point(50.0, 165.0)
+		var new_ground: bool = not wild and Terrain.settled(p)
+		_terrain.shaped = not new_ground
 		var y: float = _terrain.get_height(p.x, p.y)
 		if y < 1.4 or y > 34.0 or _terrain.slope(p.x, p.y) > 0.75 or _terrain.path_amount(p.x, p.y) > 0.01:
 			continue
@@ -59,7 +61,13 @@ func _plant_trees() -> void:
 			tree.rotation.y = _rng.randf() * TAU
 			add_child(tree)
 			continue
-		far[kind].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(p.x, y, p.y)))
+		var turn := _rng.randf() * TAU
+		if new_ground:
+			_terrain.shaped = true
+			y = _terrain.get_height(p.x, p.y)
+			if y < 1.4 or _terrain.slope(p.x, p.y) > 0.75 or Terrain.SITES.any(func(s: Array) -> bool: return p.distance_to(s[0]) < s[1] + 3.0):
+				continue
+		far[kind].append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), Vector3(p.x, y, p.y)))
 		if p.length() < 100.0:
 			var cs := CollisionShape3D.new()
 			var cyl := CylinderShape3D.new()
@@ -68,6 +76,7 @@ func _plant_trees() -> void:
 			cs.shape = cyl
 			cs.position = Vector3(p.x, y + 2.0, p.y)
 			_body.add_child(cs)
+	_terrain.shaped = true
 	for kind in 4:
 		var forest := Flora.multimesh(Flora.tree_mesh(kind), far[kind])
 		# Mostly beyond shadow range; skipping them halves the triangle count.

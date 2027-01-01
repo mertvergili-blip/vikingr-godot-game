@@ -65,6 +65,9 @@ var perch := 0.0
 
 var _bones: Dictionary = {}
 var _legs: Array = []
+## The boat being rowed: back and arms follow its oars.
+var boat: Rowboat
+var _fist: Dictionary = {}
 ## Children carry a bigger head for their size.
 var _head := 1.0
 var _warp := 1.0
@@ -99,6 +102,7 @@ func setup(outfit: Dictionary) -> void:
 		c.queue_free()
 	_current = ""
 	_guard_pose.clear()
+	_fist.clear()
 	_bow = null
 	_slung = null
 	_spear = null
@@ -289,7 +293,9 @@ func _adjust() -> void:
 		_stand_to_shoot()
 	else:
 		_look_around()
-	if riding:
+	if boat:
+		_pull_oars()
+	elif riding:
 		_straddle()
 	elif grounded and _current in STANDING:
 		_plant()
@@ -649,6 +655,63 @@ func seat(at: Vector3, lean: Basis) -> void:
 	global_position += at - hip
 
 
+## Leans out to the catch and back again, hands on the oars all the way.
+func _pull_oars() -> void:
+	for l: Dictionary in _legs:
+		l.held = false
+		l.slip = Vector3.ZERO
+		l.down = false
+	var to := _skeleton.global_transform.affine_inverse()
+	var hands := [to * boat.handle(0), to * boat.handle(1)]
+	var hip := _skeleton.get_bone_global_pose(_bones["pelvis"]).origin
+	var reach: float = ((hands[0] + hands[1]) * 0.5 - hip).z
+	var lean := clampf((reach - 0.40) * 1.5, -0.30, 0.55)
+	for part: Array in [["spine_01", 0.45], ["spine_02", 0.3], ["spine_03", 0.25]]:
+		_turn_bone(_bones[part[0]], Quaternion(Vector3.RIGHT, lean * part[1]))
+	# The head stays level and looks over the stern.
+	_turn_bone(_bones["neck_01"], Quaternion(Vector3.RIGHT, -lean * 0.7))
+	for i in 2:
+		var s := 1.0 if i == 0 else -1.0
+		var wrist: Vector3 = hands[i] + Vector3(0, 0.045, -0.045)
+		# The second go puts the hollow of the fist, not the wrist, on the wood.
+		for go in 2:
+			_bend_arm(_arms[i], wrist, Vector3(s * 0.55, -0.8, -0.5), 1.0)
+			_grip(i, Vector3(-s * 0.12, -0.30, 1.0).normalized(), Vector3(-s, 0, 0))
+			wrist += hands[i] - _hollow(i)
+		var l: Dictionary = _legs[i]
+		_bend_arm([l.thigh, l.calf, l.foot], hip + Vector3(s * 0.13, -0.15, 0.66), Vector3(s * 0.2, 1.0, 0.3), 1.0)
+
+
+## Middle of a closed fist.
+func _hollow(i: int) -> Vector3:
+	var sum := Vector3.ZERO
+	for bone: String in ["middle_02", "middle_03", "middle_04_leaf", "ring_02", "ring_03", "ring_04_leaf"]:
+		sum += _skeleton.get_bone_global_pose(_skeleton.find_bone(bone + ("_l" if i == 0 else "_r"))).origin
+	return sum / 6.0
+
+
+## Closes a hand, fingers leading along `way` and the thumb on the `inward`
+## side, palm down.
+func _grip(i: int, way: Vector3, inward: Vector3) -> void:
+	var tail := "_l" if i == 0 else "_r"
+	var hand: int = _arms[i][2]
+	var root := _skeleton.get_bone_global_pose(hand).origin
+	var now := (_skeleton.get_bone_global_pose(_skeleton.find_bone("index_01" + tail)).origin - root).normalized()
+	_turn_bone(hand, Quaternion(now, way))
+	var thumb := _skeleton.get_bone_global_pose(_skeleton.find_bone("thumb_02" + tail)).origin - root
+	thumb = (thumb - way * thumb.dot(way)).normalized()
+	_turn_bone(hand, Quaternion(way, thumb.signed_angle_to((inward - way * inward.dot(way)).normalized(), way)))
+	if _fist.is_empty():
+		# The fingers of the clip that holds a wheel.
+		var clip := anim.get_animation("Driving")
+		for t in clip.get_track_count():
+			var bone := String(clip.track_get_path(t).get_concatenated_subnames())
+			if clip.track_get_type(t) == Animation.TYPE_ROTATION_3D and ["index", "middle", "ring", "pinky", "thumb"].has(bone.get_slice("_", 0)):
+				_fist[_skeleton.find_bone(bone)] = clip.rotation_track_interpolate(t, 0.0)
+	for b: int in _fist:
+		_skeleton.set_bone_pose_rotation(b, _fist[b])
+
+
 func _straddle() -> void:
 	for l: Dictionary in _legs:
 		l.held = false
@@ -799,6 +862,25 @@ static func make_seax() -> Node3D:
 			q.reverse()
 		kit.quad(steel, q, [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], Color.WHITE, Vector3(0, 0, f))
 	return Mats.instance(kit.commit())
+
+
+## Twisted silver, worn on the forearm.
+static func make_arm_ring() -> Node3D:
+	var kit := MeshKit.new()
+	var silver := Mats.flat(Color(0.80, 0.80, 0.78), 0.25, 0.85)
+	for strand in 2:
+		var ring: Array = []
+		var thick: Array = []
+		for k in 25:
+			var a := k * TAU / 24.0
+			var t := a * 7.0 + strand * PI
+			var r := 0.056 + cos(t) * 0.005
+			ring.append(Vector3(cos(a) * r, 0.15 + sin(t) * 0.006, sin(a) * r))
+			thick.append(0.0065)
+		kit.tube(silver, ring, thick, 6)
+	var root := Node3D.new()
+	root.add_child(Mats.instance(kit.commit()))
+	return root
 
 
 ## What children are given instead of a sword.
