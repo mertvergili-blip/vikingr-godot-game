@@ -31,6 +31,9 @@ func _raw(x: float, z: float) -> float:
 	var n := _noise.get_noise_2d(x + 500.0, z)
 	var hill := smoothstep(32.0, 110.0, d)
 	var y := 3.4 + n * 0.25 + hill * (5.0 + n * 11.0) + smoothstep(90.0, 190.0, d) * 9.0
+	# Level ground under the church, so grass stays out of the nave.
+	if absf(x) < 5.6 and absf(z + 21.5) < 10.2:
+		return 3.35
 	var s := shore_z(x)
 	y = lerpf(y, 1.0 + n * 0.2, smoothstep(s - 21.0, s - 7.0, z) * (1.0 - smoothstep(40.0, 75.0, absf(x)) * 0.8))
 	return lerpf(y, -8.0, smoothstep(s - 5.0, s + 28.0, z))

@@ -49,8 +49,6 @@ func box(mat: Material, xf: Transform3D, size: Vector3, grain := 1, uv_scale := 
 			if s < 0.0:
 				p.reverse()
 				uv.reverse()
-			p.reverse()
-			uv.reverse()
 			quad(mat, p, uv, Color.WHITE, (xf.basis * n).normalized())
 
 

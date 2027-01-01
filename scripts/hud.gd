@@ -269,6 +269,8 @@ func _process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var resting: bool = player != null and player.get("seated") == true
 	var goal := _objective(player) if player and not resting else []
+	if is_instance_valid(_banner):
+		goal = []
 	_update_marker(_marker, goal, player)
 	_marker.modulate = Color(1.0, 0.45, 0.35) if _alert else Color.WHITE
 	_update_marker(_whisper, Story.rumor_goal(get_tree()) if player and not _mission and not resting else [], player)

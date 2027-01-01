@@ -191,7 +191,7 @@ func _people() -> void:
 		var woman := i > 0
 		var f := _fighter(c[0], "norse", Vector2(1.0 + i * 1.5, _terrain.shore_z(3.0) - 4.5))
 		f.health = 110.0
-		f.power = 9.0
+		f.power = 14.0
 		f.speed = 5.2
 		f.shield_color = [Color(0.4, 0.65, 1.0), Color(0.5, 0.75, 0.5), Color(1.5, 1.05, 0.4)][i]
 		f.outfit = {"tunic": c[1], "hair": c[2], "beard": 0.0 if woman else 1.1, "long_hair": woman, "helmet": i == 0, "fur": i == 0}
@@ -199,6 +199,7 @@ func _people() -> void:
 		f.died.connect(_on_crew_fell)
 		add_child(f)
 	_monk = Node3D.new()
+	_monk.set_meta("head", 1.0)
 	_monk.position = Vector3(1.7, _terrain.get_height(0, -21.5) + 0.13, -27.6)
 	_monk.rotation.y = PI
 	add_child(_monk)

@@ -35,7 +35,7 @@ func _plant_trees() -> void:
 	var placed: Array[Vector2] = []
 	var far := [[], [], [], []]
 	var near := 46 if wild else 0
-	var want := 300 if wild else 520
+	var want := 150 if wild else 520
 	for i in 4000:
 		if placed.size() >= want:
 			break
@@ -97,7 +97,7 @@ func _place_rocks() -> void:
 
 func _grow_grass() -> void:
 	var chunks: Dictionary = {}
-	for i in 21000:
+	for i in (15000 if wild else 21000):
 		var p := _point(0.0, GRASS_RADIUS)
 		if _rng.randf() < smoothstep(25.0, GRASS_RADIUS, p.length()) * 0.3:
 			continue

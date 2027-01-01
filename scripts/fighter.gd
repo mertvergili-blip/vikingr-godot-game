@@ -96,6 +96,11 @@ func _physics_process(delta: float) -> void:
 	if state == State.DEAD:
 		return
 	_cool = maxf(_cool - delta, 0.0)
+	# Never lose anyone under the ground.
+	var floor_y: float = get_node("../../Terrain").get_height(global_position.x, global_position.z)
+	if global_position.y < floor_y - 0.6:
+		global_position.y = floor_y + 0.3
+		velocity = Vector3.ZERO
 	_scan -= delta
 	if _scan <= 0.0:
 		_scan = 0.3
@@ -310,7 +315,7 @@ func hit(amount: float, from: Node3D) -> void:
 	if state == State.DEAD:
 		return
 	# Crew and guards alike often catch a blow on the shield.
-	if state == State.CHASE and from is Fighter and randf() < 0.45:
+	if state == State.CHASE and from is Fighter and randf() < 0.3:
 		Sound.play_at("block", global_position, -6.0)
 		return
 	var by_hero := not from is Fighter

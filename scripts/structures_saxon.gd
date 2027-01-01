@@ -3,7 +3,7 @@ class_name Saxon
 ## Stone church, walls, huts, graves and chests of the English coast.
 
 
-static func _stone(tint := Color(1.25, 1.18, 1.05)) -> Material: return Mats.textured("rock", tint, 0.45, true)
+static func _stone(tint := Color(1.25, 1.18, 1.05)) -> Material: return Mats.textured("rock", tint, 0.45)
 static func _dark() -> Material: return Mats.textured("planks", Color(0.5, 0.45, 0.42))
 
 
@@ -60,8 +60,8 @@ static func church() -> Node3D:
 		root.add_child(Structures.flames(Vector3(s * 0.85, 1.5, -l + 2.0), 0.13))
 		for i in 4:
 			_block(kit, root, Vector3(2.5, 0.5, 0.4), Vector3(s * 2.3, 0.4, -2.5 + i * 2.2), _dark())
-	root.add_child(Structures.fire_light(Vector3(0, 2.4, -l + 3.0), 11.0, 2.6))
-	root.add_child(Structures.fire_light(Vector3(0, 2.6, 2.5), 9.0, 1.6))
+	root.add_child(Structures.fire_light(Vector3(0, 2.4, -l + 3.0), 12.0, 3.0))
+	root.add_child(Structures.fire_light(Vector3(0, 2.6, 2.5), 10.0, 2.2))
 	root.add_child(Mats.instance(kit.commit()))
 	return root
 
