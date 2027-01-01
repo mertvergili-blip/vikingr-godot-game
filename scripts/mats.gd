@@ -5,10 +5,22 @@ class_name Mats
 const TEX := "res://assets/textures/"
 
 static var _cache: Dictionary = {}
+## Phones skip the fine surface maps, too small to see there.
+static var plain := false
 
 
 static func tex(file: String) -> Texture2D:
 	return load(TEX + file)
+
+
+static func go_plain() -> void:
+	plain = true
+	for m: Material in _cache.values():
+		var s := m as StandardMaterial3D
+		if s and s.ao_enabled:
+			s.ao_enabled = false
+			s.roughness_texture = null
+			s.roughness = 0.92
 
 
 static func textured(base: String, tint := Color.WHITE, uv_scale := 1.0, triplanar := false) -> StandardMaterial3D:
@@ -22,7 +34,17 @@ static func textured(base: String, tint := Color.WHITE, uv_scale := 1.0, triplan
 			m.normal_texture = tex(base + "_n.jpg")
 			m.normal_scale = 0.8
 		m.roughness = 0.92
-		m.metallic_specular = 0.25
+		m.vertex_color_use_as_albedo = true
+		# Red holds shade in the creases, green how dull each spot is.
+		if not plain and ResourceLoader.exists(TEX + base + "_orm.jpg"):
+			m.roughness = 1.0
+			m.roughness_texture = tex(base + "_orm.jpg")
+			m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+			m.ao_enabled = true
+			m.ao_texture = tex(base + "_orm.jpg")
+			m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			m.ao_light_affect = 0.45
+		m.metallic_specular = 0.4
 		m.uv1_scale = Vector3.ONE * uv_scale
 		m.uv1_triplanar = triplanar
 		_cache[key] = m

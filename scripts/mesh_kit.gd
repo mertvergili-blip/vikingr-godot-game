@@ -27,29 +27,83 @@ func quad(mat: Material, p: Array, uv: Array, color := Color.WHITE, normal := Ve
 		st.add_vertex(p[i])
 
 
-## grain: the box axis (0..2) that the texture's vertical direction follows.
+## Boxes get chamfered edges that catch the light, and long ones darken towards
+## their ends, where timbers meet. grain: the box axis (0..2) that the
+## texture's vertical direction follows.
 func box(mat: Material, xf: Transform3D, size: Vector3, grain := 1, uv_scale := 0.4) -> void:
 	var h := size * 0.5
+	var long := size.max_axis_index()
+	var b := clampf(size[size.min_axis_index()] * 0.16, 0.0, 0.03)
+	var shift := Vector2(xf.origin.x + xf.origin.z, xf.origin.y) * 0.37
 	for axis in 3:
 		var ua := (axis + 1) % 3
 		var va := (axis + 2) % 3
 		for s: float in [-1.0, 1.0]:
 			var n := Vector3.ZERO
 			n[axis] = s
-			var p: Array = []
-			var uv: Array = []
-			for k: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]:
-				var v := Vector3.ZERO
-				v[axis] = h[axis] * s
-				v[ua] = h[ua] * k.x
-				v[va] = h[va] * k.y
-				p.append(xf * v)
-				var t := Vector2(v[ua], v[va]) if va == grain else Vector2(v[va], v[ua])
-				uv.append(t * uv_scale + Vector2(xf.origin.x + xf.origin.z, xf.origin.y) * 0.37)
-			if s < 0.0:
-				p.reverse()
-				uv.reverse()
-			quad(mat, p, uv, Color.WHITE, (xf.basis * n).normalized())
+			# Cut long faces so the shade stays near the ends.
+			# Full length along the grain and full end caps, so joints stay closed.
+			var us := _cuts(h[ua] - (0.0 if ua == long or axis == long else b), ua == long and size[ua] > 1.3)
+			var vs := _cuts(h[va] - (0.0 if va == long or axis == long else b), va == long and size[va] > 1.3)
+			for i in us.size() - 1:
+				for j in vs.size() - 1:
+					var p: Array = []
+					var uv: Array = []
+					var tone: Array = []
+					for k: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0)]:
+						var v := Vector3.ZERO
+						v[axis] = h[axis] * s
+						v[ua] = us[i + k.x]
+						v[va] = vs[j + k.y]
+						p.append(xf * v)
+						var t := Vector2(v[ua], v[va]) if va == grain else Vector2(v[va], v[ua])
+						uv.append(t * uv_scale + shift)
+						var end: bool = size[long] > 1.3 and absf(v[long]) > h[long] - 0.001
+						tone.append(Color(0.56, 0.55, 0.56) if end else Color.WHITE)
+					if s < 0.0:
+						p.reverse()
+						uv.reverse()
+						tone.reverse()
+					_face(mat, p, uv, tone, (xf.basis * n).normalized())
+	if b < 0.006:
+		return
+	# The chamfers, along the four long edges.
+	for axis: int in [long]:
+		var ua := (axis + 1) % 3
+		var va := (axis + 2) % 3
+		for su: float in [-1.0, 1.0]:
+			for sv: float in [-1.0, 1.0]:
+				var n := Vector3.ZERO
+				n[ua] = su
+				n[va] = sv
+				var p: Array = []
+				var uv: Array = []
+				for k: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(1, 1), Vector2(-1, 1)]:
+					var v := Vector3.ZERO
+					v[axis] = h[axis] * k.x
+					v[ua] = (h[ua] - b * k.y) * su
+					v[va] = (h[va] - b * (1.0 - k.y)) * sv
+					p.append(xf * v)
+					uv.append((Vector2(k.y * b, v[axis]) if axis == grain else Vector2(v[axis], k.y * b)) * uv_scale + shift)
+				if (p[2] - p[0]).cross(p[1] - p[0]).dot(xf.basis * n) < 0.0:
+					p.reverse()
+					uv.reverse()
+				var worn := Color(1.3, 1.27, 1.22)
+				_face(mat, p, uv, [worn, worn, worn, worn], (xf.basis * n).normalized())
+
+
+func _cuts(reach: float, split: bool) -> Array:
+	var near := minf(0.55, reach * 0.5)
+	return [-reach, -reach + near, reach - near, reach] if split else [-reach, reach]
+
+
+func _face(mat: Material, p: Array, uv: Array, tone: Array, n: Vector3) -> void:
+	var st := _st(mat)
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(n)
+		st.set_uv(uv[i])
+		st.set_color(tone[i])
+		st.add_vertex(p[i])
 
 
 func beam(mat: Material, a: Vector3, b: Vector3, w: float, d := -1.0) -> void:

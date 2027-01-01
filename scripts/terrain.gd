@@ -145,6 +145,8 @@ func _build_ground() -> void:
 	mat.shader = load("res://assets/shaders/terrain.gdshader")
 	for t: String in ["grass", "dirt", "rock", "sand"]:
 		mat.set_shader_parameter(t + "_tex", Mats.tex(t + ".jpg"))
+	for t: String in ["grass", "dirt", "rock"]:
+		mat.set_shader_parameter(t + "_n", Mats.tex(t + "_n.jpg"))
 	mat.set_shader_parameter("noise_tex", Mats.tex("noise.jpg"))
 	mat.set_shader_parameter("path_tex", ImageTexture.create_from_image(_path_image))
 	mat.set_shader_parameter("path_extent", PATH_EXTENT)

@@ -113,6 +113,7 @@ func _grow_grass() -> void:
 			chunks[key] = []
 		var s := _rng.randf_range(0.6, 1.35)
 		chunks[key].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.7, 1.2), s)), Vector3(p.x, y - 0.04, p.y)))
+	_sow_flowers(chunks)
 	var mesh := Flora.tuft("tuft.png", 0.62, Color(0.44, 0.52, 0.36))
 	for key: Vector2i in chunks:
 		var origin := Vector3((key.x + 0.5) * CHUNK, 0, (key.y + 0.5) * CHUNK)
@@ -121,4 +122,22 @@ func _grow_grass() -> void:
 		mi.position = origin
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = 58.0
+		add_child(mi)
+
+
+## A clump of flowers beside some of the tufts, in patches of one colour.
+func _sow_flowers(chunks: Dictionary) -> void:
+	var kinds := [Color(0.85, 0.84, 0.78), Color(0.80, 0.62, 0.14), Color(0.36, 0.30, 0.62)]
+	for key: Vector2i in chunks:
+		var origin := Vector3((key.x + 0.5) * CHUNK, 0, (key.y + 0.5) * CHUNK)
+		var list: Array = []
+		for i in range(0, chunks[key].size(), 9 if not wild else 24):
+			var t: Transform3D = chunks[key][i]
+			list.append(Transform3D(Basis(Vector3.UP, i * 1.7), t.origin - origin + Vector3(0.3, 0.02, 0.2)))
+		if list.is_empty():
+			continue
+		var mi := Flora.multimesh(Flora.flowers(kinds[absi(key.x * 7 + key.y * 13) % 3]), list)
+		mi.position = origin
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 36.0
 		add_child(mi)

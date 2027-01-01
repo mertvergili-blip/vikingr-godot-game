@@ -3,9 +3,12 @@ uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D dirt_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D rock_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D sand_tex : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D grass_n : hint_normal, filter_linear_mipmap;
+uniform sampler2D dirt_n : hint_normal, filter_linear_mipmap;
 uniform sampler2D rock_n : hint_normal, filter_linear_mipmap;
 uniform sampler2D noise_tex : filter_linear_mipmap;
 uniform sampler2D path_tex : filter_linear, repeat_disable;
+uniform bool bumps = true;
 uniform float path_extent = 64.0;
 global uniform float wetness;
 varying vec3 wpos;
@@ -42,6 +45,13 @@ void fragment() {
 	float puddle = wetness * smoothstep(0.96, 0.995, wnrm.y) * smoothstep(0.42, 0.62, n2.b + path * 0.22);
 	float wet = max(1.0 - smoothstep(0.02, 0.3, wpos.y), max(wetness * 0.45, puddle));
 	ALBEDO = c * mix(1.0, 0.5, wet);
+	// Small bumps, fading out before they turn to noise in the distance.
+	if (bumps) {
+	vec2 bump = mix(texture(grass_n, uv * 0.33).xy, texture(dirt_n, uv * 0.28).xy, max(path, beach)) * 2.0 - 1.0;
+	bump = mix(bump, texture(rock_n, uv * 0.12).xy * 2.0 - 1.0, steep);
+	bump *= (1.0 - smoothstep(18.0, 60.0, length(wpos - CAMERA_POSITION_WORLD))) * (1.0 - puddle) * 0.75;
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wnrm + vec3(bump.x, 0.0, -bump.y)), 0.0)).xyz);
+	}
 	ROUGHNESS = mix(0.95, mix(0.35, 0.08, puddle), wet);
 	SPECULAR = mix(0.15, 0.5, wet);
 }

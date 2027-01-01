@@ -9,11 +9,22 @@ uniform float swell = 0.0;
 varying vec3 wpos;
 varying float depth_m;
 
+// Three crossing waves; returns height and the slope along x and z.
+vec3 wave(vec2 p, float t) {
+	vec2 da = vec2(0.42, 0.20);
+	vec2 db = vec2(-0.18, 0.55);
+	vec2 dc = vec2(0.75, 0.62);
+	float a = dot(p, da) + t * 1.15;
+	float b = dot(p, db) + t * 1.45;
+	float c = dot(p, dc) + t * 1.9;
+	return vec3(sin(a), cos(a) * da) * 0.085 + vec3(sin(b), cos(b) * db) * 0.07 + vec3(sin(c), cos(c) * dc) * 0.035;
+}
+
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	depth_m = COLOR.r * 8.0;
 	float a = smoothstep(0.3, 2.5, depth_m);
-	VERTEX.y += a * (sin(wpos.x * 0.35 + TIME * 0.9) * 0.05 + sin(wpos.z * 0.5 - TIME * 1.1 + wpos.x * 0.2) * 0.05);
+	VERTEX.y += a * wave(wpos.xz, TIME).x;
 	VERTEX.y += swell * (sin(wpos.z * 0.16 + TIME * 1.1) * 0.6 + sin(wpos.x * 0.11 + wpos.z * 0.05 + TIME * 0.8) * 0.45);
 }
 
@@ -22,17 +33,18 @@ void fragment() {
 	vec3 b = texture(normal_tex, wpos.zx * 0.031 - vec2(0.011, 0.006) * TIME).xyz * 2.0 - 1.0;
 	float far = clamp(length(wpos - CAMERA_POSITION_WORLD) / 160.0, 0.0, 1.0);
 	vec2 s = (a.xy + b.xy) * mix(0.16, 0.05, far);
-	vec3 n = normalize(vec3(s.x, 1.0, s.y));
+	vec2 slope = wave(wpos.xz, TIME).yz * smoothstep(0.3, 2.5, depth_m) * (1.0 - far * 0.6);
+	vec3 n = normalize(vec3(s.x - slope.x * 1.6, 1.0, s.y - slope.y * 1.6));
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wpos);
 	float fres = 0.03 + 0.97 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
 	float nz = texture(noise_tex, wpos.xz * 0.16 + TIME * 0.015).g;
 	float lap = sin(depth_m * 7.0 - TIME * 1.3 + nz * 5.0) * 0.5 + 0.5;
 	float foam = (1.0 - smoothstep(0.02, 0.85, depth_m)) * smoothstep(0.45, 0.75, nz + lap * 0.3);
 	vec3 c = mix(shallow, deep, smoothstep(0.1, 3.5, depth_m));
-	c = mix(c, sky_color, clamp(fres, 0.0, 0.62));
+	c = mix(c, sky_color, clamp(fres, 0.0, 0.3));
 	ALBEDO = mix(c, vec3(0.9), foam * 0.75);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ROUGHNESS = mix(0.14, 0.7, foam);
-	SPECULAR = 0.5;
+	SPECULAR = 0.3;
 	ALPHA = clamp(mix(0.35, 0.96, smoothstep(0.0, 1.8, depth_m)) + fres * 0.5 + foam, 0.0, 1.0);
 }

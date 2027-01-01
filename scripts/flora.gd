@@ -124,6 +124,54 @@ static func tuft(file: String, size: float, tint: Color, sway := 0.1) -> ArrayMe
 	return _meshes[key]
 
 
+## A loose clump of small meadow flowers.
+static func flowers(petal: Color) -> ArrayMesh:
+	var key := "flowers%s" % petal
+	if _meshes.has(key):
+		return _meshes[key]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = petal.to_rgba32()
+	var kit := MeshKit.new()
+	var stem := Mats.flat(Color(0.20, 0.30, 0.10))
+	var bloom := Mats.flat(petal, 0.8)
+	var heart := Mats.flat(Color(0.85, 0.62, 0.15), 0.8)
+	for i in 7:
+		var at := Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))
+		var top := at + Vector3(rng.randf_range(-0.05, 0.05), rng.randf_range(0.16, 0.34), rng.randf_range(-0.05, 0.05))
+		kit.tube(stem, [at, top], [0.006, 0.004], 3)
+		for k in 5:
+			var a := TAU * k / 5.0
+			var out := Vector3(cos(a), 0.35, sin(a)) * 0.042
+			var side := Vector3(-sin(a), 0, cos(a)) * 0.019
+			kit.quad(bloom, [top, top + out * 0.6 - side, top + out, top + out * 0.6 + side], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], Color.WHITE, Vector3.UP)
+		kit.tube(heart, [top, top + Vector3.UP * 0.014], [0.014, 0.004], 5)
+	_meshes[key] = kit.commit()
+	return _meshes[key]
+
+
+## One gull, wings spread along x; the shader makes it fly.
+static func gull() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tris := [
+		[Vector3(0, 0, -0.34), Vector3(0.09, 0.03, 0.05), Vector3(0, 0, 0.42)], [Vector3(0, 0, -0.34), Vector3(0, 0, 0.42), Vector3(-0.09, 0.03, 0.05)],
+		[Vector3(0.05, 0.02, -0.16), Vector3(0.55, 0.05, -0.12), Vector3(0.05, 0.02, 0.14)], [Vector3(0.55, 0.05, -0.12), Vector3(0.5, 0.04, 0.08), Vector3(0.05, 0.02, 0.14)],
+		[Vector3(0.55, 0.05, -0.12), Vector3(1.1, 0.0, 0.12), Vector3(0.5, 0.04, 0.08)],
+	]
+	for t: Array in tris.duplicate():
+		if t[1].x > 0.1:
+			tris.append(t.map(func(v: Vector3) -> Vector3: return Vector3(-v.x, v.y, v.z)))
+	for t: Array in tris:
+		for v: Vector3 in t:
+			st.set_normal(Vector3.UP)
+			st.set_color(Color(0.16, 0.17, 0.19) if absf(v.x) > 0.9 else Color(0.86, 0.88, 0.9))
+			st.add_vertex(v)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/gull.gdshader")
+	st.set_material(m)
+	return st.commit()
+
+
 static func multimesh(mesh: Mesh, xforms: Array) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
