@@ -247,6 +247,10 @@ func _chase() -> Vector3:
 				state = State.POST
 			return Vector3.ZERO
 	var to := _flat(_target)
+	# At most two strike the hero at once; the rest circle.
+	if not _target is Fighter and to.length() < 3.4 and _crowded():
+		_face(to, get_physics_process_delta_time())
+		return to.normalized().rotated(Vector3.UP, 1.5 if get_index() % 2 == 0 else -1.5) * 1.2
 	_face(to, get_physics_process_delta_time())
 	if furious and _cool <= 0.0 and to.length() > 3.2 and to.length() < 7.5:
 		_lunge = true
@@ -301,6 +305,14 @@ func _swing(delta: float) -> void:
 		state = State.CHASE
 		_lunge = false
 		_cool = randf_range(0.3, 0.9) if furious else randf_range(0.7, 1.7)
+
+
+func _crowded() -> bool:
+	var busy := 0
+	for f: Fighter in get_tree().get_nodes_in_group(side):
+		if f != self and f.state == State.SWING and f._target == _target:
+			busy += 1
+	return busy >= 2
 
 
 func reel(time: float) -> void:
