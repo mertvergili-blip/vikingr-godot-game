@@ -1,16 +1,63 @@
 class_name CharacterRig
 extends Node3D
 
-## The shared humanoid model: dresses it and cross-fades animations.
+## The shared humanoid: dresses it, cross-fades clips, then lives on top of
+## them every frame. Feet find the ground and stay where they land, knees take
+## jumps, the body tips into turns and folds under blows, the head looks at
+## people, eyes blink, and cape and hair trail behind.
+
+signal stepped(at: Vector3, left: bool)
 
 const SCENE: PackedScene = preload("res://assets/characters/UAL1_Standard.glb")
+## How fast the planted foot really travels in each clip, in m/s at speed 1.
+const PACE := {"Walk": 0.92, "Jog_Fwd": 5.88, "Sprint": 9.0, "Crouch_Fwd": 0.75}
+## Clips whose feet belong on the ground.
+const STANDING := ["Idle", "Idle_Talking", "Walk", "Jog_Fwd", "Sprint", "Crouch_Idle", "Crouch_Fwd", "Sword_Idle", "Sword_Attack", "Jump_Land", "Hit_Chest", "Hit_Head", "Interact", "Punch_Cross"]
+const NEAR := 15.0
+const ANKLE := 0.103
+const LEGS := [["thigh_l", "calf_l", "foot_l", "ball_l"], ["thigh_r", "calf_r", "foot_r", "ball_r"]]
 
 var anim: AnimationPlayer
 var _skeleton: Skeleton3D
+var _model: Node3D
+var _skin: MeshInstance3D
 var _current := ""
 ## 0..1: how far the shield arm is raised, on top of any clip.
 var guard := 0.0
 var _guard_pose: Dictionary = {}
+## Off while jumping, swimming or lying down.
+var grounded := true
+## World point to look at; infinite means straight ahead.
+var gaze := Vector3.INF
+var talking := false
+var smile := 0.0
+
+var _bones: Dictionary = {}
+var _legs: Array = []
+var _warp := 1.0
+var _warp_to := 1.0
+var _last := Vector3.INF
+var _last_yaw := 0.0
+var _vel := Vector3.ZERO
+var _spin := 0.0
+var _push := 0.0
+var _lean := Vector2.ZERO
+var _trail := Vector3.ZERO
+var _trail_v := Vector3.ZERO
+var _dip := 0.0
+var _dip_v := 0.0
+var _jolt := Vector2.ZERO
+var _jolt_v := Vector2.ZERO
+var _look := Vector2.ZERO
+var _blink := randf_range(1.0, 5.0)
+var _time := randf() * 50.0
+var _near := false
+var _dt := 0.016
+var _drop := 0.0
+var _clean: Dictionary = {}
+var _mine: Dictionary = {}
+var _hip_clean := Vector3.ZERO
+var _hip_mine := Vector3.INF
 
 
 func setup(outfit: Dictionary) -> void:
@@ -19,30 +66,299 @@ func setup(outfit: Dictionary) -> void:
 		c.queue_free()
 	_current = ""
 	_guard_pose.clear()
-	var model := SCENE.instantiate()
+	_model = SCENE.instantiate()
 	# The model faces +Z; gameplay code moves characters along -Z.
-	model.rotation.y = PI
-	add_child(model)
-	Outfit.apply(model, outfit)
-	anim = model.find_children("*", "AnimationPlayer", true, false)[0]
-	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
+	_model.rotation.y = PI
+	add_child(_model)
+	_skin = Outfit.apply(_model, outfit)
+	anim = _model.find_children("*", "AnimationPlayer", true, false)[0]
+	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0]
 	anim.playback_default_blend_time = 0.2
+	for b: String in ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"]:
+		_bones[b] = _skeleton.find_bone(b)
+	_legs.clear()
+	for l: Array in LEGS:
+		_legs.append({"thigh": _skeleton.find_bone(l[0]), "calf": _skeleton.find_bone(l[1]), "foot": _skeleton.find_bone(l[2]), "ball": _skeleton.find_bone(l[3]),
+			"down": true, "held": false, "lock": Vector3.ZERO, "slip": Vector3.ZERO, "lift": 0.0, "tilt": Vector3.UP})
+	_clean.clear()
+	for b: String in ["spine_01", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]:
+		var i := _skeleton.find_bone(b)
+		_clean[i] = _skeleton.get_bone_pose_rotation(i)
+		_mine[i] = _clean[i]
+	_hip_clean = _skeleton.get_bone_pose_position(_bones["pelvis"])
+	_hip_mine = _hip_clean
+	anim.mixer_applied.connect(_pose)
+	# Never seen in the arms-out rest pose, not even for a frame.
+	play("Idle")
+	anim.advance(0.0)
 
 
 ## Clip names have no "_Loop" suffix: Godot's importer strips it.
 func play(clip: String, speed := 1.0) -> void:
 	anim.speed_scale = speed
+	_warp_to = 1.0
 	if _current == clip and anim.is_playing():
 		return
-	_current = clip
 	anim.play(clip)
+	_current = clip
+
+
+## Plays a walking clip so its steps match `speed` over the ground: partly by
+## quicker steps, partly by longer ones.
+func travel(clip: String, speed: float) -> void:
+	var ratio: float = speed / (PACE[clip] * maxf(scale.z, 0.1))
+	var rate := clampf(sqrt(ratio), 0.6, 1.5)
+	play(clip, rate)
+	_warp_to = clampf(ratio / rate, 0.5, 1.45)
 
 
 func replay(clip: String, speed := 1.0) -> void:
 	_current = clip
+	_warp_to = 1.0
 	anim.speed_scale = speed
 	anim.stop(true)
 	anim.play(clip)
+
+
+## Bends the knees by about `depth` metres for a moment: before a jump, or to
+## take a landing.
+func press(depth: float) -> void:
+	_dip_v += depth * 38.0
+
+
+## A blow from `from` (world direction it travels in) folds the body.
+func jolt(along: Vector3, force: float) -> void:
+	var d := (global_basis.orthonormalized().inverse() * along).normalized()
+	_jolt_v += Vector2(-d.z, d.x) * force * 11.0
+
+
+func _process(delta: float) -> void:
+	if _skin == null or not is_visible_in_tree():
+		return
+	_dt = clampf(delta, 0.001, 0.05)
+	_time += delta
+	var cam := get_viewport().get_camera_3d()
+	_near = cam != null and cam.global_position.distance_to(global_position) < NEAR
+	var here := global_position
+	var yaw := global_rotation.y
+	if not _last.is_finite() or here.distance_to(_last) > 2.0:
+		# Just placed somewhere else: nothing trails across the map.
+		_last = here
+		_last_yaw = yaw
+		_vel = Vector3.ZERO
+		for l: Dictionary in _legs:
+			l.held = false
+			l.slip = Vector3.ZERO
+	var now := (here - _last) / maxf(delta, 0.001)
+	var spin := angle_difference(_last_yaw, yaw) / maxf(delta, 0.001)
+	_last = here
+	_last_yaw = yaw
+	if not _near:
+		return
+	var before := _vel
+	_vel = _vel.lerp(now, 1.0 - exp(-12.0 * _dt))
+	_spin = lerpf(_spin, clampf(spin, -8.0, 8.0), 1.0 - exp(-9.0 * _dt))
+	var ahead := -global_basis.z.normalized()
+	_push = lerpf(_push, (_vel - before).dot(ahead) / _dt, 1.0 - exp(-7.0 * _dt))
+	var on := grounded and _current in STANDING
+	var want := Vector2(clampf(_push * 0.011, -0.13, 0.13), clampf(_vel.length() * _spin * 0.014, -0.24, 0.24)) if on else Vector2.ZERO
+	_lean = _lean.lerp(want, 1.0 - exp(-9.0 * _dt))
+	_model.basis = Basis(Vector3.BACK, _lean.y) * Basis(Vector3.RIGHT, -_lean.x) * Basis(Vector3.UP, PI)
+	_warp = lerpf(_warp, _warp_to, 1.0 - exp(-8.0 * _dt))
+	# Springs, in two steps so a slow phone stays stable.
+	for k in 2:
+		var h := _dt * 0.5
+		_dip_v += (-196.0 * _dip - 26.0 * _dip_v) * h
+		_dip += _dip_v * h
+		_jolt_v += (-150.0 * _jolt - 16.0 * _jolt_v) * h
+		_jolt += _jolt_v * h
+		var drag := (-_vel * 0.058).limit_length(0.42)
+		drag.y = clampf(-_vel.y * 0.05, -0.05, 0.30)
+		_trail_v += ((drag - _trail) * 46.0 - _trail_v * 7.5) * h
+		_trail += _trail_v * h
+	_face()
+	var local := _skin.global_basis.orthonormalized().inverse() * _trail
+	# Cloth cannot blow through the back.
+	local.z = minf(local.z, 0.03)
+	for i in range(1, _skin.get_surface_override_material_count()):
+		(_skin.get_surface_override_material(i) as ShaderMaterial).set_shader_parameter("pull", local)
+
+
+func _face() -> void:
+	_blink -= _dt
+	if _blink < -0.16:
+		_blink = 0.12 if randf() < 0.15 else randf_range(2.2, 6.0)
+	var m: ShaderMaterial = _skin.get_surface_override_material(0)
+	m.set_shader_parameter("blink", sin(clampf(-_blink / 0.16, 0.0, 1.0) * PI))
+	m.set_shader_parameter("talk", clampf(sin(_time * 13.0) * 0.5 + sin(_time * 21.0 + 1.0) * 0.45 + 0.25, 0.0, 1.0) if talking else 0.0)
+	m.set_shader_parameter("smile", smile)
+
+
+# --- on top of the clip ------------------------------------------------------
+
+func _pose() -> void:
+	_undo()
+	_adjust()
+	for i: int in _clean:
+		_mine[i] = _skeleton.get_bone_pose_rotation(i)
+	_hip_mine = _skeleton.get_bone_pose_position(_bones["pelvis"])
+
+
+## Clips leave out bones they never move, and what was added to those last
+## frame would pile up. Put back every pose the clip did not rewrite itself.
+func _undo() -> void:
+	for i: int in _clean:
+		var now := _skeleton.get_bone_pose_rotation(i)
+		if now == _mine[i]:
+			_skeleton.set_bone_pose_rotation(i, _clean[i])
+		else:
+			_clean[i] = now
+	var hip := _skeleton.get_bone_pose_position(_bones["pelvis"])
+	if hip == _hip_mine:
+		_skeleton.set_bone_pose_position(_bones["pelvis"], _hip_clean)
+	else:
+		_hip_clean = hip
+
+
+func _adjust() -> void:
+	if guard > 0.01:
+		for i: int in _guard_pose:
+			_skeleton.set_bone_pose_rotation(i, _skeleton.get_bone_pose_rotation(i).slerp(_guard_pose[i], guard))
+	if not _near:
+		return
+	var bend := _jolt.x + maxf(_dip, 0.0) * 1.5
+	if absf(bend) > 0.004 or absf(_jolt.y) > 0.004 or absf(_lean.y) > 0.004:
+		# The chest stays more upright than the hips in a turn.
+		var q := Quaternion(Vector3.RIGHT, bend * 0.5) * Quaternion(Vector3.BACK, -_jolt.y * 0.5 - _lean.y * 0.25)
+		_turn_bone(_bones["spine_01"], q)
+		_turn_bone(_bones["spine_03"], q)
+	_look_around()
+	if grounded and _current in STANDING:
+		_plant()
+	else:
+		_drop = 0.0
+		for l: Dictionary in _legs:
+			l.held = false
+			l.slip = Vector3.ZERO
+			l.lift = 0.0
+			l.down = false
+
+
+## Turns one bone by a rotation given in the model's own space.
+func _turn_bone(i: int, q: Quaternion) -> void:
+	var up := _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(i)).basis.get_rotation_quaternion()
+	var mine := _skeleton.get_bone_global_pose(i).basis.get_rotation_quaternion()
+	_skeleton.set_bone_pose_rotation(i, (up.inverse() * q * mine).normalized())
+
+
+func _look_around() -> void:
+	var want := Vector2.ZERO
+	if gaze.is_finite():
+		var d: Vector3 = _skeleton.global_transform.affine_inverse() * gaze - _skeleton.get_bone_global_pose(_bones["Head"]).origin - Vector3(0, 0.12, 0)
+		var yaw := atan2(d.x, d.z)
+		if absf(yaw) < 1.75:
+			want = Vector2(clampf(yaw, -1.05, 1.05), clampf(-atan2(d.y, Vector2(d.x, d.z).length()), -0.45, 0.5))
+			# Only add what the clip is missing: some bow or turn the head.
+			var i: int = _bones["Head"]
+			var f := _skeleton.get_bone_global_pose(i).basis * _skeleton.get_bone_global_rest(i).basis.inverse() * Vector3(0, 0, 1)
+			want -= Vector2(atan2(f.x, f.z), -atan2(f.y, Vector2(f.x, f.z).length())) * 0.85
+	_look = _look.lerp(want, 1.0 - exp(-5.0 * _dt))
+	if _look.length() < 0.01:
+		return
+	_turn_bone(_bones["neck_01"], Quaternion(Vector3.UP, _look.x * 0.45) * Quaternion(Vector3.RIGHT, _look.y * 0.4))
+	_turn_bone(_bones["Head"], Quaternion(Vector3.UP, _look.x * 0.55) * Quaternion(Vector3.RIGHT, _look.y * 0.6))
+
+
+## Feet reach for the real ground and stay where they landed.
+func _plant() -> void:
+	var world := _skeleton.global_transform
+	var inside := world.affine_inverse()
+	var size := world.basis.get_scale().y
+	var base := global_position.y
+	var space := get_world_3d().direct_space_state
+	var body := get_parent() as CollisionObject3D
+	var goals: Array = []
+	var lowest := 0.0
+	for l: Dictionary in _legs:
+		var hip := _skeleton.get_bone_global_pose(l.thigh).origin
+		var foot := _skeleton.get_bone_global_pose(l.foot).origin
+		var ball := _skeleton.get_bone_global_pose(l.ball).origin
+		# Longer or shorter steps for the speed.
+		foot.z = hip.z + (foot.z - hip.z) * _warp
+		var at := world * foot
+		var tip := (ball.y - 0.015) * size
+		var was: bool = l.down
+		l.down = tip < (0.07 if was else 0.035)
+		if l.down and not was:
+			var left: bool = l == _legs[0]
+			stepped.emit(at + l.slip, left)
+			if Tracks.current:
+				Tracks.current.step(at + l.slip, global_rotation.y, left, _vel.length(), scale.z)
+		# Hold the spot while the sole is down.
+		if l.down and tip < 0.045:
+			if not l.held:
+				l.held = true
+				l.lock = at + l.slip
+			var off: Vector3 = (l.lock - at) * Vector3(1, 0, 1)
+			if off.length() > 0.20:
+				l.held = false
+			else:
+				l.slip = off
+		else:
+			l.held = false
+		if not l.held:
+			l.slip *= exp(-11.0 * _dt)
+		at += l.slip
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x, base + 0.55, at.z), Vector3(at.x, base - 0.45, at.z), 1)
+		if body:
+			ray.exclude = [body.get_rid()]
+		var hit := space.intersect_ray(ray)
+		var rise := 0.0
+		var up := Vector3.UP
+		if hit and hit.normal.y > 0.6:
+			rise = clampf(hit.position.y - base, -0.34, 0.34)
+			up = hit.normal
+		var ease := 1.0 - exp(-16.0 * _dt)
+		l.lift = lerpf(l.lift, rise, ease)
+		l.tilt = (l.tilt as Vector3).lerp(up, ease).normalized()
+		at.y += l.lift
+		lowest = minf(lowest, l.lift)
+		goals.append([inside * at, clampf(1.0 - tip / 0.25, 0.0, 1.0)])
+	# The hips sink so the lower foot can reach, and to take a landing.
+	_drop = lerpf(_drop, lowest * 0.9, 1.0 - exp(-12.0 * _dt))
+	var down := clampf(-_drop + _dip, -0.03, 0.42) / size + absf(_warp - 1.0) * 0.035
+	if absf(down) > 0.002:
+		var i: int = _bones["pelvis"]
+		var g := _skeleton.get_bone_global_pose(i).origin - Vector3(0, down, 0)
+		_skeleton.set_bone_pose_position(i, _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(i)).affine_inverse() * g)
+	for k in 2:
+		_reach(_legs[k], goals[k][0], (inside.basis * _legs[k].tilt).normalized(), goals[k][1])
+
+
+## Two-bone reach: hip and knee turn until the ankle is at `goal`.
+func _reach(l: Dictionary, goal: Vector3, up: Vector3, flat: float) -> void:
+	var sole := _skeleton.get_bone_global_pose(l.foot).basis.get_rotation_quaternion()
+	var h := _skeleton.get_bone_global_pose(l.thigh).origin
+	var k := _skeleton.get_bone_global_pose(l.calf).origin
+	var a := _skeleton.get_bone_global_pose(l.foot).origin
+	var upper := h.distance_to(k)
+	var lower := k.distance_to(a)
+	var to := goal - h
+	var far := clampf(to.length(), absf(upper - lower) + 0.02, (upper + lower) * 0.998)
+	to = to.normalized()
+	# Knees bend the way they already do, or forward when straight.
+	var knee := (k - h) - to * (k - h).dot(to)
+	knee = (knee.normalized() * clampf(knee.length() / 0.05, 0.0, 1.0) + Vector3(0, 0, 0.25)).normalized()
+	knee = (knee - to * knee.dot(to)).normalized()
+	var c := clampf((upper * upper + far * far - lower * lower) / (2.0 * upper * far), -1.0, 1.0)
+	var joint := h + to * upper * c + knee * upper * sqrt(1.0 - c * c)
+	_turn_bone(l.thigh, Quaternion((k - h).normalized(), (joint - h).normalized()))
+	var k2 := _skeleton.get_bone_global_pose(l.calf).origin
+	var a2 := _skeleton.get_bone_global_pose(l.foot).origin
+	_turn_bone(l.calf, Quaternion((a2 - k2).normalized(), (h + to * far - k2).normalized()))
+	var parent := _skeleton.get_bone_global_pose(l.calf).basis.get_rotation_quaternion()
+	var tilt := Quaternion(Vector3.UP, up) if up.y < 0.9999 else Quaternion.IDENTITY
+	_skeleton.set_bone_pose_rotation(l.foot, (parent.inverse() * Quaternion.IDENTITY.slerp(tilt, flat) * sole).normalized())
 
 
 func hold(bone: String, item: Node3D) -> void:
@@ -65,25 +381,44 @@ func hold_shield(item: Node3D) -> void:
 		_guard_pose[i] = _skeleton.get_bone_pose_rotation(i)
 	var arm := _skeleton.get_bone_global_pose(_skeleton.find_bone("lowerarm_l"))
 	var hand := _skeleton.get_bone_global_pose(_skeleton.find_bone("hand_l"))
-	var want := Transform3D(Basis(Vector3.UP, 0.25), arm.origin.lerp(hand.origin, 0.7) + Vector3(-0.02, 0.0, 0.09))
+	var want := Transform3D(Basis(Vector3.UP, 0.25), arm.origin.lerp(hand.origin, 0.7) + Vector3(-0.02, 0.0, 0.235))
 	item.transform = arm.affine_inverse() * want
-	anim.mixer_applied.connect(_raise_guard)
 	anim.stop()
-
-
-func _raise_guard() -> void:
-	if guard <= 0.01:
-		return
-	for i: int in _guard_pose:
-		_skeleton.set_bone_pose_rotation(i, _skeleton.get_bone_pose_rotation(i).slerp(_guard_pose[i], guard))
 
 
 static func make_shield(color: Color) -> Node3D:
 	var kit := MeshKit.new()
-	Structures.shield(kit, Transform3D(), color, 0.36)
-	# Back side, seen by whoever carries it.
-	Structures.shield(kit, Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO), Color(0.8, 0.7, 0.6), 0.355)
+	const R := 0.36
+	var iron := Mats.flat(Color(0.42, 0.42, 0.44), 0.42, 0.75)
+	var field := Mats.textured("planks", color)
+	var back := Mats.textured("planks", Color(0.85, 0.72, 0.58))
+	var art := _serpents()
+	var half := Vector2(0.5, 0.5)
+	for i in 28:
+		var a := TAU * i / 28
+		var b := TAU * (i + 1) / 28
+		var p := Vector2(cos(a), sin(a))
+		var q := Vector2(cos(b), sin(b))
+		for l: Array in [[field, 0.016, 0.0, 1.6], [art, 0.0185, 0.0, 1.0]]:
+			# Slightly domed, painted face forward.
+			kit.quad(l[0], [Vector3(0, 0, l[1] + 0.035), Vector3(q.x * R, q.y * R, l[1]), Vector3(p.x * R, p.y * R, l[1]), Vector3(0, 0, l[1] + 0.035)], [half, half + q * Vector2(0.5, -0.5) * l[3], half + p * Vector2(0.5, -0.5) * l[3], half], Color.WHITE, Vector3.BACK)
+		kit.quad(back, [Vector3.ZERO, Vector3(p.x * R, p.y * R, 0), Vector3(q.x * R, q.y * R, 0), Vector3.ZERO], [half, half + p * 0.8, half + q * 0.8, half], Color.WHITE, Vector3.FORWARD)
+		kit.beam(iron, Vector3(p.x * R, p.y * R, 0.01), Vector3(q.x * R, q.y * R, 0.01), 0.030)
+	kit.tube(iron, [Vector3(0, 0, 0.046), Vector3(0, 0, 0.056), Vector3(0, 0, 0.060), Vector3(0, 0, 0.085), Vector3(0, 0, 0.105), Vector3(0, 0, 0.114)], [0.098, 0.096, 0.074, 0.066, 0.040, 0.004], 18)
+	kit.beam(Mats.flat(Color(0.2, 0.12, 0.08)), Vector3(0, -0.3, -0.02), Vector3(0, 0.3, -0.02), 0.035)
 	return Mats.instance(kit.commit())
+
+
+static func _serpents() -> StandardMaterial3D:
+	if not Mats._cache.has("serpents"):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = Mats.tex("serpents.png")
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.4
+		m.roughness = 0.8
+		m.metallic_specular = 0.3
+		Mats._cache["serpents"] = m
+	return Mats._cache["serpents"]
 
 
 static func make_sword() -> Node3D:

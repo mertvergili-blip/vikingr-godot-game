@@ -60,6 +60,8 @@ func _dress() -> void:
 	if Folk.PEOPLE.has(who):
 		look["hair"] = Folk.greyed(outfit["hair"], Folk.age(who))
 		tall = Folk.growth(Folk.age(who))
+		look["years"] = Folk.age(who) / 5 * 5
+		look["child"] = Folk.age(who) < 16
 		if Folk.PEOPLE[who]["age"] < 18 and Folk.age(who) >= 19:
 			look["beard"] = 0.5
 	_rig.setup(look)
@@ -78,6 +80,7 @@ func _pick_target() -> void:
 
 func _process(delta: float) -> void:
 	position.y = _terrain.get_height(position.x, position.z)
+	_notice_hero()
 	if watching.is_finite():
 		_turn(watching - Vector2(position.x, position.z), delta)
 		_rig.play("Idle")
@@ -105,7 +108,7 @@ func _process(delta: float) -> void:
 	elif to_target.length() > 0.2:
 		var d := _stride(_target, walk_speed * delta)
 		_turn(d, delta)
-		_rig.play("Walk", walk_speed / 1.25)
+		_rig.travel("Walk", walk_speed)
 	else:
 		_rest = randf_range(3.0, 9.0)
 
@@ -130,6 +133,15 @@ func _stride(to: Vector2, step: float) -> Vector2:
 	return d
 
 
+## Eyes follow the hero nearby; friends smile.
+func _notice_hero() -> void:
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	var near: bool = hero != null and hero.global_position.distance_to(global_position) < 4.5
+	_rig.gaze = hero.global_position + Vector3.UP * 1.62 if near else Vector3.INF
+	_rig.talking = _talking
+	_rig.smile = clampf(Folk.bond(String(name)) / 40.0, -0.4, 0.8) if near and Folk.PEOPLE.has(String(name)) else 0.0
+
+
 static func evening() -> bool:
 	return GameClock.time_of_day > 0.77 and GameClock.time_of_day < 0.96
 
@@ -139,7 +151,7 @@ func _go_sit(delta: float) -> void:
 	if to.length() > 0.12:
 		var d := _stride(Vector2(seat.x, seat.y), minf(walk_speed * 1.3 * delta, to.length()))
 		_turn(d, delta)
-		_rig.play("Walk", 1.3)
+		_rig.travel("Walk", walk_speed * 1.3)
 		return
 	rotation.y = lerp_angle(rotation.y, seat.z, 1.0 - exp(-5.0 * delta))
 	_rig.play("Sitting_Talking" if fmod(Time.get_ticks_msec() * 0.001 + seat.x * 3.0, 11.0) < 5.0 else "Sitting_Idle")

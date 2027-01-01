@@ -6,7 +6,7 @@ extends Node3D
 ## day and night zones as (x, z, radius).
 const NEW := {
 	"Torstein": {"title": "Yaşlı balıkçı", "day": Vector3(-1.8, 17.5, 1.3), "night": Vector3(-4.2, 2.6, 0.6), "build": Vector3(0.95, 0.96, 0.95), "speed": 0.9,
-		"outfit": {"tunic": Color(0.25, 0.30, 0.33), "trim": Color(0.5, 0.47, 0.4), "hair": Color(0.74, 0.73, 0.70), "beard": 1.6, "hood": true},
+		"outfit": {"tunic": Color(0.25, 0.30, 0.33), "trim": Color(0.5, 0.47, 0.4), "hair": Color(0.74, 0.73, 0.70), "beard": 1.6, "braid": true, "hood": true},
 		"lines": ["Deniz kimseye ait değil. Biz ona aitiz.", "Kış uzarsa gökyüzüne değil ambara bak."]},
 	"Ragnhild": {"title": "Dokumacı", "day": Vector3(-7.6, -11.6, 1.0), "night": Vector3(-9.0, -12.2, 0.7), "build": Vector3(0.87, 0.94, 0.89), "speed": 1.2,
 		"outfit": {"tunic": Color(0.40, 0.20, 0.26), "trim": Color(0.78, 0.70, 0.55), "hair": Color(0.34, 0.20, 0.11), "beard": 0.0, "long_hair": true, "apron": true},
@@ -15,7 +15,7 @@ const NEW := {
 		"outfit": {"tunic": Color(0.50, 0.38, 0.16), "trim": Color(0.3, 0.2, 0.1), "hair": Color(0.60, 0.40, 0.18), "beard": 0.0},
 		"lines": ["Bil bakalım arkamda ne saklıyorum!", "Sence ben kaç kışta reis olurum?"]},
 	"Gunnar": {"title": "Avcı", "day": Vector3(20.0, -16.5, 2.2), "night": Vector3(18.6, 1.6, 0.6), "build": Vector3(1.0, 1.02, 1.0), "speed": 1.4,
-		"outfit": {"tunic": Color(0.20, 0.25, 0.15), "trim": Color(0.35, 0.28, 0.18), "hair": Color(0.28, 0.16, 0.08), "beard": 0.9, "fur": true, "cape": Color(0.24, 0.19, 0.13)},
+		"outfit": {"tunic": Color(0.20, 0.25, 0.15), "trim": Color(0.35, 0.28, 0.18), "hair": Color(0.28, 0.16, 0.08), "beard": 0.9, "braid": true, "armor": 1, "fur": true, "cape": Color(0.24, 0.19, 0.13)},
 		"lines": ["Karda herkesin izi kalır. İyinin de kötünün de.", "Kurt aç değilse selam verir, geçer."]},
 	"Sigrid": {"title": "Çiftçi ve biracı", "day": Vector3(21.5, 7.2, 1.5), "night": Vector3(18.4, 2.9, 0.6), "build": Vector3(0.90, 0.95, 0.92), "speed": 1.2,
 		"outfit": {"tunic": Color(0.56, 0.45, 0.22), "trim": Color(0.30, 0.18, 0.10), "hair": Color(0.76, 0.58, 0.30), "beard": 0.0, "long_hair": true, "apron": true},

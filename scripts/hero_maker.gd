@@ -18,7 +18,7 @@ var _typed := false
 
 func _ready() -> void:
 	add_theme_stylebox_override("panel", UI.carved())
-	_v.add_theme_constant_override("separation", 10)
+	_v.add_theme_constant_override("separation", 6)
 	add_child(_v)
 	_v.add_child(UI.label("Sen kimsin?", 34, UI.GOLD, true))
 	_v.add_child(_full)
@@ -32,10 +32,10 @@ func _ready() -> void:
 		_typed = true
 		Hero.hero_name = t.strip_edges() if t.strip_edges() != "" else NAMES[Hero.woman][0]
 		_update())
-	_row("Adın", [_name, _button("Başka ad", _next_name)])
-	_row("Baban", [_button("Başka", _next_father)])
+	_row("Adın", [_name, _button("Başka ad", _next_name), _button("Başka baba", _next_father)])
 	_row("Bedenin", [_button("Erkek", _body.bind(false)), _button("Kadın", _body.bind(true))])
 	_row("Saçın", Hero.HAIR.map(func(c: Color) -> Control: return _swatch(c, "hair", Hero.HAIR.find(c))))
+	_row("Kesimin", ["Kısa", "Kazınmış", "Uzun"].map(func(t: String) -> Control: return _button(t, Hero.set.bind("cut", ["Kısa", "Kazınmış", "Uzun"].find(t)))))
 	_row("Giysin", Hero.CLOTH.map(func(c: Color) -> Control: return _swatch(c.lightened(0.15), "cloth", Hero.CLOTH.find(c))))
 	_v.add_child(UI.label("Baban sana en çok neyi öğretti?", 19))
 	var group := ButtonGroup.new()
@@ -49,7 +49,6 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: _lesson = i)
 		h.add_child(b)
 	_v.add_child(h)
-	_v.add_child(UI.divider(480))
 	var go := UI.button("Hikâyene başla", true)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	go.pressed.connect(func() -> void:
@@ -110,6 +109,7 @@ func _body(woman: bool) -> void:
 	if Hero.woman == woman:
 		return
 	Hero.woman = woman
+	Hero.cut = 2 if woman else 1
 	if not _typed:
 		Hero.hero_name = NAMES[woman][0]
 		_name.text = Hero.hero_name

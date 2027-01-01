@@ -108,6 +108,8 @@ func _physics_process(delta: float) -> void:
 	if state == State.DEAD:
 		return
 	_cool = maxf(_cool - delta, 0.0)
+	rig.grounded = is_on_floor()
+	rig.gaze = _target.global_position + Vector3.UP * 1.5 if state == State.CHASE and is_instance_valid(_target) else Vector3.INF
 	# Never lose anyone under the ground.
 	var floor_y: float = get_node("../../Terrain").get_height(global_position.x, global_position.z)
 	if global_position.y < floor_y - 0.6:
@@ -151,9 +153,9 @@ func _physics_process(delta: float) -> void:
 	if state in [State.POST, State.CHASE]:
 		var v := Vector2(velocity.x, velocity.z).length()
 		if v > 2.6:
-			rig.play("Jog_Fwd", v / 4.6)
+			rig.travel("Jog_Fwd", v)
 		elif v > 0.3:
-			rig.play("Walk", v / 1.4)
+			rig.travel("Walk", v)
 		else:
 			rig.play("Sword_Idle" if state == State.CHASE else "Idle")
 
@@ -359,6 +361,7 @@ func hit(amount: float, from: Node3D) -> void:
 	_mark.text = ""
 	var push := _flat(from).normalized() * -2.8
 	velocity += push
+	rig.jolt(push, 1.0 if amount > 14.0 else 0.6)
 	if health <= 0.0:
 		_die()
 		return

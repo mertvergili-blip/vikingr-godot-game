@@ -160,9 +160,9 @@ func _guard(at: Vector2, patrol: Array[Vector2], yaw := 0.0) -> Fighter:
 	g.patrol = patrol
 	g.rotation.y = yaw
 	g.sight_scale = 0.55 if _night else 1.0
-	g.outfit = {"tunic": Color(0.44, 0.36, 0.18), "trim": Color(0.30, 0.10, 0.08), "hair": Color(0.45, 0.33, 0.18), "beard": 0.0, "helmet": true, "trousers": Color(0.30, 0.28, 0.26)}
+	g.outfit = {"tunic": Color(0.44, 0.36, 0.18), "trim": Color(0.30, 0.10, 0.08), "hair": Color(0.45, 0.33, 0.18), "beard": 0.0, "helmet": true, "armor": 1, "trousers": Color(0.30, 0.28, 0.26)}
 	if chief:
-		g.outfit = {"tunic": Color(0.13, 0.12, 0.16), "trim": Color(0.66, 0.50, 0.20), "hair": Color(0.5, 0.48, 0.44), "beard": 1.2, "helmet": true, "fur": true, "trousers": Color(0.16, 0.14, 0.14)}
+		g.outfit = {"tunic": Color(0.13, 0.12, 0.16), "trim": Color(0.66, 0.50, 0.20), "hair": Color(0.5, 0.48, 0.44), "beard": 1.2, "helmet": true, "fur": true, "armor": 2, "leather": Color(0.20, 0.17, 0.17), "trousers": Color(0.16, 0.14, 0.14)}
 		g.build = Vector3(1.14, 1.1, 1.14)
 		g.health = 210.0
 		g.power = 16.0
@@ -194,7 +194,7 @@ func _people() -> void:
 		f.power = 14.0
 		f.speed = 5.2
 		f.shield_color = [Color(0.4, 0.65, 1.0), Color(0.5, 0.75, 0.5), Color(1.5, 1.05, 0.4)][i]
-		f.outfit = {"tunic": c[1], "hair": c[2], "beard": 0.0 if woman else 1.1, "long_hair": woman, "helmet": i == 0, "fur": i == 0}
+		f.outfit = {"tunic": c[1], "hair": c[2], "beard": 0.0 if woman else 1.1, "long_hair": woman, "helmet": i == 0, "fur": i == 0, "armor": 2 if i == 0 else 1, "braid": not woman}
 		f.build = Vector3(0.88, 0.95, 0.9) if woman else Vector3(1.05, 1.03, 1.05)
 		f.died.connect(_on_crew_fell)
 		add_child(f)

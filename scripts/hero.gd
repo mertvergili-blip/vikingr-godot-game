@@ -19,6 +19,8 @@ var hero_name := "Eirik"
 var father := "Halfdan"
 var woman := false
 var hair := 0
+## 0 short, 1 shaved sides tied back, 2 long.
+var cut := 1
 var cloth := 0
 
 var health := MAX_HEALTH
@@ -50,9 +52,19 @@ func full_name() -> String:
 
 func outfit() -> Dictionary:
 	var o := {"tunic": CLOTH[cloth], "trim": Color(0.62, 0.48, 0.25), "hair": Folk.greyed(HAIR[hair], Folk.hero_age()), "fur": true}
-	o["beard"] = 0.0 if woman else 0.55
-	o["long_hair"] = woman
+	o["beard"] = 0.0 if woman else 0.7
+	o["braid"] = not woman
+	o["long_hair"] = cut == 2
+	o["crest"] = cut == 1
+	o["armor"] = armor()
+	o["woman"] = woman
+	o["years"] = Folk.hero_age() / 5 * 5
 	return o
+
+
+## The father's leather jerkin from the start; mail once a warrior.
+func armor() -> int:
+	return 2 if Fame.player_fame >= Fame.threshold("Savaşçı") else 1
 
 
 func build() -> Vector3:
@@ -93,7 +105,7 @@ func reset() -> void:
 
 
 func to_data() -> Dictionary:
-	return {"name": hero_name, "father": father, "woman": woman, "hair": hair, "cloth": cloth, "health": health, "food": food,
+	return {"name": hero_name, "father": father, "woman": woman, "hair": hair, "cut": cut, "cloth": cloth, "health": health, "food": food,
 		"honor": honor, "cunning": cunning, "might": might, "shield": shield, "sword": sword, "raids": raids, "flags": flags, "saga": saga}
 
 
@@ -102,6 +114,7 @@ func from_data(d: Dictionary) -> void:
 	father = d.get("father", "Halfdan")
 	woman = d.get("woman", false)
 	hair = int(d.get("hair", 0))
+	cut = int(d.get("cut", 2 if woman else 1))
 	cloth = int(d.get("cloth", 0))
 	health = d.get("health", MAX_HEALTH)
 	food = d.get("food", 80.0)

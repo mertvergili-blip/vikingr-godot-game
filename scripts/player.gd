@@ -9,6 +9,8 @@ const SWIM := 2.3
 const ACCEL := 26.0
 const JUMP := 5.2
 const GRAVITY := 15.0
+## Crouch before leaving the ground, in seconds.
+const COIL := 0.075
 const WORLD_RADIUS := 150.0
 const SWIM_DEPTH := 1.25
 ## Feet height while swimming, so the back breaks the surface.
@@ -58,6 +60,8 @@ var _guarding := 0.0
 var _reel := 0.0
 var _fallen := false
 var _shake := 0.0
+var _coil := 0.0
+var _dodged := false
 var _limit := WORLD_RADIUS
 ## Duelling ring as (x, z, radius); nobody leaves it. Zero radius means none.
 var arena := Vector3.ZERO
@@ -86,6 +90,13 @@ func _ready() -> void:
 	_bind_mouse()
 	dress()
 	Hero.fell.connect(_fall)
+	rig.stepped.connect(_on_step)
+	var worn := [Hero.armor()]
+	Fame.player_fame_changed.connect(func(_f: int) -> void:
+		if Hero.armor() != worn[0]:
+			worn[0] = Hero.armor()
+			dress()
+			Interactable.hud(self).toast("Artık savaşçısın: zincir omuzluk senin"))
 	pivot.top_level = true
 	arm.add_excluded_object(get_rid())
 	position.y = terrain.get_height(position.x, position.z) + 0.1
@@ -327,6 +338,7 @@ func _start_roll() -> void:
 	_queued = false
 	sneaking = false
 	_rolling = ROLL_TIME
+	_dodged = false
 	stamina = maxf(stamina - 0.2, 0.0)
 	var v := Vector3(velocity.x, 0, velocity.z)
 	_roll_dir = v.normalized() if v.length() > 0.5 else -rig.global_basis.z.normalized()
@@ -374,7 +386,16 @@ func shake(amount: float) -> void:
 
 ## A blow aimed at the hero.
 func hit(amount: float, from: Node3D) -> void:
-	if _fallen or _rolling > 0.12 or not enabled:
+	if _fallen or not enabled:
+		return
+	if _rolling > 0.12:
+		# Slipped away at the last moment: time stretches, breath returns.
+		if _rolling > ROLL_TIME - 0.26 and not _dodged:
+			_dodged = true
+			stamina = minf(stamina + 0.3, 1.0)
+			_slow(0.45, 0.35)
+			Sound.play("jump", -4.0)
+			Interactable.hud(self).toast("Kıl payı!")
 		return
 	var to := (from.global_position - global_position) * Vector3(1, 0, 1)
 	if _guarding > 0.0 and to.normalized().dot(-rig.global_basis.z.normalized()) > 0.1:
@@ -393,6 +414,7 @@ func hit(amount: float, from: Node3D) -> void:
 		_swing = -1.0
 		_cancel_work()
 		rig.replay("Hit_Chest")
+		rig.jolt(-to, 1.1)
 		Sound.play_any("hit", 2, -3.0)
 		Sound.play("grunt", -6.0)
 		shake(1.0)
@@ -504,14 +526,21 @@ func _physics_process(delta: float) -> void:
 		velocity.y = (FLOAT_Y - global_position.y) * 5.0
 	else:
 		velocity.y -= GRAVITY * delta
-		if enabled and not armed and not _work and is_on_floor() and Input.is_action_just_pressed("jump"):
-			velocity.y = JUMP
-			Sound.play("jump", -8.0)
+		if enabled and not armed and not _work and is_on_floor() and _coil <= 0.0 and Input.is_action_just_pressed("jump"):
+			# Knees first, then up.
+			_coil = COIL
+			rig.press(0.16)
+		if _coil > 0.0:
+			_coil -= delta
+			if _coil <= 0.0 and is_on_floor():
+				velocity.y = JUMP
+				Sound.play("jump", -8.0)
 	var was_air := not is_on_floor()
 	var fall := velocity.y
 	move_and_slide()
 	if was_air and is_on_floor() and fall < -4.0:
 		_landed = 0.18
+		rig.press(clampf(-fall * 0.026, 0.08, 0.26))
 		Sound.play("land", -5.0)
 	_footsteps(delta)
 
@@ -539,27 +568,45 @@ func _physics_process(delta: float) -> void:
 	_animate(Vector2(get_real_velocity().x, get_real_velocity().z).length(), delta)
 
 
-## One sound per stride length travelled; planks and ground differ.
+## Strokes while swimming; on land the feet themselves make the sound.
 func _footsteps(delta: float) -> void:
 	var speed := Vector2(get_real_velocity().x, get_real_velocity().z).length()
-	if speed < 0.6 or not (is_on_floor() or _swimming):
+	if speed < 0.6 or not _swimming:
 		_stride = 0.7
 		return
 	_stride += speed * delta
-	if _swimming:
-		if _stride > 2.0:
-			_stride = 0.0
-			Sound.play_any("swim", 3, -7.0)
-	elif _stride > (1.25 if speed < JOG + 0.8 else 1.75):
+	if _stride > 2.0:
 		_stride = 0.0
-		if sneaking:
-			return
-		var on_planks: bool = global_position.y > terrain.get_height(global_position.x, global_position.z) + 0.25
-		Sound.play_any("step_wood" if on_planks else "step_grass", 4, -6.0)
+		Sound.play_any("swim", 3, -7.0)
+
+
+func _on_step(at: Vector3, _left: bool) -> void:
+	var speed := Vector2(get_real_velocity().x, get_real_velocity().z).length()
+	if speed < 0.6 or sneaking or not is_on_floor() or _rolling > 0.0:
+		return
+	var on_planks: bool = global_position.y > terrain.get_height(at.x, at.z) + 0.25
+	Sound.play_any("step_wood" if on_planks else "step_grass", 4, -6.0 if speed > 2.4 else -11.0)
+
+
+## Looks at whoever is close, or at the foe.
+func _watch_people() -> void:
+	var best := 3.6
+	rig.gaze = Vector3.INF
+	var foe := _nearest_foe(7.0) if armed else null
+	if foe:
+		rig.gaze = foe.global_position + Vector3.UP * 1.5
+		return
+	for v: Node3D in get_tree().get_nodes_in_group("villager"):
+		var d := v.global_position.distance_to(global_position)
+		if d < best:
+			best = d
+			rig.gaze = v.global_position + Vector3.UP * v.get_meta("tall", 1.6)
 
 
 func _animate(speed: float, delta: float) -> void:
 	_landed = maxf(_landed - delta, 0.0)
+	rig.grounded = is_on_floor() and not _swimming and not _fallen
+	_watch_people()
 	# The swim clips pivot at the hips instead of the feet.
 	rig.position.y = lerpf(rig.position.y, 0.84 if _swimming else 0.0, 1.0 - exp(-10.0 * delta))
 	if _work or _fallen or _swing >= 0.0 or _rolling > 0.0 or _reel > 0.0:
@@ -572,15 +619,15 @@ func _animate(speed: float, delta: float) -> void:
 		rig.play("Jump_Land", 1.5)
 	elif sneaking:
 		if speed > 0.3:
-			rig.play("Crouch_Fwd", speed / 1.5)
+			rig.travel("Crouch_Fwd", speed)
 		else:
 			rig.play("Crouch_Idle")
 	elif speed > JOG + 0.8:
-		rig.play("Sprint", speed / SPRINT)
+		rig.travel("Sprint", speed)
 	elif speed > 2.4:
-		rig.play("Jog_Fwd", speed / JOG)
+		rig.travel("Jog_Fwd", speed)
 	elif speed > 0.3:
-		rig.play("Walk", maxf(speed / 1.6, 0.6))
+		rig.travel("Walk", speed)
 	elif armed and (_guarding > 0.0 or _nearest_foe(9.0)):
 		rig.play("Sword_Idle")
 	else:
