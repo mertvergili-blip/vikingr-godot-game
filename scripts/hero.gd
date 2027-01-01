@@ -79,6 +79,10 @@ func outfit() -> Dictionary:
 	if tattoo != "":
 		o["tattoo"] = tattoo
 	o["years"] = Folk.hero_age() / 5 * 5
+	if not woman and cut == 1:
+		o["cast"] = "hero"
+		if cloth > 0:
+			o["dye"] = CLOTH[cloth]
 	return o
 
 

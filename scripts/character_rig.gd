@@ -21,6 +21,8 @@ var anim: AnimationPlayer
 var _skeleton: Skeleton3D
 var _model: Node3D
 var _skin: MeshInstance3D
+## A cloak worn over a body that came in one piece.
+var _over: MeshInstance3D
 var _current := ""
 ## 0..1: how far the shield arm is raised, on top of any clip.
 var guard := 0.0
@@ -113,7 +115,10 @@ func setup(outfit: Dictionary) -> void:
 	# The model faces +Z; gameplay code moves characters along -Z.
 	_model.rotation.y = PI
 	add_child(_model)
-	_skin = Outfit.apply(_model, outfit)
+	var who := String(outfit.get("cast", ""))
+	_skin = Cast.dress(_model, who, outfit) if Cast.has(who) else Outfit.apply(_model, outfit)
+	var worn := _model.find_children("*", "MeshInstance3D", true, false)
+	_over = worn[1] if worn.size() > 1 else null
 	_head = 1.2 if outfit.get("child", false) else 1.0
 	anim = _model.find_children("*", "AnimationPlayer", true, false)[0]
 	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0]
@@ -229,6 +234,9 @@ func _process(delta: float) -> void:
 	local.z = minf(local.z, 0.03)
 	for i in range(1, _skin.get_surface_override_material_count()):
 		(_skin.get_surface_override_material(i) as ShaderMaterial).set_shader_parameter("pull", local)
+	if _over:
+		for i in _over.get_surface_override_material_count():
+			(_over.get_surface_override_material(i) as ShaderMaterial).set_shader_parameter("pull", local)
 
 
 func _face() -> void:
@@ -900,8 +908,10 @@ static func make_toy_sword() -> Node3D:
 
 ## Father's old axe, or one of the two Björn forges.
 static func make_axe(kind := "") -> Node3D:
+	if kind == "bearded":
+		return _prop("axe_bearded")
 	if kind != "":
-		return _war_axe(kind == "broad")
+		return _war_axe(true)
 	var kit := MeshKit.new()
 	var steel := Mats.flat(Color(0.5, 0.51, 0.53), 0.35, 0.8)
 	kit.tube(Mats.textured("bark", Color(1.6, 1.3, 1.0)), [Vector3(0, -0.22, 0), Vector3(0, 0.5, 0)], [0.016, 0.018], 6)
@@ -913,6 +923,19 @@ static func make_axe(kind := "") -> Node3D:
 	kit.quad(steel, tip, uv)
 	kit.quad(steel, back, uv)
 	return Mats.instance(kit.commit())
+
+
+## A thing modelled from a picture, already the right size with the grip at 0.
+static func _prop(file: String) -> Node3D:
+	var node: Node3D = (load("res://assets/props/%s.glb" % file) as PackedScene).instantiate()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = load("res://assets/props/%s.jpg" % file)
+	mat.roughness = 0.55
+	mat.metallic = 0.15
+	mat.metallic_specular = 0.6
+	for m: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = mat
+	return node
 
 
 ## Blade outline as [x, top, bottom] from the eye to the edge. The bearded one

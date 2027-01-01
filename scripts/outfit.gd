@@ -47,7 +47,19 @@ var _rng := RandomNumberGenerator.new()
 
 
 static func apply(model: Node, options: Dictionary) -> MeshInstance3D:
-	var mi: MeshInstance3D = model.find_children("*", "MeshInstance3D", true, false)[0]
+	return _put(model.find_children("*", "MeshInstance3D", true, false)[0], options)
+
+
+## Only the cloak or the bear's hide, to go over a body from Cast.
+static func cover(mi: MeshInstance3D, options: Dictionary) -> void:
+	var o := {"over": true}
+	for k: String in ["pelt", "cape", "trim"]:
+		if options.has(k):
+			o[k] = options[k]
+	_put(mi, o)
+
+
+static func _put(mi: MeshInstance3D, options: Dictionary) -> MeshInstance3D:
 	var key := str(options) + str(Mats.plain)
 	if not _cache.has(key):
 		var o := DEFAULT.duplicate()
@@ -71,8 +83,22 @@ func _build(mi: MeshInstance3D, o: Dictionary) -> ArrayMesh:
 	_rng.seed = hash(str(o))
 	if _cells.is_empty():
 		_learn(mi.mesh)
-	var sculpt := Sculpt.of(o)
 	var mesh := ArrayMesh.new()
+	if o.has("over"):
+		if o.cape.a > 0.0:
+			_cape(o)
+			_flush(mesh, _shader("garment"))
+		if o.pelt:
+			_bearskin()
+			# The body underneath already wears a thick fur collar.
+			for i in _v.size():
+				var up := smoothstep(0.95, 1.35, _v[i].y)
+				_v[i].x *= 1.0 + 0.17 * up
+				_v[i].z = -0.03 + (_v[i].z + 0.03) * (1.0 + 0.32 * up)
+				_v[i].y += 0.025 * up
+			_flush(mesh, _shader("hair"))
+		return mesh
+	var sculpt := Sculpt.of(o)
 	_body(mi.mesh, names, o, "skin")
 	_head(sculpt, o)
 	_flush(mesh, _shader("skin"))
@@ -627,28 +653,7 @@ func _extras(s: Sculpt, o: Dictionary) -> void:
 			rows.append(row)
 		_grid(rows, false)
 	if o.cape.a > 0.0:
-		var rows: Array = []
-		var edge: Array = []
-		for r in 14:
-			var t := r / 13.0
-			var row: Array = []
-			for k in 17:
-				var u := k / 16.0 * 2.0 - 1.0
-				var top := Vector3(u * 0.215, 1.520 - absf(u) * 0.045, -0.165 + pow(absf(u), 2.4) * 0.235)
-				var low := Vector3(u * 0.36, 0.30 + 0.05 * absf(u), -0.305 + u * u * 0.13 + 0.030 * sin(u * 12.0))
-				var p := top.lerp(low, t)
-				p.z -= sin(minf(t * 4.0, 1.0) * PI) * 0.032 * (1.0 - u * u)
-				var w: Array = _near(top) if t < 0.14 else (_named([["spine_03", 1.0 - t], ["pelvis", t]]))
-				var q := [p, o.cape, w, Vector2(u * 1.1, t * 4.6), Vector2(smoothstep(0.08, 1.0, t), WOOL)]
-				if r < 13:
-					row.append(q)
-				if r >= 12:
-					edge.append([p, o.trim, w, Vector2(u * 1.3, float(r - 12)), Vector2(smoothstep(0.08, 1.0, t), BAND)])
-			if not row.is_empty():
-				rows.append(row)
-		_grid(rows, false)
-		_grid([edge.slice(0, 17), edge.slice(17, 34)], false)
-		_blob(Vector3(0.105, 1.470, 0.098), func(d: Vector3) -> Vector3: return d * Vector3(0.022, 0.022, 0.010), Color(0.80, 0.60, 0.28), _near(Vector3(0.105, 1.47, 0.09)), Vector2(0, BRASS))
+		_cape(o)
 	if o.hood:
 		var cloth: Color = o.cape if o.cape.a > 0.0 else (o.tunic as Color) * 0.8
 		cloth.a = 1.0
@@ -694,6 +699,31 @@ func _extras(s: Sculpt, o: Dictionary) -> void:
 				row.append([c + Vector3(sin(turn) * (0.090 + r * 0.006), 0.036 - r * 0.045, cos(turn) * (0.108 + r * 0.007)), Color(0.34, 0.35, 0.37), _named([["Head", 1.0 - r * 0.15], ["neck_01", r * 0.15]]), Vector2(turn * 2.0, r * 0.9), Vector2(r * 0.05, STEEL)])
 			mail.append(row)
 		_grid(mail, false)
+
+
+func _cape(o: Dictionary) -> void:
+	var rows: Array = []
+	var edge: Array = []
+	for r in 14:
+		var t := r / 13.0
+		var row: Array = []
+		for k in 17:
+			var u := k / 16.0 * 2.0 - 1.0
+			var top := Vector3(u * 0.215, 1.520 - absf(u) * 0.045, -0.165 + pow(absf(u), 2.4) * 0.235)
+			var low := Vector3(u * 0.36, 0.30 + 0.05 * absf(u), -0.305 + u * u * 0.13 + 0.030 * sin(u * 12.0))
+			var p := top.lerp(low, t)
+			p.z -= sin(minf(t * 4.0, 1.0) * PI) * 0.032 * (1.0 - u * u)
+			var w: Array = _near(top) if t < 0.14 else (_named([["spine_03", 1.0 - t], ["pelvis", t]]))
+			var q := [p, o.cape, w, Vector2(u * 1.1, t * 4.6), Vector2(smoothstep(0.08, 1.0, t), WOOL)]
+			if r < 13:
+				row.append(q)
+			if r >= 12:
+				edge.append([p, o.trim, w, Vector2(u * 1.3, float(r - 12)), Vector2(smoothstep(0.08, 1.0, t), BAND)])
+		if not row.is_empty():
+			rows.append(row)
+	_grid(rows, false)
+	_grid([edge.slice(0, 17), edge.slice(17, 34)], false)
+	_blob(Vector3(0.105, 1.470, 0.098), func(d: Vector3) -> Vector3: return d * Vector3(0.022, 0.022, 0.010), Color(0.80, 0.60, 0.28), _near(Vector3(0.105, 1.47, 0.09)), Vector2(0, BRASS))
 
 
 # --- hair, beard, fur --------------------------------------------------------
