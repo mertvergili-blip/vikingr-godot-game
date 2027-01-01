@@ -331,6 +331,8 @@ func _down(d: Deer) -> void:
 		d.get_tree().create_timer(1.7).timeout.connect(d.queue_free)
 	add_child(p)
 	p.global_position = d.global_position
+	d.set_meta("spoil", p)
+	d.add_to_group("spoils")
 
 
 ## Three are asked for. The last one, a she-wolf, would rather run.

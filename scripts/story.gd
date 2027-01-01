@@ -124,7 +124,7 @@ func rumors() -> Array[String]:
 		out.append("Dağdaki kulübede tek başına gecele")
 	if h.nick != "" and h.tattoo == "" and not h.has("tattoo_refused"):
 		out.append("Auður seni görmek istiyor")
-	for line: String in Steading.rumors():
+	for line: String in Steading.rumors() + Companions.rumors():
 		out.push_front(line)
 	if Errands.wild_horse():
 		out.push_front("Batı çayırında yabani bir at var")
@@ -186,6 +186,9 @@ func side_goals(tree: SceneTree) -> Array:
 		out.append(errands.goal() if errands else [])
 	if Errands.wild_horse():
 		out.append([tree.get_first_node_in_group("horse"), "Yabani at"])
+	var friends := tree.get_first_node_in_group("companions")
+	if friends:
+		out = friends.goals() + out
 	var steading := tree.get_first_node_in_group("steading")
 	if steading and not steading.goal().is_empty():
 		out.append(steading.goal())
@@ -227,6 +230,8 @@ func apply(e: Dictionary) -> void:
 			"nick": Hero.nick = v
 			"call": Hero.flags["horse_name"] = v
 			"goat": Hero.flags["goat_name"] = v
+			"dog": Hero.flags["dog_name"] = v
+			"falcon": Hero.flags["falcon_name"] = v
 			"news": get_tree().call_group.call_deferred("errands", "told")
 			"today": Hero.flags[v] = GameClock.day
 			"eat_store": Folk.lose_food(v)

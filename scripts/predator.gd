@@ -18,6 +18,11 @@ var full_health := 34.0
 var power := 9.0
 ## Half its length: blows land on the hide, not on the middle.
 var girth := 0.55
+## Length of the coat and weight of the limbs next to a wolf's; how far the
+## pale of the paws runs up the legs.
+var hair := 1.0
+var brawn := 1.0
+var sock := 0.0
 var act := Act.ROAM
 ## Guard open after a parry; the next blow counts for much more.
 var broken := false
@@ -140,8 +145,9 @@ func _build() -> void:
 	add_child(_body)
 	if kind == "bear":
 		_build_bear()
-	else:
-		_build_wolf()
+		return
+	var back := Color(0.45, 0.42, 0.38) if not GameClock.is_winter() else Color(0.62, 0.61, 0.59)
+	_build_wolf(back.darkened(0.35) if stag else back, Color(0.70, 0.65, 0.57), Color(0.85, 0.55, 0.12))
 
 
 func _eyes(kit: MeshKit, at: Vector3, r: float, glow: Color) -> void:
@@ -174,30 +180,26 @@ func _teeth(kit: MeshKit, front: Vector3, wide: float, long: float, down: bool) 
 			kit.tube(bone, [p, p + Vector3(0, d * long * 0.42, 0)], [long * 0.16, 0.001], 5)
 
 
-func _build_wolf() -> void:
-	var winter := GameClock.is_winter()
-	var back := Color(0.45, 0.42, 0.38) if not winter else Color(0.62, 0.61, 0.59)
-	if stag:
-		back = back.darkened(0.35)
-	var belly := Color(0.70, 0.65, 0.57)
+func _build_wolf(back: Color, belly: Color, eye: Color) -> void:
 	var trunk := [[Vector3(0, 0.66, 0.44), 0.02, 0.03], [Vector3(0, 0.65, 0.41), 0.075, 0.09], [Vector3(0, 0.63, 0.30), 0.115, 0.135], [Vector3(0, 0.62, 0.14), 0.105, 0.125],
 		[Vector3(0, 0.60, -0.03), 0.120, 0.160], [Vector3(0, 0.59, -0.18), 0.130, 0.190], [Vector3(0, 0.62, -0.31), 0.110, 0.170], [Vector3(0, 0.66, -0.39), 0.05, 0.08]]
 	_body.add_child(_mesh(trunk, back, belly, 14))
-	_body.add_child(_shag(trunk.slice(1, 7), 190, 0.115, back, belly, Vector3(0, 0, 1)))
+	_body.add_child(_shag(trunk.slice(1, 7), int(190 / hair), 0.115 * hair, back, belly, Vector3(0, 0, 1)))
 	_neck.position = Vector3(0, 0.66, -0.30)
 	_body.add_child(_neck)
 	var throat := [[Vector3(0, -0.06, 0.06), 0.08, 0.11], [Vector3(0, 0.02, -0.04), 0.108, 0.145], [Vector3(0, 0.11, -0.13), 0.096, 0.125], [Vector3(0, 0.18, -0.20), 0.075, 0.09]]
 	_neck.add_child(_mesh(throat, back, belly, 12))
-	_neck.add_child(_shag(throat, 120, 0.13, back, belly, Vector3(0, -0.5, 1), 0.6))
+	_neck.add_child(_shag(throat, int(120 / hair), 0.13 * hair, back, belly, Vector3(0, -0.5, 1), 0.6))
 	_head.position = Vector3(0, 0.185, -0.20)
 	_neck.add_child(_head)
 	_head.add_child(_mesh([[Vector3(0, 0.0, 0.07), 0.02, 0.02], [Vector3(0, 0.005, 0.045), 0.070, 0.066], [Vector3(0, 0.012, -0.02), 0.080, 0.072], [Vector3(0, 0.004, -0.075), 0.058, 0.053],
 		[Vector3(0, -0.004, -0.115), 0.036, 0.034], [Vector3(0, -0.010, -0.185), 0.028, 0.025], [Vector3(0, -0.012, -0.222), 0.022, 0.020], [Vector3(0, -0.013, -0.232), 0.004, 0.004]], back.lightened(0.05), belly.lightened(0.1), 12))
-	_head.add_child(_shag([[Vector3(0, 0.0, 0.05), 0.068, 0.064], [Vector3(0, -0.005, -0.01), 0.080, 0.070], [Vector3(0, -0.008, -0.05), 0.068, 0.058]], 46, 0.075, back, belly.lightened(0.15), Vector3(0, -0.2, 1), 0.7))
+	_head.add_child(_shag([[Vector3(0, 0.0, 0.05), 0.068, 0.064], [Vector3(0, -0.005, -0.01), 0.080, 0.070], [Vector3(0, -0.008, -0.05), 0.068, 0.058]], 46, 0.075 * hair, back, belly.lightened(0.15), Vector3(0, -0.2, 1), 0.7))
 	var kit := MeshKit.new()
-	_eyes(kit, Vector3(0.040, 0.030, -0.083), 0.0095, Color(0.85, 0.55, 0.12))
+	_eyes(kit, Vector3(0.040, 0.030, -0.083), 0.0095 if kind == "wolf" else 0.0125, eye)
 	kit.tube(Mats.flat(Color(0.03, 0.025, 0.025), 0.95), [Vector3(0, 0.0, -0.219), Vector3(0, 0.0, -0.236), Vector3(0, -0.001, -0.241)], [0.014, 0.013, 0.004], 8)
-	_teeth(kit, Vector3(0, -0.022, -0.208), 0.014, 0.024, true)
+	if kind == "wolf":
+		_teeth(kit, Vector3(0, -0.022, -0.208), 0.014, 0.024, true)
 	_head.add_child(Mats.instance(kit.commit()))
 	_jaw.position = Vector3(0, -0.030, -0.07)
 	_head.add_child(_jaw)
@@ -209,10 +211,14 @@ func _build_wolf() -> void:
 	_add_ears(Vector3(0.046, 0.062, 0.018), 0.085, 0.030, 0.30, back, belly)
 	_tail.position = Vector3(0, 0.66, 0.42)
 	_body.add_child(_tail)
-	var brush := [[Vector3.ZERO, 0.03, 0.03], [Vector3(0, -0.10, 0.07), 0.046, 0.046], [Vector3(0, -0.24, 0.13), 0.050, 0.050], [Vector3(0, -0.36, 0.15), 0.01, 0.01]]
+	var brush := _brush()
 	_tail.add_child(_mesh(brush, back, back.lightened(0.1), 8))
-	_tail.add_child(_shag(brush.slice(0, 3), 40, 0.12, back, back, Vector3(0, -1, 0.3)))
-	_add_legs(back, belly, [Vector3(0.078, 0.55, -0.24), Vector3(0.082, 0.58, 0.30)], 1.0)
+	_tail.add_child(_shag(brush.slice(0, brush.size() - 1), int(40 / hair), 0.12 * hair, back, back, Vector3(0, -1, 0.3)))
+	_add_legs(back.lerp(belly, sock), belly, [Vector3(0.078, 0.55, -0.24), Vector3(0.082, 0.58, 0.30)], brawn)
+
+
+func _brush() -> Array:
+	return [[Vector3.ZERO, 0.03, 0.03], [Vector3(0, -0.10, 0.07), 0.046, 0.046], [Vector3(0, -0.24, 0.13), 0.050, 0.050], [Vector3(0, -0.36, 0.15), 0.01, 0.01]]
 
 
 func _build_bear() -> void:
@@ -254,7 +260,7 @@ func _add_ears(at: Vector3, tall: float, wide: float, out: float, back: Color, i
 		var ear := Node3D.new()
 		ear.position = Vector3(s * at.x, at.y, at.z)
 		ear.rotation = Vector3(-0.05, 0, -s * out)
-		ear.add_child(_mesh([[Vector3(0, -0.01, 0), wide, 0.016], [Vector3(0, tall * 0.45, 0), wide * 0.92, 0.012], [Vector3(0, tall * 0.8, 0), wide * (0.45 if kind == "wolf" else 0.75), 0.009], [Vector3(0, tall, 0), wide * (0.05 if kind == "wolf" else 0.25), 0.004]], back, inner, 9))
+		ear.add_child(_mesh([[Vector3(0, -0.01, 0), wide, 0.016], [Vector3(0, tall * 0.45, 0), wide * 0.92, 0.012], [Vector3(0, tall * 0.8, 0), wide * (0.45 if kind != "bear" else 0.75), 0.009], [Vector3(0, tall, 0), wide * (0.05 if kind != "bear" else 0.25), 0.004]], back, inner, 9))
 		_head.add_child(ear)
 		_ears.append(ear)
 

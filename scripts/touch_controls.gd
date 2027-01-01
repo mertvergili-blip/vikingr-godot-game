@@ -74,6 +74,8 @@ func _spots() -> Dictionary:
 		spots["crouch"] = [s - Vector2(352, 84), 36.0, "Eğil"]
 	if rides:
 		spots.erase("crouch")
+	if not armed and Hero.has("falcon_out"):
+		spots["falcon"] = [s - Vector2(346, 196), 38.0, "Şahin"]
 	for a: String in spots:
 		var corner := s if spots[a][0].y > 60.0 else Vector2(s.x * 0.5, 0)
 		spots[a][0] = corner + (spots[a][0] - corner) * K

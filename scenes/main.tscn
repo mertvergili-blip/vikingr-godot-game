@@ -1,9 +1,10 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://scripts/rites.gd" id="rites_gd"]
 [ext_resource type="Script" path="res://scripts/troubles.gd" id="troubles_gd"]
 [ext_resource type="Script" path="res://scripts/errands.gd" id="errands_gd"]
 [ext_resource type="Script" path="res://scripts/steading.gd" id="steading_gd"]
+[ext_resource type="Script" path="res://scripts/companions.gd" id="companions_gd"]
 [ext_resource type="Script" path="res://scripts/cabin.gd" id="cabin_gd"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="player"]
 [ext_resource type="Script" path="res://scripts/terrain.gd" id="terrain"]
@@ -207,3 +208,6 @@ script = ExtResource("errands_gd")
 
 [node name="Steading" type="Node3D" parent="."]
 script = ExtResource("steading_gd")
+
+[node name="Companions" type="Node3D" parent="."]
+script = ExtResource("companions_gd")

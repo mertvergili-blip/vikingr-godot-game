@@ -55,6 +55,8 @@ var riding := false
 ## let go of the reins.
 var twist := 0.0
 var free_hand := 0.0
+## Left forearm held out for the falcon.
+var perch := 0.0
 
 var _bones: Dictionary = {}
 var _legs: Array = []
@@ -291,6 +293,15 @@ func _adjust() -> void:
 		_wield_spear()
 	if rod:
 		_hold_rod()
+	if perch > 0.01:
+		_bend_arm(_arms[0], _skeleton.get_bone_global_pose(_bones["spine_03"]).origin + Vector3(0.20, -0.09, 0.33), Vector3(0.9, -1.0, -0.3), smoothstep(0.0, 1.0, perch))
+
+
+## Where a bird's feet come down on the left wrist.
+func wrist() -> Transform3D:
+	var hand := _skeleton.global_transform * _skeleton.get_bone_global_pose(_arms[0][2]).origin
+	var elbow := _skeleton.global_transform * _skeleton.get_bone_global_pose(_arms[0][1]).origin
+	return Transform3D(Basis(Vector3.UP, global_rotation.y + 0.35), hand.lerp(elbow, 0.22) + Vector3.UP * 0.045)
 
 
 ## Turns one bone by a rotation given in the model's own space.

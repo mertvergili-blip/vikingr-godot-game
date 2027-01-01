@@ -237,6 +237,14 @@ const TREES := {
 		"start": {"t": "Keçi avluyu kokluyor, çitin bir dalını ısırıyor, sonra sana bakıyor. Burayı beğendi. Adı ne olsun?", "c": [
 			["Gerda", "end", {"goat": "Gerda"}], ["Boncuk", "end", {"goat": "Boncuk"}], ["İnatçı", "end", {"goat": "İnatçı"}]]},
 		"end": {"t": "Adını duyunca kulağını oynatıyor. Ya da sinek kondu.", "c": [["Hoş geldin.", "", {"saga": "Kendi keçim var artık."}]]}},
+	"dog_name": {
+		"start": {"t": "Son lokmayı da yuttu. Sonra gitmedi. Yanına oturdu, sırtını dizine yasladı. Adı ne olsun?", "c": [
+			["Garm", "end", {"dog": "Garm"}], ["Duman", "end", {"dog": "Duman"}], ["Sadık", "end", {"dog": "Sadık"}], ["Kurt", "end", {"dog": "Kurt"}]]},
+		"end": {"t": "Kulaklarını dikti. Bu adı beğendi. Ya da elindeki et kokusunu.", "c": [["Gel oğlum.", "", {"saga": "Aç bir köpek besledim. Artık gölgem dört ayaklı."}]]}},
+	"falcon_name": {
+		"start": {"t": "Kanadını açtı, iki kez çırptı, uçmadı. Başını yana eğip sana bakıyor. Adı ne olsun?", "c": [
+			["Skadi", "end", {"falcon": "Skadi"}], ["Rüzgâr", "end", {"falcon": "Rüzgâr"}], ["Gölge", "end", {"falcon": "Gölge"}]]},
+		"end": {"t": "Koluna geçti. Pençeleri sıkı, ama canını yakmıyor.", "c": [["Gökyüzü senin.", "", {"saga": "Düşen şahin yeniden uçtu. Her seferinde koluma dönüyor."}]]}},
 	"toke_meet": {
 		"start": {"t": "Bu evi yapan sensin demek. Ben Toke. Kayık yaparım. Köşe geçmelerine baktım, bıçak girmiyor arasına.", "c": [
 			["Nereden geldiniz?", "from", {}], ["Kayık mı dedin?", "boat", {}]]},
