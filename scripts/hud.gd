@@ -19,6 +19,8 @@ var _fame_box: VBoxContainer
 var _fame_bar: ProgressBar
 var _fame_text: Label
 var _fame_shown := 0.0
+## During rites: no errands, no markers.
+var solemn := false
 var _quest_title: Label
 var _quest_rows: VBoxContainer
 var _rumors: VBoxContainer
@@ -271,7 +273,8 @@ func _build_marker(color: Color) -> VBoxContainer:
 
 func _process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	var resting: bool = player != null and player.get("seated") == true
+	var resting: bool = player != null and player.get("seated") == true or solemn
+	_quest_title.get_parent().visible = not solemn
 	var goal := _objective(player) if player and not resting else []
 	if is_instance_valid(_banner):
 		goal = []
@@ -504,7 +507,7 @@ func _refresh_quest() -> void:
 		return
 	UI.clear(_quest_rows)
 	if not QuestManager.is_active():
-		_quest_title.text = "Halvard'ın işleri bitti"
+		_quest_title.text = "Kendi yolun"
 		return
 	if Story.pending("Halvard") == "halvard_meet":
 		_quest_title.text = "Yeni bir sabah"
@@ -531,7 +534,9 @@ func _refresh_rumors() -> void:
 	UI.clear(_rumors)
 	if _mission:
 		return
-	for r: String in Story.rumors():
+	var all := Story.rumors()
+	# A long list is only noise; the book holds the rest.
+	for r: String in all.slice(0, 5):
 		_rumors.add_child(UI.label(r, 17, Color(0.70, 0.83, 0.92)))
 	UI.clickthrough(_rumors)
 	for l: Label in _rumors.get_children() + _quest_rows.find_children("*", "Label", true, false):

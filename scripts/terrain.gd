@@ -29,7 +29,7 @@ func _paths() -> Array:
 
 ## Ground where nothing may grow.
 func is_cleared(p: Vector2) -> bool:
-	return p.distance_to(Vector2(28, -10)) < 9.0 or p.distance_to(Vector2(-26, -13)) < 9.0 or p.distance_to(Vector2(-18, -85)) < 12.5
+	return p.distance_to(Vector2(28, -10)) < 9.0 or p.distance_to(Vector2(-26, -13)) < 9.0 or p.distance_to(Vector2(-18, -85)) < 12.5 or p.distance_to(Vector2(36, -53)) < 5.5
 
 
 func is_bare(p: Vector2) -> bool:

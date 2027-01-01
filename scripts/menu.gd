@@ -93,6 +93,7 @@ func close_panel() -> void:
 func _take_control() -> void:
 	mode = Mode.PLAYING
 	_player().set_enabled(true)
+	get_tree().call_group("hud", "set_playing", true)
 	get_tree().call_group("touch_controls", "set_playing", _touch)
 	_was_locked = false
 	# Otherwise every look-drag would also count as a left click (interact).

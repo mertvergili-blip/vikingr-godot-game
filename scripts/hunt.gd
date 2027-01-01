@@ -168,7 +168,7 @@ func _process(delta: float) -> void:
 func _watch_night() -> void:
 	var night := GameClock.get_period() == "night"
 	_pack = _pack.filter(func(w: Variant) -> bool: return is_instance_valid(w) and w.is_alive())
-	if night and not _was_night and _pack.is_empty() and Hero.has("first_hunt") and randf() < (0.65 if GameClock.is_winter() else 0.3):
+	if night and not _was_night and _pack.is_empty() and Hero.has("first_hunt") and not Hero.favour("thor") and randf() < (0.65 if GameClock.is_winter() else 0.3):
 		var hero: Node3D = get_tree().get_first_node_in_group("player")
 		release_pack(_wild(randf() * TAU, hero.global_position), 3 if GameClock.is_winter() else 2)
 		Sound.play("howl", -9.0)
@@ -235,11 +235,14 @@ func _carry_home(hero: Node3D) -> void:
 	var lost := Inventory.get_amount("meat") / 2
 	Inventory.add("meat", -lost)
 	hero.place(Life.ROOM + Vector3(-1.2, 0.1, -1.2), 0.0)
+	var found: Array = get_tree().get_first_node_in_group("feud").lines()
 	get_tree().call_group("cabin", "abandon")
 	get_tree().call_group("feud", "abandon")
-	await Curtain.tell(["Kar. Sonra birinin omzu. Sonra hiçbir şey.", "Gunnar seni ormanda bulmuş. 'Bir dahaki sefere' demiş, 'dizinin üstünde değil, ayakta bekle.'"])
+	if found.is_empty():
+		found = ["Karanlık. Sonra birinin omzu. Sonra hiçbir şey.", "Gunnar seni ormanda bulmuş. 'Bir dahaki sefere' demiş, 'dizinin üstünde değil, ayakta bekle.'"]
+		Hero.write("Ormanda yere düştüm. Gunnar beni sırtında taşımış.")
+	await Curtain.tell(found)
 	GameClock.time_of_day = fmod(GameClock.time_of_day + 0.25, 1.0)
-	Hero.write("Ormanda yere düştüm. Gunnar beni sırtında taşımış.")
 	hero.set_enabled(true)
 	await Curtain.open(1.2)
 	Interactable.hud(self).banner("Babanın evi", "Yaraların sarılmış" + ("" if lost == 0 else "  ·  %d et yolda kaldı" % lost))

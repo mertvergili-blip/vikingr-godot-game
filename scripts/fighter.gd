@@ -36,6 +36,8 @@ var defence := 0.0
 ## Guard knocked aside; the next blow ends it.
 var broken := false
 var full_health := 46.0
+## Goes to his knees instead of dying; whoever set this decides what follows.
+var yields := false
 var furious := false
 signal enraged()
 
@@ -385,6 +387,8 @@ func _hurt(amount: float, from: Node3D, by_hero: bool) -> void:
 	health -= amount * (1.6 if state == State.POST else 1.0)
 	Sound.play_at("hit%d" % (randi() % 2), global_position, -1.0)
 	_burst()
+	if yields:
+		health = maxf(health, 1.0)
 	broken = false
 	_mark.text = ""
 	var push := _flat(from).normalized() * -2.8

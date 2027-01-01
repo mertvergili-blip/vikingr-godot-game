@@ -125,6 +125,75 @@ const TREES := {
 		"winter": {"t": "Yetmez. Her ağız günde bir lokma ister, kış dört gün sürer, biz on kişiyiz. Hesabı sen yap. Ambar, büyük evin yanında. Kapısı herkese açık.", "c": [["Payımı koyarım.", "", {"flag": "met_sigrid", "saga": "Sigrid hesabı önüme koydu: Kış dört gün, ağız on. Ambar yetmiyor."}]]},
 		"beer": {"t": "Herkes birayı duyunca geliyor. Buğdayı duyunca gelen yok. Farkı görüyor musun?", "c": [["Buğdayla gelirim.", "", {"flag": "met_sigrid"}]]},
 	},
+	"ragnhild_ulf": {
+		"start": {"t": "{name}! Ulf'u gördün mü? Yatağı soğuk. Tahta kılıcı da yok. Dün bütün akşam kurtlardan söz etti...", "c": [
+			["Nereye gitmiş olabilir?", "where", {}], ["Çocuktur, döner.", "cold", {"honor": -1}]]},
+		"cold": {"t": "Babası da 'dönerim' demişti. Ben onu hâlâ bekliyorum. Bunu bir daha yaşayamam.", "c": [["...Bulurum onu.", "", {"flag": "ulf_lost", "saga": "Ulf kayıp. Ragnhild'in elleri titriyordu."}]]},
+		"where": {"t": "Gunnar'ın av sehpasının oradan ormana bakardı hep. Kuzeydoğuya. Lütfen. Hava kararmadan.", "c": [["Onsuz dönmem.", "", {"flag": "ulf_lost", "honor": 1, "saga": "Ulf kayıp. Ragnhild'e oğlunu getirmeden dönmeyeceğimi söyledim."}]]}},
+	"ulf_found": {
+		"start": {"t": "Ben... ben korkmadım. Azıcık. Kurdu öldürüp postunu anneme getirecektim. Sonra üç tane daha çıktı.", "c": [
+			["Korkmak ayıp değil. Kaçmamak cesaret.", "brave", {"honor": 1}], ["Annen seni ölü sanıyor!", "angry", {"might": 1}]]},
+		"brave": {"t": "Sen de korkuyor musun? ...Gerçekten mi? O zaman ben de savaşçıyım! {name}, anneme kurtları söyleme. Bir daha dışarı bırakmaz beni. Söz ver.", "c": [["Hadi eve.", "", {"flag": "ulf_back"}]]},
+		"angry": {"t": "...Babam gibi mi? Ben öyle istemedim. Ben sadece... Kurtları söyleme ona. Lütfen. Söyleme.", "c": [["Hadi eve.", "", {"flag": "ulf_back"}]]}},
+	"ulf_home": {
+		"start": {"t": "Ulf! Gel buraya. Gel. ...{name}, neredeydi? Ne oldu orada? Bana doğruyu söyle.", "c": [
+			["Kurtlar çevresini sarmıştı. Yetiştim.", "truth", {"honor": 2, "flag": "ulf_truth", "saga": "Ulf'u kurtların arasından aldım ve annesine her şeyi anlattım."}],
+			["[Kurnazlık] Ağaca çıkmış, inemiyordu", "cover", {"cunning": 2, "flag": "ulf_cover", "saga": "Ulf'u kurtların arasından aldım. Annesine ağaçta bulduğumu söyledim."}]]},
+		"truth": {"t": "Kurtlar... Teşekkür ederim. Bunu bana kimse söylemezdi. 'Korkma' derlerdi. Ulf! Bahara kadar kapının önünden öteye adım atmak yok!", "c": [["Kızma ona. Seni düşünmüş.", "", {"wool": 4}]]},
+		"cover": {"t": "Ağaca mı? Dizindeki çamur, gömleğindeki ısırık... Peki. Ağaca. Al şunu, soğukta giyersin. Ulf da sana göz kırpıyor, görmedim sanma.", "c": [["İyi geceler, Ragnhild.", "", {"wool": 4}]]}},
+	"halvard_theft": {
+		"start": {"t": "Kapıyı ört. Ambardan yiyecek eksiliyor. Her gece biraz. Köy fısıldaşıyor: Kimi yabancı diyor, kimi Steinar. Kışa böyle girersek kavga çıkar.", "c": [
+			["Kimin yaptığını bulurum.", "how", {}], ["Kapıya nöbetçi dik.", "guard", {"might": 1}]]},
+		"guard": {"t": "Nöbetçi dikersem herkes herkesten şüphelenir. Sessizce bulunsun istiyorum.", "c": [["Peki. Sessizce.", "how", {}]]},
+		"how": {"t": "Yere bak. Yer yalan söylemez. Ambarın önünden başla. Ve {name}... Bulduğunda önce düşün, sonra konuş.", "c": [
+			["Öyle yaparım.", "", {"flag": "theft_on", "eat_store": 8, "saga": "Ambardan yiyecek çalınıyor. Halvard sessizce bulmamı istedi."}]]}},
+	"torstein_thief": {
+		"start": {"t": "Ayağıma bakıyorsun. Topal ayağıma. ...Demek buldun. Otur. Yaşlı adamın hırsızlığını dinle.", "c": [
+			["Neden, Torstein?", "why", {}], ["Çocukların ekmeğini çaldın.", "why", {"might": 1}]]},
+		"why": {"t": "On dokuz kış önce. Ambar boşaldı. Karım payını bana verdi, 'ben yedim' dedi. Baharda kalkmadı. O günden beri her güz bir çuval saklarım. Elim yapıyor, ben değil.", "c": [
+			["Halvard bilmeli. Köy karar versin.", "told", {"honor": 1, "flag": "theft_done", "also": "theft_told", "fill_store": 8, "fame": 6, "saga": "Ambarı boşaltan Torstein'dı. Halvard'a söyledim. Doğruydu ama ağır geldi."}],
+			["Aramızda kalsın. Eksiği ben koyarım (4 et)", "secret", {"meat": -4, "fill_store": 20, "honor": 2, "flag": "theft_done", "also": "theft_secret", "fame": 3, "saga": "Torstein'ın sırrını sakladım. Ambarın eksiğini kendi etimle doldurdum."}, {"meat": 4}],
+			["[Kurnazlık] Herkes Steinar'ı biliyor nasılsa", "blame", {"cunning": 2, "honor": -2, "rival": -15, "flag": "theft_done", "also": "theft_blamed", "fill_store": 8, "saga": "Torstein'ın suçunu Steinar'ın üstüne attım. İşe yaradı. Bu beni korkuttu."}]]},
+		"told": {"t": "Öyle olsun. Adalet de açlık gibidir, yaşa bakmaz. Ağlarımı kime bırakacağımı düşünürüm artık.", "c": [["...", "", {}]]},
+		"secret": {"t": "Neden? ...Babanın oğlu. Halfdan da bir kış kapıma çuval bırakmış, kim olduğunu söylememişti. Ben biliyordum.", "c": [["Ye, Torstein. Sakla değil, ye.", "", {}]]},
+		"blame": {"t": "Steinar'ı sevmem. Ama yapmadığı şey için... Sen iyi bir yalancısın, {name}. Bu bir övgü değil.", "c": [["Kışı atlatalım yeter.", "", {}]]}},
+	"groa": {
+		"start": {"t": "Yaklaş. Adını biliyorum, yüzünü rüyada gördüm. Ben Gróa. Köyden köye yürürüm, herkes aynı soruyu başka sesle sorar. Sen ne soracaksın?", "c": [
+			["Önümde ne var?", "ahead", {}], ["Reis olacak mıyım?", "chief", {}], ["Babam bana bir şey söylüyor mu?", "father", {}]]},
+		"ahead": {"t": "...Duman çekiliyor... {omen}", "c": [["Bunu değiştirebilir miyim?", "change", {}], ["Duydum.", "end", {}]]},
+		"chief": {"t": "Koltuk bir ağaçtan kesilir, ağaç kimin oturacağını bilmez. Ama sayıyorlar, {name}. Kime el uzattın, kime sırtını döndün. Hepsini sayıyorlar.", "c": [["Peki önümde ne var?", "ahead", {}]]},
+		"father": {"t": "Denizin altında konuşmak zordur. Yalnız şunu duyuyorum: 'Kapıyı açık bıraktım.' Ne demek, sen bilirsin.", "c": [["...Biliyorum.", "ahead", {"honor": 1}]]},
+		"change": {"t": "Nornlar ipi eğirir, düğümü sen atarsın. Bana bir şey borçlu değilsin. Ama aç gelene ekmek veren evde ip kolay kopmaz.", "c": [["Buğdayımdan al. (3 buğday)", "fed", {"wheat": -3, "honor": 1}, {"wheat": 3}], ["Yolun açık olsun.", "end", {}]]},
+		"fed": {"t": "Ellerin cömert. O zaman bir şey daha: Mızraklı adama sırtını dön, sağ yanından geçsin. Anlamadın. Anlayacaksın.", "c": [["Anladığımda seni anarım.", "", {"flag": "groa_gone", "today": "groa_day", "bless": "bounty", "fame": 3, "saga": "Gezgin kâhin Gróa ekmeğimi yedi ve ellerime baktı: {omen}"}]]},
+		"end": {"t": "Söz söylendi. Artık senin sırtında, benim değil. Sabah yola çıkarım.", "c": [["Hoşça kal, Gróa.", "", {"flag": "groa_gone", "today": "groa_day", "saga": "Gezgin kâhin Gróa'yı dinledim: {omen}"}]]}},
+	"hrafn": {
+		"start": {"t": "Halfdan'ın çocuğu sensin. Gözler aynı. Benim adım Hrafn. On sekiz yaz önce baban, kardeşim Ketil'i bir iskelede öldürdü. Böyle bir iskelede. Kan borcu babadan çocuğa geçer.", "c": [
+			["Neden öldürdü?", "why", {}], ["Ne istiyorsun?", "want", {}]]},
+		"why": {"t": "Bir kadın, bir kupa, bir laf. Kim bilir. Ketil de melek değildi. Ama kardeşimdi.", "c": [["Ne istiyorsun?", "want", {}]]},
+		"want": {"t": "Ya altmış altın, kardeşimin bedeli. Ya kılıç. Yasa ikisini de tanır. Ben ikisine de razıyım.", "c": [
+			["Kardeşinin bedelini öde (60 altın)", "paid", {"gold": -60, "honor": 2, "fame": 6, "flag": "feud_over", "also": "feud_paid", "saga": "Babamın doğmadan önceki borcunu ödedim. Hrafn parayı saymadı."}, {"gold": 60}],
+			["Halvard ara bulsun, yarısını vereyim (30 altın)", "half", {"gold": -30, "cunning": 1, "fame": 3, "flag": "feud_over", "also": "feud_paid", "saga": "Halvard araya girdi. Hrafn bedelin yarısına razı oldu, yarısını saygısına saydı."}, {"gold": 30}],
+			["Kılıcını çek.", "", {"might": 1, "feud": true}],
+			["Bana zaman ver.", "wait", {}]]},
+		"paid": {"t": "...Bu kadar mı? On sekiz yaz bu an için yaşadım. Kılıç bekliyordum. Elim nereye gideceğini bilmiyor. Baban da böyle miydi?", "c": [["Bilmiyorum. Ben böyleyim.", "", {}]]},
+		"half": {"t": "Reisinizin saçı beyaz, sözü ağır. Peki. Ketil pazarlık etmeyi severdi. Bu iş bitti, {name}. Denizde karşılaşırsak yelken indiririz.", "c": [["İndiririz.", "", {}]]},
+		"wait": {"t": "On sekiz yaz bekledim. Birkaç gün daha beklerim. Kaçarsan evini yakarım.", "c": [["Kaçmam.", "", {}]]}},
+	"hrafn_down": {
+		"start": {"t": "Yap. Hadi. Ketil'e geldiğimi söylerim. Onu çok beklettim.", "c": [
+			["Kılıcını indir, elini uzat", "", {"honor": 3, "fame": 10, "flag": "feud_spared", "saga": "Hrafn diz çöktü. Elimi uzattım. Uzun süre baktı, sonra tuttu."}],
+			["Borcu kapat", "", {"might": 2, "honor": -2, "fame": 4, "saga": "Hrafn diz çökmüştü. Bitirdim. Denizin sesi değişmedi."}]]}},
+	"feast": {
+		"start": {"t": "Susun! Bu etin sahibi ayakta. İlk kadeh kime, {name}? Salon bekliyor.", "c": [
+			["Odin'e, bize verdiği günler için!", "boast", {"might": 1}], ["Aramızda olmayanlara.", "dead", {"honor": 2}], ["Sofrayı kuran ellere!", "hands", {"honor": 1}]]},
+		"dead": {"t": "...Torvald. {father}. Denizde kalanlar. Babam derdi ki, ölüler şölende kapının yanında oturur. Yer bırakın.", "c": [["Skål.", "boast", {}]]},
+		"hands": {"t": "Duydun mu Sigrid? Bu, seni kraldan önce saydı! Vurun masalara!", "c": [["Skål!", "boast", {}]]},
+		"boast": {"t": "Şimdi övünme sırası! Kural belli: Söylediğini yapmış ol ya da yapacağına ant iç. Steinar ayağa kalktı bile. 'Ben bu köyün kılıcıyım' diyor. Ya sen?", "c": [
+			["Ben bu köyün çatısıyım.", "roof", {"honor": 2, "fame": 3, "saga": "Şölende Steinar 'kılıcım' dedi. Ben 'çatıyım' dedim. Salon sustu, sonra masalara vurdu."}],
+			["Kılıç dediğin bileyi ister. Gel bileyelim!", "blade", {"might": 2, "fame": 3, "rival": -4, "saga": "Şölende Steinar'ın övünmesine güldüm. Salon da güldü."}],
+			["[Kurnazlık] Steinar'a içelim! Bu kadar uzun konuşan susamıştır", "drink", {"cunning": 2, "rival": -6, "saga": "Şölende Steinar'a öyle çok içirdim ki övünmesinin sonunu unuttu."}]]},
+		"roof": {"t": "...Çatı. Yağmuru yiyen odur, kimse teşekkür etmez. Güzel söz. Çok güzel. Çalın! Sigrid, Gunnar, kalkın!", "c": [["Skål!", "", {}]]},
+		"blade": {"t": "Hah! Steinar, yüzün birana düştü! Oturun, oturun. Kılıçlar duvarda kalacak bu gece. Çalın!", "c": [["Skål!", "", {}]]},
+		"drink": {"t": "İçti! Bir daha içti! Steinar, kelimelerin ayağına dolanıyor! Çalın, çalın!", "c": [["Skål!", "", {}]]}},
 	"gunnar_wolves": {
 		"start": {"t": "{name}. Geyiği temiz indirmişsin. Ama geyiğin peşinde olan yalnız sen değilsin. Üç kurt. Dün gece ağılın dibine kadar geldiler. Çit çiğnenmiş.", "c": [
 			["Nerede yatıyorlar?", "where", {}], ["Korkuyor musun, Gunnar?", "fear", {"might": 1}]]},

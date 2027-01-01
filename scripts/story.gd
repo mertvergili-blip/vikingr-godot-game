@@ -14,6 +14,8 @@ func pending(who: String) -> String:
 				return "halvard_feast"
 			if not h.has("met_halvard") and QuestManager.current_index == 0:
 				return "halvard_meet"
+			if h.has("met_torstein") and Folk.here("Torstein") and GameClock.day >= 5 and not h.has("theft_on") and h.has("met_halvard") and (not h.has("ulf_lost") or h.has("ulf_home")):
+				return "halvard_theft"
 		"Bjorn":
 			if not h.has("met_bjorn"):
 				return "bjorn_meet"
@@ -34,6 +36,10 @@ func pending(who: String) -> String:
 		"Torstein", "Ragnhild", "Ulf", "Gunnar", "Sigrid":
 			if not h.has("met_" + who.to_lower()):
 				return who.to_lower() + "_meet"
+			if who == "Ragnhild" and h.has("met_ulf") and GameClock.day >= 2 and Folk.here("Ulf") and Folk.age("Ulf") < 16 and not h.has("ulf_lost") and GameClock.get_period() == "day":
+				return "ragnhild_ulf"
+			if who == "Torstein" and h.has("theft_found") and not h.has("theft_done"):
+				return "torstein_thief"
 			if who == "Gunnar":
 				if h.has("first_hunt") and not h.has("wolf_hunt"):
 					return "gunnar_wolves"
@@ -41,6 +47,12 @@ func pending(who: String) -> String:
 					return "gunnar_spared" if h.has("wolf_spared") else "gunnar_slain"
 				if h.has("wolves_told") and not h.has("cabin_started") and not h.has("bear_slain"):
 					return "gunnar_cabin"
+		"Groa":
+			if not h.has("groa_gone"):
+				return "groa"
+		"Hrafn":
+			if not h.has("feud_over") and not h.has("feud_killed"):
+				return "hrafn"
 		"Steinar":
 			if not h.has("met_steinar"):
 				return "steinar_meet"
@@ -85,6 +97,21 @@ func rumors() -> Array[String]:
 		out.append("Gunnar babanın yayını av sehpasına astı")
 	elif h.bow and not h.has("first_hunt"):
 		out.append("Geyik izini sür" if h.has("read_tracks") else "Ormanın kıyısında taze iz var")
+	for god: String in ["odin", "thor", "freyr", "njord"]:
+		if h.favour(god):
+			out.append("%s seninle  ·  %d gün" % [{"odin": "Odin", "thor": "Thor", "freyr": "Freyr", "njord": "Njord"}[god], int(h.flags["favour_" + god]) - GameClock.day + 1])
+	if pending("Ragnhild") == "ragnhild_ulf":
+		out.push_front("Ragnhild telaşla birini arıyor")
+	if h.has("ulf_lost") and not h.has("ulf_home"):
+		out.push_front("Ulf'u annesine götür" if h.has("ulf_back") else "Ulf'un izini sür")
+	if pending("Halvard") == "halvard_theft":
+		out.push_front("Halvard ambar için seni çağırıyor")
+	if h.has("theft_on") and not h.has("theft_done"):
+		out.push_front("Torstein'la konuş" if h.has("theft_found") else "Ambar hırsızının izini bul")
+	if h.has("groa_seen") and not h.has("groa_gone"):
+		out.push_front("Gezgin kâhin ateşin yanında")
+	if h.has("hrafn_seen") and pending("Hrafn") != "":
+		out.push_front("İskelede seni soran bir yabancı var")
 	if h.has("first_hunt") and h.has("met_gunnar") and not h.has("wolf_hunt"):
 		out.append("Gunnar'ın bir derdi var")
 	if h.has("wolf_hunt") and not h.has("wolves_gone"):
@@ -96,19 +123,28 @@ func rumors() -> Array[String]:
 	if h.nick != "" and h.tattoo == "" and not h.has("tattoo_refused"):
 		out.append("Auður seni görmek istiyor")
 	if duel_open():
-		out.append("Steinar'a meydan okuyabilirsin")
+		out.append("Düello: Steinar'ın yanına git ve konuş")
 	return out
 
 
 func rumor_goal(tree: SceneTree) -> Array:
 	var h := Hero
+	var main := tree.current_scene
+	if h.has("ulf_lost") and not h.has("ulf_home"):
+		if h.has("ulf_back"):
+			return [main.get_node_or_null("Ragnhild"), "Ragnhild"]
+		var ulf := tree.get_first_node_in_group("lost_ulf")
+		return [ulf, "Ulf"] if ulf else [tree.get_first_node_in_group("trace"), "Ulf'un izi"]
+	if h.has("theft_on") and not h.has("theft_done"):
+		return [main.get_node_or_null("Torstein"), "Torstein"] if h.has("theft_found") else [tree.get_first_node_in_group("trace"), "İz"]
+	if h.has("hrafn_seen") and pending("Hrafn") != "":
+		return [main.get_node_or_null("Hrafn"), "Yabancı"]
 	if h.has("stranger_seen") and not h.has("stranger_done"):
 		return [tree.get_first_node_in_group("stranger"), "Yabancı"]
 	if h.has("dream_started") and not h.has("dream_lit") and GameClock.get_period() == "night":
 		for n in tree.get_nodes_in_group("dream_fire"):
 			if n.can_interact():
 				return [n, "Sönük ateş"]
-	var main := tree.current_scene
 	for who: String in Folk.ill:
 		return [main.get_node_or_null(who), "%s hasta" % Folk.label(who)]
 	if h.has("dream_lit") and not h.has("dream_done"):
@@ -131,11 +167,13 @@ func rumor_goal(tree: SceneTree) -> Array:
 		return [main.get_node_or_null("Gunnar"), "Gunnar"]
 	if h.has("cabin_started") and not h.has("bear_slain"):
 		return [tree.get_first_node_in_group("cabin_door"), "Dağ kulübesi"]
+	if duel_open():
+		return [main.get_node_or_null("Steinar"), "Steinar (düello)"]
 	return []
 
 
 func fill(text: String) -> String:
-	return text.replace("{name}", Hero.hero_name).replace("{nick}", Hero.nick)
+	return text.replace("{name}", Hero.hero_name).replace("{nick}", Hero.nick).replace("{father}", Hero.father).replace("{omen}", Rites.omen() if "{omen}" in text else "")
 
 
 func meets(needs: Dictionary) -> bool:
@@ -158,10 +196,14 @@ func apply(e: Dictionary) -> void:
 				Hero.flags[v] = true
 				Folk.on_flag(v)
 			"season": get_tree().call_group.call_deferred("life", "pass_season")
-			"saga": Hero.write(v)
+			"saga": Hero.write(fill(v))
 			"bless": Perks.bless(v)
 			"sword": Hero.sword = true
 			"nick": Hero.nick = v
+			"today": Hero.flags[v] = GameClock.day
+			"eat_store": Folk.lose_food(v)
+			"fill_store": Folk.gift_of_freyr(v)
+			"feud": get_tree().call_group.call_deferred("feud", "begin_feud_fight")
 			"tattoo":
 				Hero.tattoo = v
 				get_tree().call_group("player", "dress")

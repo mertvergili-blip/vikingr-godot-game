@@ -43,10 +43,21 @@ const DEEDS := {
 	"store": {"own": "Ambara kendi payından koydun", "heard": "Ambara kendi payından koymuşsun", "who": {"Halvard": 3, "Sigrid": 3}, "spread": 1},
 	"bear": {"own": "Ayıyı tek başına devirdin", "heard": "Dağda bir ayıyla tek başına dövüşmüşsün", "who": {"Gunnar": 6, "Halvard": 3, "Steinar": -2}, "spread": 3},
 	"wolves": {"own": "Kurtları ağıldan uzak tuttun", "heard": "Ağıla inen kurtları avlamışsın", "who": {"Gunnar": 5, "Torstein": 2}, "spread": 2},
+	"blot": {"own": "Tanrılara köy için koç adadın", "heard": "", "who": {"Halvard": 4, "Audur": 6, "Bjorn": 2, "Freydis": 2, "Gunnar": 3, "Sigrid": 3, "Ragnhild": 2, "Torstein": 3, "Kenneth": -2}, "spread": 0},
+	"feast": {"own": "Salonda hepimizi doyurdun", "heard": "", "who": {"Halvard": 4, "Audur": 2, "Bjorn": 4, "Freydis": 4, "Gunnar": 4, "Sigrid": 4, "Ragnhild": 4, "Torstein": 4, "Ulf": 4, "Kenneth": 4, "Steinar": 1}, "spread": 0},
+	"ulf_truth": {"own": "Oğlumu kurtlardan aldın ve bana doğruyu söyledin", "heard": "Ulf'u ormandan sırtında getirmişsin", "who": {"Ragnhild": 14, "Gunnar": 3}, "spread": 3},
+	"ulf_cover": {"own": "Sözünü tuttun, anneme söylemedin", "heard": "Ulf'u ormandan sırtında getirmişsin", "who": {"Ulf": 14, "Ragnhild": 7}, "spread": 3},
+	"theft_told": {"own": "Aç kalmaktan korktuğumu herkese duyurdun", "heard": "Ambarı boşaltanı bulup reise söylemişsin", "who": {"Torstein": -12, "Halvard": 5, "Sigrid": 3, "Steinar": 2}, "spread": 1},
+	"theft_secret": {"own": "Ayıbımı örttün, ambarı cebinden doldurdun", "heard": "Ambarın eksiğini kendi payından doldurmuşsun", "who": {"Torstein": 14, "Halvard": 2}, "spread": 2},
+	"theft_blamed": {"own": "Yapmadığım hırsızlığı üstüme attın", "heard": "Ambarı Steinar'ın boşalttığını söylemişsin", "who": {"Steinar": -14, "Torstein": -2, "Halvard": 2}, "spread": 1},
+	"feud_paid": {"own": "Kan borcunu gümüşle kapattın", "heard": "Hrafn'a babanın borcunu ödemişsin", "who": {"Halvard": 6, "Audur": 3, "Steinar": -1}, "spread": 2},
+	"feud_spared": {"own": "Yerdeki adama el uzattın", "heard": "Hrafn'ı yenip canını bağışlamışsın", "who": {"Halvard": 5, "Freydis": 6, "Bjorn": 3}, "spread": 3},
+	"feud_killed": {"own": "Diz çökmüş adamı öldürdün", "heard": "Hrafn'ı iskelede öldürmüşsün", "who": {"Freydis": -5, "Halvard": -3, "Steinar": 3}, "spread": -2},
 	"met": {"own": "Halimi hatırımı sordun", "heard": "", "who": {}, "self": 1, "spread": 0},
 }
 const FLAGS := {"ring_returned": "ring", "stranger_saved": "stranger_saved", "stranger_sold": "stranger_sold", "monk_spared": "monk_spared",
-	"monk_robbed": "monk_robbed", "sold_out": "sold_out", "refused_gold": "refused_gold", "bear_slain": "bear", "wolves_told": "wolves"}
+	"monk_robbed": "monk_robbed", "sold_out": "sold_out", "refused_gold": "refused_gold", "bear_slain": "bear", "wolves_told": "wolves", "ulf_truth": "ulf_truth", "ulf_cover": "ulf_cover", "theft_told": "theft_told", "theft_secret": "theft_secret",
+	"theft_blamed": "theft_blamed", "feud_paid": "feud_paid", "feud_spared": "feud_spared", "feud_killed": "feud_killed"}
 
 ## What people ask for: [good, amount, asking, thanking].
 const WISHES := {
@@ -368,6 +379,17 @@ func _put(res: String, amount: int) -> void:
 		wood = mini(wood + amount, MAX_WOOD)
 	elif FOOD_VALUE.has(res):
 		food = mini(food + amount * FOOD_VALUE[res], MAX_FOOD)
+
+
+func gift_of_freyr(meals: int) -> void:
+	food = mini(food + meals, MAX_FOOD)
+	changed.emit()
+
+
+## Torstein helped himself before anyone noticed.
+func lose_food(meals: int) -> void:
+	food = maxi(food - meals, 0)
+	changed.emit()
 
 
 ## What Halvard collects for the village ends up in the store.

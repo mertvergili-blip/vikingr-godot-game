@@ -226,7 +226,7 @@ func interact(player: Node) -> void:
 			_reel_in()
 		State.BITE:
 			Sound.play("catch", -4.0)
-			_count = (2 if randf() < 0.25 else 1) + Perks.tools["hook"]
+			_count = (2 if randf() < 0.25 else 1) + Perks.tools["hook"] + (1 if Hero.favour("njord") else 0)
 			_from = _float.global_position
 			_splash(1.0)
 			_ripple(1.9)

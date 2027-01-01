@@ -586,7 +586,7 @@ func hit(amount: float, from: Node3D) -> void:
 		Sound.play_any("hit", 2, -3.0)
 		Sound.play("grunt", -6.0)
 		shake(1.0)
-	Hero.take_damage(amount)
+	Hero.take_damage(amount * (0.7 if Hero.favour("thor") else 1.0))
 
 
 func _fall() -> void:

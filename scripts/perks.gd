@@ -34,11 +34,11 @@ func bless(kind: String) -> void:
 
 
 func yield_of(amount: int) -> int:
-	return ceili(amount * 1.5) if blessing == "bounty" else amount
+	return ceili(amount * 1.5) if blessing == "bounty" or Hero.favour("freyr") else amount
 
 
 func damage() -> float:
-	return 1.4 if blessing == "war" else 1.0
+	return (1.4 if blessing == "war" else 1.0) * (1.25 if Hero.favour("odin") else 1.0)
 
 
 func speed() -> float:

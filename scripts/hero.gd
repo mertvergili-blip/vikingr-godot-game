@@ -72,6 +72,8 @@ func outfit() -> Dictionary:
 	o["woman"] = woman
 	if pelt:
 		o["pelt"] = true
+	if flags.has("marked_day"):
+		o["marked"] = true
 	if tattoo != "":
 		o["tattoo"] = tattoo
 	o["years"] = Folk.hero_age() / 5 * 5

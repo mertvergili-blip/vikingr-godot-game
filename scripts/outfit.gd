@@ -15,7 +15,7 @@ const DEFAULT := {
 	# crest: shaved sides, the top tied back. braid: rings in the beard.
 	"crest": false, "braid": false,
 	# pelt: a whole bear hide for a cloak. tattoo: "claw" or "knot" beside the eye and over the ear.
-	"pelt": false, "tattoo": "",
+	"pelt": false, "tattoo": "", "marked": false,
 }
 const WOOL := 0.0
 const BAND := 1.0
@@ -384,6 +384,8 @@ func _head(s: Sculpt, o: Dictionary) -> void:
 	_grid(rows, true)
 	if o.tattoo != "":
 		_tattoo(s, o.tattoo, skin, w)
+	if o.marked:
+		_tattoo(s, "blood", skin, w)
 	# Neck, buried in the collar below and the skull above.
 	var shade := skin * 0.80
 	shade.a = 1.0
@@ -424,7 +426,16 @@ func _tattoo(s: Sculpt, kind: String, skin: Color, w: Array) -> void:
 	var soot := skin.lerp(Color(0.10, 0.13, 0.17), 0.80)
 	soot.a = 1.0
 	var lines: Array = []
-	if kind == "claw":
+	if kind == "blood":
+		# Sprinkled from the twig at an offering: three strokes down the other side.
+		soot = Color(0.30, 0.02, 0.015)
+		for i in 3:
+			var line: Array = []
+			for k in 7:
+				var q := k / 6.0
+				line.append([-0.48 - i * 0.16 - 0.03 * sin(q * 4.0), lerpf(0.052 - i * 0.007, -0.012 - i * 0.010, q), 0.0026 * (1.0 - q * 0.6)])
+			lines.append(line)
+	elif kind == "claw":
 		# Four claws of a bear, from the brow past the eye to the cheek.
 		for i in 4:
 			var line: Array = []
