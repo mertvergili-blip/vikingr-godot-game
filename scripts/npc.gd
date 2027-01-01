@@ -65,6 +65,12 @@ func _dress() -> void:
 		if Folk.PEOPLE[who]["age"] < 18 and Folk.age(who) >= 19:
 			look["beard"] = 0.5
 	_rig.setup(look)
+	# Free people do not go unarmed.
+	match str(name):
+		"Gunnar": _rig.wear_spear()
+		"Bjorn", "Steinar", "Halvard": _rig.wear_sword()
+	if not look.get("child", false):
+		_rig.wear_seax()
 	set_meta("tall", 1.62 * tall)
 	_rig.scale = build * tall
 

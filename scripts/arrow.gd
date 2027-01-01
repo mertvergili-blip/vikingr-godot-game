@@ -65,7 +65,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		var where := d.struck(a, b, ease)
 		if where != "":
-			d.hit(where, power, _shooter.global_position)
+			d.shot(where, power, _shooter.global_position)
 			_shooter.shake(0.25)
 			queue_free()
 			return
@@ -81,6 +81,12 @@ func _stick(wall: Dictionary) -> void:
 	# The point is buried a hand deep.
 	global_position -= velocity.normalized() * 0.62
 	Sound.play_at("arrow_hit", wall.position, 1.0)
+	var fighter := wall.collider as Fighter
+	if fighter and fighter.side == "saxon":
+		if fighter.shot(power, wall.position.y - fighter.global_position.y, _shooter):
+			_shooter.shake(0.3)
+		queue_free()
+		return
 	if wall.collider.collision_layer & 2:
 		# People are not game: the arrow glances off, and they have a word to say.
 		var who: Node = wall.collider.get_parent()

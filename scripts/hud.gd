@@ -466,6 +466,9 @@ func _update_marker(m: VBoxContainer, goal: Array, player: Node3D) -> void:
 	var inner := Rect2(Vector2(350, 130), size - Vector2(450, 360))
 	p = p.clamp(inner.position, inner.end)
 	m.position = p - Vector2(m.size.x * 0.5, m.size.y)
+	# The second marker gives way when both point the same way.
+	if m == _whisper and _marker.visible and m.get_rect().grow(4.0).intersects(_marker.get_rect()):
+		m.position.y = _marker.position.y - m.size.y - 4.0
 
 
 func _on_loaded() -> void:

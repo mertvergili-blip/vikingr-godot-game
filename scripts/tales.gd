@@ -125,6 +125,38 @@ const TREES := {
 		"winter": {"t": "Yetmez. Her ağız günde bir lokma ister, kış dört gün sürer, biz on kişiyiz. Hesabı sen yap. Ambar, büyük evin yanında. Kapısı herkese açık.", "c": [["Payımı koyarım.", "", {"flag": "met_sigrid", "saga": "Sigrid hesabı önüme koydu: Kış dört gün, ağız on. Ambar yetmiyor."}]]},
 		"beer": {"t": "Herkes birayı duyunca geliyor. Buğdayı duyunca gelen yok. Farkı görüyor musun?", "c": [["Buğdayla gelirim.", "", {"flag": "met_sigrid"}]]},
 	},
+	"gunnar_wolves": {
+		"start": {"t": "{name}. Geyiği temiz indirmişsin. Ama geyiğin peşinde olan yalnız sen değilsin. Üç kurt. Dün gece ağılın dibine kadar geldiler. Çit çiğnenmiş.", "c": [
+			["Nerede yatıyorlar?", "where", {}], ["Korkuyor musun, Gunnar?", "fear", {"might": 1}]]},
+		"fear": {"t": "Korkmayan avcı tanırım. Hepsini gömdüm. Kurt tek geldiğinde bakar, üç geldiğinde sayar.", "c": [["Nerede yatıyorlar?", "where", {}]]},
+		"where": {"t": "Kuzeybatıda, kayaların altında. Arkanı açık bırakma. Biri oyalar, öteki ısırır. Atlayacak olan önce yere çöker, o an karşıla.", "c": [
+			["Üçünü de bitiririm.", "", {"flag": "wolf_hunt", "saga": "Gunnar'a söz verdim: Ağıla inen üç kurdu bulacağım."}]]}},
+	"gunnar_slain": {
+		"start": {"t": "Üçü de mi? Karnı şiş dişi de mi? ...Olan olmuş. Ağıl bu kış rahat eder. Orman etmez belki.", "c": [
+			["Köy ormandan önce gelir.", "", {"flag": "wolves_told", "might": 1, "fame": 8, "gold": 15, "saga": "Kurtların üçünü de öldürdüm. Gunnar teşekkür etti ama gülmedi."}]]}},
+	"gunnar_spared": {
+		"start": {"t": "İkisini gördüm, taşa yatırmışsın. Üçüncüsü?", "c": [
+			["Yavruluydu. Bıraktım.", "truth", {"honor": 1}], ["Kaçtı, yetişemedim.", "lie", {"cunning": 1}]]},
+		"truth": {"t": "Babam da bırakırdı. 'Ormanı boşaltan, oğluna boş orman bırakır' derdi. Al, bu senin.", "c": [["Eyvallah.", "", {"flag": "wolves_told", "fame": 10, "gold": 15, "saga": "Yavrulu kurdu bıraktım. Gunnar bunun için bana daha çok saygı duydu."}]]},
+		"lie": {"t": "Kaçtı demek. İzinde yürüdüm, {name}. On adım ötende durmuş, sana bakmış. Neyse. İyi iş.", "c": [["...", "", {"flag": "wolves_told", "fame": 6, "gold": 15}]]}},
+	"gunnar_cabin": {
+		"start": {"t": "Dağda bir kulübe var. Babanla ikimiz yaptık. İnsan orada bir iki gece tek başına kalınca kendini tanır. Ya da donar. Baban senin yaşındayken gitti.", "c": [
+			["Ben de giderim.", "go", {}], ["Ne buldu orada?", "found", {}]]},
+		"found": {"t": "Söylemedi. Ama giden çocuktu, inen çocuk değildi.", "c": [["Gidiyorum.", "go", {}]]},
+		"go": {"t": "Kuzeye, derenin başına yürü. Baltanı yanından ayırma. Et asarsan kokusu uzağa gider, orada senden büyük olanlar da acıkır.", "c": [
+			["Tek başıma.", "", {"flag": "cabin_started", "saga": "Babamın kulübesine gidiyorum. Kimseyi yanıma almadım."}]]}},
+	"bear_name": {
+		"start": {"t": "Kar yeniden sessiz. Omuzunda derin bir pençe izi, ellerinde buhar. Köy bunu anlatacak. Sana ne diyecekler?", "c": [
+			["Ayıpostlu", "", {"nick": "Ayıpostlu", "saga": "Dağdan inerken adım değişmişti: Ayıpostlu."}],
+			["Demirpençe", "", {"nick": "Demirpençe", "saga": "Dağdan inerken adım değişmişti: Demirpençe."}],
+			["Ayıboğan", "", {"nick": "Ayıboğan", "saga": "Dağdan inerken adım değişmişti: Ayıboğan."}]]}},
+	"audur_tattoo": {
+		"start": {"t": "{nick}. Evet, duydum. Taşlar bile duydu. Post eskir, güve yer. Derinin altına işlenen kalır. Is ve iğne. Otur.", "c": [
+			["Pençe izini işle", "hurt", {"tattoo": "claw", "fame": 4, "saga": "Auður ayının pençesini şakağıma işledi. Ses çıkarmadım."}],
+			["Bitmeyen düğümü işle", "hurt", {"tattoo": "knot", "fame": 4, "saga": "Auður alnıma başı sonu olmayan bir düğüm işledi."}],
+			["Derim böyle kalsın", "no", {"flag": "tattoo_refused"}]]},
+		"hurt": {"t": "...Kıpırdama. Ayının hakkı bu. Sen onun canını aldın, o senin yüzünde yaşayacak. Bitti.", "c": [["Artık ikimiz de buradayız.", "", {}]]},
+		"no": {"t": "Peki. Bazı izler zaten görünmez.", "c": [["Öyle.", "", {}]]}},
 	"wait_season": {
 		"start": {"t": "Ocağın başına otur. Dışarıda günler geçer, mevsim döner. Ambarda ne varsa köy onunla yaşar, sen de heybendekiyle.", "c": [
 			["Mevsim dönene kadar kal", "", {"season": true}], ["Vazgeç", "", {}]]}},

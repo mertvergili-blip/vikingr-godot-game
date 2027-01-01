@@ -32,6 +32,10 @@ var might := 0
 var shield := false
 var sword := false
 var bow := false
+## A bear's hide for a cloak, the name it earned, and the marks under the skin.
+var pelt := false
+var nick := ""
+var tattoo := ""
 var arrows := 0
 var raids := 0
 var flags: Dictionary = {}
@@ -50,7 +54,12 @@ func _process(delta: float) -> void:
 
 
 func full_name() -> String:
-	return "%s, %s %s" % [hero_name, father, "kızı" if woman else "oğlu"]
+	return "%s%s, %s %s" % [hero_name, "" if nick == "" else " " + nick, father, "kızı" if woman else "oğlu"]
+
+
+## Days left of a god's goodwill after an offering.
+func favour(god: String) -> bool:
+	return int(flags.get("favour_" + god, -1)) >= GameClock.day
 
 
 func outfit() -> Dictionary:
@@ -61,6 +70,10 @@ func outfit() -> Dictionary:
 	o["crest"] = cut == 1
 	o["armor"] = armor()
 	o["woman"] = woman
+	if pelt:
+		o["pelt"] = true
+	if tattoo != "":
+		o["tattoo"] = tattoo
 	o["years"] = Folk.hero_age() / 5 * 5
 	return o
 
@@ -109,7 +122,7 @@ func reset() -> void:
 
 func to_data() -> Dictionary:
 	return {"name": hero_name, "father": father, "woman": woman, "hair": hair, "cut": cut, "cloth": cloth, "health": health, "food": food,
-		"honor": honor, "cunning": cunning, "might": might, "shield": shield, "sword": sword, "bow": bow, "arrows": arrows, "raids": raids, "flags": flags, "saga": saga}
+		"honor": honor, "cunning": cunning, "might": might, "shield": shield, "sword": sword, "bow": bow, "pelt": pelt, "nick": nick, "tattoo": tattoo, "arrows": arrows, "raids": raids, "flags": flags, "saga": saga}
 
 
 func from_data(d: Dictionary) -> void:
@@ -127,6 +140,9 @@ func from_data(d: Dictionary) -> void:
 	shield = d.get("shield", false)
 	sword = d.get("sword", false)
 	bow = d.get("bow", false)
+	pelt = d.get("pelt", false)
+	nick = d.get("nick", "")
+	tattoo = d.get("tattoo", "")
 	arrows = int(d.get("arrows", 0))
 	raids = int(d.get("raids", 0))
 	flags = d.get("flags", {})

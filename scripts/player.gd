@@ -51,6 +51,13 @@ var sneaking := false
 var seated := false
 var _sword: Node3D
 var _shield: Node3D
+var _knife: Node3D
+## Beasts or enemies close by at home: seconds since the last one was seen.
+var _calm := 0.0
+var _sense := 0.0
+## Set while sitting with a rod; called when the hero walks off.
+var leave_pose := Callable()
+var pose := ""
 var _swing := -1.0
 var _struck := false
 var _queued := false
@@ -127,18 +134,67 @@ func dress() -> void:
 	rig.hold("hand_r", _axe)
 	_sword = CharacterRig.make_sword()
 	rig.hold("hand_r", _sword)
+	_knife = CharacterRig.make_seax()
+	rig.hold("hand_r", _knife)
 	_shield = null
-	if armed and Hero.shield:
+	if Hero.shield:
 		_shield = CharacterRig.make_shield(Color(1.5, 0.45, 0.35))
 		rig.hold_shield(_shield)
-	if Hero.bow and not armed:
+	if Hero.bow:
 		rig.give_bow()
+	rig.wear_seax()
 	_show_weapon(armed)
 
 
 func _show_weapon(on: bool) -> void:
 	_axe.visible = on and not (armed and Hero.sword)
 	_sword.visible = on and armed and Hero.sword
+	_knife.visible = false
+	if _shield:
+		_shield.visible = on and armed
+
+
+## Weapons come out by themselves when something means harm, and go away again.
+func _sense_danger(delta: float) -> void:
+	_sense -= delta
+	if _sense > 0.0 or Journey.away() or arena.z > 0.0:
+		return
+	_sense = 0.3
+	var near := false
+	for f: Node3D in _foes():
+		if f.is_alive() and f.global_position.distance_to(global_position) < 24.0 and (f.angry() if f is Predator else f.state != Fighter.State.POST):
+			near = true
+	_calm = 0.0 if near else _calm + 0.3
+	if near and not armed:
+		_arm(true)
+	elif armed and not near and _calm > 3.5 and _pull < 0.0 and _swing < 0.0 and not _fallen:
+		_arm(false)
+
+
+func _arm(on: bool) -> void:
+	_cancel_work()
+	stand()
+	armed = on
+	_last_stand = true
+	_queued = false
+	_guarding = 0.0
+	rig.guard = 0.0
+	Sound.battle = on
+	_bind_mouse()
+	_show_weapon(on)
+	Sound.play("clang0", -16.0)
+	Hero.changed.emit()
+
+
+func _foes() -> Array:
+	var all := get_tree().get_nodes_in_group("saxon")
+	all.append_array(get_tree().get_nodes_in_group("beast"))
+	return all
+
+
+## From the hero's chest to the hide of a beast, or to the middle of a man.
+func _gap(f: Node3D) -> float:
+	return ((f.global_position - global_position) * Vector3(1, 0, 1)).length() - (f.girth * 0.8 if f is Predator else 0.0)
 
 
 func face(at: Vector3) -> void:
@@ -169,6 +225,19 @@ func set_dueling(on: bool, ring := Vector3.ZERO) -> void:
 	dress()
 
 
+## Back on their feet after being carried home.
+func recover() -> void:
+	beaten = false
+	_fallen = false
+	_reel = 0.0
+	_rolling = 0.0
+	_swing = -1.0
+	_rise_time = 0.0
+	if armed:
+		_arm(false)
+	rig.play("Idle")
+
+
 func is_alive() -> bool:
 	return Hero.health > 0.0
 
@@ -195,6 +264,13 @@ func set_enabled(on: bool) -> void:
 		_swing = -1.0
 		_queued = false
 		_pull = -1.0
+
+
+## Swings the camera beside the hero so the water in front can be seen.
+func look_aside(yaw: float, pitch: float) -> void:
+	var t := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	t.tween_property(self, "_yaw", _yaw + angle_difference(_yaw, yaw), 0.7)
+	t.tween_property(self, "_pitch", pitch, 0.7)
 
 
 func get_yaw() -> float:
@@ -253,10 +329,13 @@ func _process(delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("crouch"):
 		sneaking = not sneaking
-	if armed:
+	_sense_danger(delta)
+	if _pull < 0.0 and armed:
 		_fight(delta)
-	else:
+	if not _fallen and _rolling <= 0.0 and _reel <= 0.0 and _swing < 0.0:
 		_archery(delta)
+	elif _pull >= 0.0:
+		_pull = -1.0
 	var target: Interactable = _work if _work else (null if arena.z > 0.0 or _pull >= 0.0 else zone.get_best(-rig.global_basis.z))
 	hud.set_prompt(target.prompt_text if target else "", target == null or target.can_interact())
 	hud.set_work(_work_t / _work.work_time if _work else -1.0)
@@ -279,14 +358,16 @@ const ARROW_SPEED := 46.0
 
 
 func _can_shoot() -> bool:
-	return Hero.bow and not _work and not _swimming and not seated and global_position.y < 200.0
+	return pose == "" and Hero.bow and not _work and not _swimming and not seated and global_position.y < 200.0
 
 
 ## Hold to draw, look to aim, let go to loose. Jumping lets the string down.
 func _archery(delta: float) -> void:
 	_loosed = maxf(_loosed - delta, 0.0)
+	# At home the guard key is free to draw the bow as well.
+	var keys: Array = ["bow"] if armed else ["bow", "guard"]
 	if _pull < 0.0:
-		if _can_shoot() and _loosed <= 0.0 and Input.is_action_just_pressed("guard"):
+		if _can_shoot() and _loosed <= 0.0 and keys.any(func(k: String) -> bool: return Input.is_action_just_pressed(k)):
 			if Hero.arrows <= 0:
 				Interactable.hud(self).toast("Okun kalmadı. Av sehpasında odundan yap")
 			else:
@@ -297,7 +378,7 @@ func _archery(delta: float) -> void:
 		_pull = -1.0
 		return
 	_pull += delta
-	if not Input.is_action_pressed("guard") or Input.is_action_just_pressed("attack"):
+	if not keys.any(func(k: String) -> bool: return Input.is_action_pressed(k)) or Input.is_action_just_pressed("attack"):
 		if _strength() > 0.3:
 			_loose()
 		_pull = -1.0
@@ -312,12 +393,12 @@ func _sight() -> Vector3:
 	var from := camera.global_position
 	var ahead := -camera.global_basis.z
 	from += ahead * (arm.spring_length * 0.9)
-	var q := PhysicsRayQueryParameters3D.create(from, from + ahead * 90.0, 1)
+	var q := PhysicsRayQueryParameters3D.create(from, from + ahead * 90.0, 3 if armed else 1)
 	q.exclude = [get_rid()]
 	var wall := get_world_3d().direct_space_state.intersect_ray(q)
 	var at: Vector3 = wall.position if wall else from + ahead * 90.0
-	for d: Node3D in get_tree().get_nodes_in_group("game"):
-		var chest := d.global_position + Vector3.UP * 0.95
+	for d: Deer in get_tree().get_nodes_in_group("game"):
+		var chest := d.global_position + Vector3.UP * d.chest * d.size
 		var along := (chest - from).dot(ahead)
 		if along > 2.0 and along < from.distance_to(at) and (from + ahead * along).distance_to(chest) < 0.9:
 			at = from + ahead * along
@@ -398,6 +479,7 @@ func _fight(delta: float) -> void:
 			_land_blow()
 		if _swing >= SWING_END:
 			_swing = -1.0
+			_show_weapon(armed)
 
 
 func _start_swing() -> void:
@@ -411,6 +493,11 @@ func _start_swing() -> void:
 	var foe := _nearest_foe(3.4)
 	if foe:
 		face(foe.global_position)
+		# Close in on a beast that is down: that is work for the knife.
+		if foe is Predator and foe.broken:
+			_axe.visible = false
+			_sword.visible = false
+			_knife.visible = true
 
 
 func _start_roll() -> void:
@@ -430,11 +517,11 @@ func _start_roll() -> void:
 func _nearest_foe(reach: float) -> Node3D:
 	var best: Node3D = null
 	var best_score := INF
-	for f: Node3D in get_tree().get_nodes_in_group("saxon"):
+	for f: Node3D in _foes():
 		var to := f.global_position - global_position
-		if not f.is_alive() or to.length() > reach:
+		if not f.is_alive() or _gap(f) > reach or (f is Predator and not f.angry()):
 			continue
-		var score := to.length() - to.normalized().dot(-rig.global_basis.z) * 1.2
+		var score := _gap(f) - to.normalized().dot(-rig.global_basis.z) * 1.2
 		if score < best_score:
 			best_score = score
 			best = f
@@ -443,9 +530,9 @@ func _nearest_foe(reach: float) -> Node3D:
 
 func _land_blow() -> void:
 	var power := ((26.0 if Hero.sword else 17.0) + Hero.might * 1.5) * Perks.damage()
-	for f: Node3D in get_tree().get_nodes_in_group("saxon"):
+	for f: Node3D in _foes():
 		var to := (f.global_position - global_position) * Vector3(1, 0, 1)
-		if f.is_alive() and to.length() < REACH and to.normalized().dot(-rig.global_basis.z.normalized()) > 0.3:
+		if f.is_alive() and _gap(f) < REACH and to.normalized().dot(-rig.global_basis.z.normalized()) > 0.3:
 			var final: bool = f.broken
 			f.hit(power, self)
 			shake(1.0 if final else 0.5)
@@ -534,7 +621,7 @@ func _struggle(delta: float) -> void:
 		rig.replay("Roll", 1.6)
 		Sound.play("cheer", -10.0)
 		hud.set_struggle(-1.0, "")
-		for f: Node3D in get_tree().get_nodes_in_group("saxon"):
+		for f: Node3D in _foes():
 			if f.is_alive() and f.global_position.distance_to(global_position) < 3.5:
 				f.reel(1.1)
 	elif _rise_time <= 0.0:
@@ -544,6 +631,8 @@ func _struggle(delta: float) -> void:
 
 func _update_camera(delta: float) -> void:
 	_aim = move_toward(_aim, 1.0 if _pull >= 0.0 or (_loosed > 0.1 and not armed) else 0.0, delta * 4.5)
+	if armed and _swing < 0.0 and (_axe.visible or _sword.visible) == (_aim > 0.15):
+		_show_weapon(_aim <= 0.15)
 	rig.aim = _aim
 	rig.pull = _strength() if _pull >= 0.0 else 0.0
 	rig.aim_dir = -camera.global_basis.z
@@ -567,6 +656,8 @@ func _physics_process(delta: float) -> void:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back", 0.2)
 		if _touch_move != Vector2.ZERO:
 			input = _touch_move
+	if leave_pose.is_valid() and input.length() > 0.3:
+		leave_pose.call()
 	if _work and input.length() > 0.3 and _work_t > 0.1:
 		_cancel_work()
 	if _work:
@@ -687,7 +778,7 @@ func _watch_people() -> void:
 	rig.gaze = Vector3.INF
 	var foe := _nearest_foe(7.0) if armed else null
 	if foe:
-		rig.gaze = foe.global_position + Vector3.UP * 1.5
+		rig.gaze = foe.global_position + Vector3.UP * (foe.chest if foe is Predator else 1.5)
 		return
 	for v: Node3D in get_tree().get_nodes_in_group("villager"):
 		var d := v.global_position.distance_to(global_position)
@@ -721,6 +812,8 @@ func _animate(speed: float, delta: float) -> void:
 		rig.travel("Jog_Fwd", speed)
 	elif speed > 0.3:
 		rig.travel("Walk", speed)
+	elif pose != "":
+		rig.play(pose)
 	elif armed and (_guarding > 0.0 or _nearest_foe(9.0)):
 		rig.play("Sword_Idle")
 	else:

@@ -14,6 +14,8 @@ const DEFAULT := {
 	"armor": 0, "leather": Color(0.43, 0.27, 0.16),
 	# crest: shaved sides, the top tied back. braid: rings in the beard.
 	"crest": false, "braid": false,
+	# pelt: a whole bear hide for a cloak. tattoo: "claw" or "knot" beside the eye and over the ear.
+	"pelt": false, "tattoo": "",
 }
 const WOOL := 0.0
 const BAND := 1.0
@@ -78,7 +80,9 @@ func _build(mi: MeshInstance3D, o: Dictionary) -> ArrayMesh:
 	_extras(sculpt, o)
 	_flush(mesh, _shader("garment"))
 	_hair(sculpt, o)
-	if o.fur:
+	if o.pelt:
+		_bearskin()
+	elif o.fur:
 		_fur()
 	if _v.size() > 0:
 		_flush(mesh, _shader("hair"))
@@ -378,6 +382,8 @@ func _head(s: Sculpt, o: Dictionary) -> void:
 			row.append([Sculpt.CENTER + p, c, w, Vector2(jaw, smile), Vector2.ZERO])
 		rows.append(row)
 	_grid(rows, true)
+	if o.tattoo != "":
+		_tattoo(s, o.tattoo, skin, w)
 	# Neck, buried in the collar below and the skull above.
 	var shade := skin * 0.80
 	shade.a = 1.0
@@ -411,6 +417,43 @@ func _head(s: Sculpt, o: Dictionary) -> void:
 				if d.x * side > 0.0:
 					v.x -= side * 0.0075 * exp(-(d.y * d.y * 5.0 + pow(d.z - 0.15, 2.0) * 5.0))
 				return v + Vector3(side * 0.004, 0, 0), skin.lerp(Color(0.72, 0.34, 0.27), 0.22), w, Vector2.ZERO, 14, 10)
+
+
+## Soot pricked under the skin: blue-black lines that follow the face.
+func _tattoo(s: Sculpt, kind: String, skin: Color, w: Array) -> void:
+	var soot := skin.lerp(Color(0.10, 0.13, 0.17), 0.80)
+	soot.a = 1.0
+	var lines: Array = []
+	if kind == "claw":
+		# Four claws of a bear, from the brow past the eye to the cheek.
+		for i in 4:
+			var line: Array = []
+			for k in 9:
+				var q := k / 8.0
+				line.append([0.66 + i * 0.17 + 0.16 * q - 0.10 * sin(q * PI), lerpf(0.050 - i * 0.004, -0.030 + i * 0.007, q), 0.0023 * sin((q * 0.85 + 0.12) * PI)])
+			lines.append(line)
+	else:
+		# Two strands that never end, over the brow and back along the temple.
+		for i in 2:
+			for side: float in [-1.0, 1.0]:
+				var line: Array = []
+				for k in 25:
+					var q := k / 24.0
+					line.append([side * lerpf(0.10, 1.35, q), lerpf(0.043, 0.030, q) + sin(q * 15.0 + i * PI) * 0.0065, 0.0013])
+				lines.append(line)
+	for line: Array in lines:
+		var rows: Array = []
+		for k in line.size():
+			var here: Vector3 = s.at(line[k][0], line[k][1])
+			var next: Vector3 = s.at(line[mini(k + 1, line.size() - 1)][0], line[mini(k + 1, line.size() - 1)][1])
+			var last: Vector3 = s.at(line[maxi(k - 1, 0)][0], line[maxi(k - 1, 0)][1])
+			var out := (here * Vector3(1, 0.3, 1)).normalized()
+			var across := (next - last).cross(out).normalized() * float(line[k][2])
+			var row: Array = []
+			for c: float in [-1.0, 1.0]:
+				row.append([Sculpt.CENTER + here + across * c + out * 0.0011, soot, w, Vector2.ZERO, Vector2.ZERO])
+			rows.append(row)
+		_grid(rows, true)
 
 
 # --- clothes -----------------------------------------------------------------
@@ -807,6 +850,75 @@ func _beard(s: Sculpt, o: Dictionary, head: Array) -> void:
 				path.append(c + p + Vector3(0, 0, 0.0045 + 0.001 * layer))
 				face.append(Vector3(side * x * 9.0, 0.0, 1.0).normalized())
 			_lock(path, face, 0.020, hair, [head], 0.0, 0)
+
+
+## A bear's hide hung over the shoulders down to the calves, paws and all.
+func _bearskin() -> void:
+	var tone := Color(0.36, 0.245, 0.155)
+	var shape := func(u: float, t: float) -> Vector3:
+		# u: -1..1 around the back, t: shoulder to hem.
+		var a := u * lerpf(2.15, 1.55, smoothstep(0.0, 0.6, t))
+		var wide := lerpf(0.235, 0.40, smoothstep(0.0, 1.0, t)) + 0.03 * sin(minf(t * 5.0, 1.0) * PI)
+		var deep := lerpf(0.165, 0.30, t)
+		var hem := 0.16 * (1.0 - absf(u)) + 0.05 * sin(u * 11.0)
+		return Vector3(sin(a) * wide, lerpf(1.545 - 0.035 * absf(u), 0.62 - hem, t), -0.035 - cos(a) * deep)
+	# The backing keeps daylight out between the locks.
+	var rows: Array = []
+	for r in 15:
+		var t := r / 14.0
+		var row: Array = []
+		for k in 21:
+			var u := k / 10.0 - 1.0
+			var p: Vector3 = shape.call(u, t * 0.97)
+			var w: Array = _near(p * Vector3(0.9, 1, 0.9)) if t < 0.18 else _named([["spine_03", maxf(1.0 - t * 1.15, 0.0)], ["pelvis", minf(t * 1.15, 1.0)]])
+			row.append([p * Vector3(0.97, 1, 0.97), tone * 0.55, w, Vector2(0.28, 0.35), Vector2(smoothstep(0.15, 1.0, t) * 0.8, 0)])
+		rows.append(row)
+	_grid(rows, false)
+	var rowsn := 13 if Mats.plain else 18
+	for r in rowsn:
+		var t := float(r) / rowsn
+		var count := 24 if Mats.plain else 34
+		for k in count:
+			var u := lerpf(-1.0, 1.0, (k + 0.5 * (r % 2)) / (count - 0.5))
+			var root: Vector3 = shape.call(u, t)
+			var below: Vector3 = shape.call(u, minf(t + 0.11, 1.08))
+			var out := Vector3(root.x, 0.06, root.z + 0.03).normalized()
+			var long := (below - root) * _rng.randf_range(0.85, 1.35)
+			var path: Array = []
+			var face: Array = []
+			for j in 3:
+				var q := j / 2.0
+				path.append(root + long * q + out * (0.012 + 0.028 * sin(q * 2.2)))
+				face.append(out)
+			var w: Array = _near(root * Vector3(0.9, 1, 0.9)) if t < 0.18 else _named([["spine_03", maxf(1.0 - t * 1.15, 0.0)], ["pelvis", minf(t * 1.15, 1.0)]])
+			_lock(path, face, 0.062, tone.lerp(Color(0.58, 0.42, 0.27), _rng.randf() * 0.45), [w], smoothstep(0.15, 1.0, t) * 0.8, k % 2)
+	# The ruff folds outward at the neck; two forepaws hang on the chest.
+	for layer in 3:
+		for k in 34:
+			var a := TAU * (k + layer * 0.5) / 34.0
+			if cos(a) > 0.90:
+				continue
+			var f := layer / 2.0
+			var root := Vector3(sin(a) * lerpf(0.215, 0.135, f), lerpf(1.500, 1.575, f) - maxf(cos(a), 0.0) * 0.045, -0.035 + cos(a) * lerpf(0.150, 0.100, f))
+			var out := Vector3(sin(a), 0.6, cos(a)).normalized()
+			var path: Array = []
+			var face: Array = []
+			for j in 3:
+				var q := j / 2.0
+				path.append(root + out * 0.040 * sin(q * 2.0 + 0.5) + Vector3(sin(a) * 0.8, -0.60, cos(a) * 0.7) * 0.105 * q)
+				face.append(out)
+			_lock(path, face, 0.058, tone.lerp(Color(0.62, 0.45, 0.30), _rng.randf() * 0.5), [_near(root)], 0.05, k % 2)
+	for s: float in [-1.0, 1.0]:
+		for k in 9:
+			var a := TAU * k / 9.0
+			var path: Array = []
+			var face: Array = []
+			for j in 5:
+				var q := j / 4.0
+				var out := Vector3(sin(a), 0, cos(a))
+				path.append(Vector3(s * lerpf(0.150, 0.125, q), lerpf(1.455, 1.145, q), lerpf(0.105, 0.172, minf(q * 2.0, 1.0))) + out * lerpf(0.040, 0.030, q) * Vector3(1, 1, 0.6))
+				face.append(out)
+			_lock(path, face, 0.050, tone.lerp(Color(0.52, 0.37, 0.24), _rng.randf() * 0.4), [_named([["spine_03", 0.8], ["spine_02", 0.2]])], 0.0, k % 2)
 
 
 ## Wolf fur around the shoulders: short tufts, each row over the last.

@@ -26,12 +26,21 @@ func pending(who: String) -> String:
 				return "audur_dream_done"
 			if GameClock.day >= 1 and not h.has("dream_started") and not h.has("dream_refused"):
 				return "audur_dream"
+			if h.nick != "" and h.tattoo == "" and not h.has("tattoo_refused"):
+				return "audur_tattoo"
 		"Freydis":
 			if not h.has("met_freydis"):
 				return "freydis_meet"
 		"Torstein", "Ragnhild", "Ulf", "Gunnar", "Sigrid":
 			if not h.has("met_" + who.to_lower()):
 				return who.to_lower() + "_meet"
+			if who == "Gunnar":
+				if h.has("first_hunt") and not h.has("wolf_hunt"):
+					return "gunnar_wolves"
+				if h.has("wolves_gone") and not h.has("wolves_told"):
+					return "gunnar_spared" if h.has("wolf_spared") else "gunnar_slain"
+				if h.has("wolves_told") and not h.has("cabin_started") and not h.has("bear_slain"):
+					return "gunnar_cabin"
 		"Steinar":
 			if not h.has("met_steinar"):
 				return "steinar_meet"
@@ -76,6 +85,16 @@ func rumors() -> Array[String]:
 		out.append("Gunnar babanın yayını av sehpasına astı")
 	elif h.bow and not h.has("first_hunt"):
 		out.append("Geyik izini sür" if h.has("read_tracks") else "Ormanın kıyısında taze iz var")
+	if h.has("first_hunt") and h.has("met_gunnar") and not h.has("wolf_hunt"):
+		out.append("Gunnar'ın bir derdi var")
+	if h.has("wolf_hunt") and not h.has("wolves_gone"):
+		out.append("Gunnar için üç kurt avla")
+	if h.has("wolves_gone") and not h.has("wolves_told"):
+		out.append("Gunnar'a kurtları anlat")
+	if h.has("cabin_started") and not h.has("bear_slain"):
+		out.append("Dağdaki kulübede tek başına gecele")
+	if h.nick != "" and h.tattoo == "" and not h.has("tattoo_refused"):
+		out.append("Auður seni görmek istiyor")
 	if duel_open():
 		out.append("Steinar'a meydan okuyabilirsin")
 	return out
@@ -104,11 +123,19 @@ func rumor_goal(tree: SceneTree) -> Array:
 		var hunt := tree.get_first_node_in_group("hunt")
 		if hunt and not hunt._way.is_empty():
 			return [hunt._ahead, "İz"]
+	if h.has("wolf_hunt") and not h.has("wolves_gone"):
+		for w: Predator in tree.get_nodes_in_group("beast"):
+			if w.kind == "wolf":
+				return [w, "Kurt sürüsü"]
+	if h.has("wolves_gone") and not h.has("wolves_told"):
+		return [main.get_node_or_null("Gunnar"), "Gunnar"]
+	if h.has("cabin_started") and not h.has("bear_slain"):
+		return [tree.get_first_node_in_group("cabin_door"), "Dağ kulübesi"]
 	return []
 
 
 func fill(text: String) -> String:
-	return text.replace("{name}", Hero.hero_name)
+	return text.replace("{name}", Hero.hero_name).replace("{nick}", Hero.nick)
 
 
 func meets(needs: Dictionary) -> bool:
@@ -134,6 +161,10 @@ func apply(e: Dictionary) -> void:
 			"saga": Hero.write(v)
 			"bless": Perks.bless(v)
 			"sword": Hero.sword = true
+			"nick": Hero.nick = v
+			"tattoo":
+				Hero.tattoo = v
+				get_tree().call_group("player", "dress")
 			"health": Hero.health = maxf(Hero.health + v, 10.0)
 			"loot": Journey.add_loot(v)
 			"duel": get_tree().call_group.call_deferred("duel", "begin")

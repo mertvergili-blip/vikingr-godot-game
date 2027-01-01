@@ -41,10 +41,12 @@ const DEEDS := {
 	"broken": {"own": "Bana söz verdin, getirmedin", "heard": "{o} boşuna beklemiş, sözünü tutmamışsın", "who": {}, "self": -6, "spread": -3},
 	"healed": {"own": "Hastayken başımda sen vardın", "heard": "{o} hastayken başında beklemişsin", "who": {}, "self": 9, "spread": 3},
 	"store": {"own": "Ambara kendi payından koydun", "heard": "Ambara kendi payından koymuşsun", "who": {"Halvard": 3, "Sigrid": 3}, "spread": 1},
+	"bear": {"own": "Ayıyı tek başına devirdin", "heard": "Dağda bir ayıyla tek başına dövüşmüşsün", "who": {"Gunnar": 6, "Halvard": 3, "Steinar": -2}, "spread": 3},
+	"wolves": {"own": "Kurtları ağıldan uzak tuttun", "heard": "Ağıla inen kurtları avlamışsın", "who": {"Gunnar": 5, "Torstein": 2}, "spread": 2},
 	"met": {"own": "Halimi hatırımı sordun", "heard": "", "who": {}, "self": 1, "spread": 0},
 }
 const FLAGS := {"ring_returned": "ring", "stranger_saved": "stranger_saved", "stranger_sold": "stranger_sold", "monk_spared": "monk_spared",
-	"monk_robbed": "monk_robbed", "sold_out": "sold_out", "refused_gold": "refused_gold"}
+	"monk_robbed": "monk_robbed", "sold_out": "sold_out", "refused_gold": "refused_gold", "bear_slain": "bear", "wolves_told": "wolves"}
 
 ## What people ask for: [good, amount, asking, thanking].
 const WISHES := {

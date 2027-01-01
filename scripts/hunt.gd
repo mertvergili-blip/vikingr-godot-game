@@ -8,6 +8,9 @@ const STAND := Vector2(18.5, -20.5)
 const BUTT := Vector2(11.5, -27.5)
 const PRINTS := 260
 const PRINT_LAST := 260.0
+const HARES := 5
+## Where the three wolves of Gunnar's errand lie up.
+const DEN := Vector2(-46, -44)
 const HERDS := [[true, false, false], [false, false]]
 
 var _terrain: Node
@@ -22,6 +25,10 @@ var _next := 0
 var _tick := 0.0
 var _trail: InteractPoint
 ## Points along the fresh trail, and the one the hunter is heading for.
+var _pack: Array = []
+var _hares: Array = []
+var _was_night := false
+var _carrying := false
 var _way := PackedVector2Array()
 var _ahead := Marker3D.new()
 
@@ -149,6 +156,95 @@ func _process(delta: float) -> void:
 	if _day != GameClock.day:
 		_day = GameClock.day
 		_new_day()
+	_watch_night()
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	if hero.beaten and hero.arena.z == 0.0 and not _carrying and not Journey.away():
+		_carry_home(hero)
+
+
+# --- Wolves, and what the night brings ----------------------------------
+
+## Some nights a pack comes down from the hills; winter makes them bold.
+func _watch_night() -> void:
+	var night := GameClock.get_period() == "night"
+	_pack = _pack.filter(func(w: Variant) -> bool: return is_instance_valid(w) and w.is_alive())
+	if night and not _was_night and _pack.is_empty() and Hero.has("first_hunt") and randf() < (0.65 if GameClock.is_winter() else 0.3):
+		var hero: Node3D = get_tree().get_first_node_in_group("player")
+		release_pack(_wild(randf() * TAU, hero.global_position), 3 if GameClock.is_winter() else 2)
+		Sound.play("howl", -9.0)
+		Interactable.hud(self).toast("Ormanda kurtlar uluyor")
+	if _was_night and not night and not Hero.has("wolf_hunt"):
+		for w: Predator in _pack:
+			if w.act == Predator.Act.ROAM:
+				w.queue_free()
+		_pack.clear()
+	_was_night = night
+	if Hero.has("wolf_hunt") and not Hero.has("wolves_gone") and _pack.is_empty() and not _carrying:
+		release_pack(DEN, 3)
+
+
+func release_pack(at: Vector2, count: int) -> void:
+	for i in count:
+		var w := release("wolf", at + Vector2.from_angle(i * 2.1) * randf_range(1.5, 4.0), i == 0)
+		_pack.append(w)
+
+
+func release(kind: String, at: Vector2, big := false) -> Predator:
+	var b := Predator.new()
+	add_child(b)
+	b.setup_as(kind, self, _terrain, at, big)
+	b.bolted.connect(_alarm.bind(b))
+	b.fell.connect(_down)
+	b.angered.connect(func(who: Predator) -> void:
+		for o: Predator in _pack:
+			if is_instance_valid(o) and o != who and o.global_position.distance_to(who.global_position) < 30.0:
+				o.turn_on_hero(false))
+	return b
+
+
+func clear_beasts() -> void:
+	for b: Predator in get_tree().get_nodes_in_group("beast"):
+		b.queue_free()
+	_pack.clear()
+
+
+## Somewhere in the deep woods, in about this direction.
+func _wild(a: float, hero: Vector3, near := 62.0, far := 92.0) -> Vector2:
+	for turn in 200:
+		a += randf_range(-0.5, 0.5)
+		var p := Vector2(cos(a), sin(a)) * randf_range(near, far)
+		var y: float = _terrain.get_height(p.x, p.y)
+		if y > 1.6 and y < 30.0 and _terrain.slope(p.x, p.y) < 0.5 and p.distance_to(Vector2(hero.x, hero.z)) > 34.0:
+			return p
+	return DEN
+
+
+## Found in the snow and brought home: it costs half a day and some pride.
+func _carry_home(hero: Node3D) -> void:
+	_carrying = true
+	Sound.battle = false
+	await get_tree().create_timer(2.2).timeout
+	hero.set_enabled(false)
+	await Curtain.close(1.0)
+	for b: Predator in get_tree().get_nodes_in_group("beast"):
+		if not b.stand_and_fight:
+			b.queue_free()
+	_pack.clear()
+	hero.recover()
+	Hero.health = 45.0
+	var lost := Inventory.get_amount("meat") / 2
+	Inventory.add("meat", -lost)
+	hero.place(Life.ROOM + Vector3(-1.2, 0.1, -1.2), 0.0)
+	get_tree().call_group("cabin", "abandon")
+	get_tree().call_group("feud", "abandon")
+	await Curtain.tell(["Kar. Sonra birinin omzu. Sonra hiçbir şey.", "Gunnar seni ormanda bulmuş. 'Bir dahaki sefere' demiş, 'dizinin üstünde değil, ayakta bekle.'"])
+	GameClock.time_of_day = fmod(GameClock.time_of_day + 0.25, 1.0)
+	Hero.write("Ormanda yere düştüm. Gunnar beni sırtında taşımış.")
+	hero.set_enabled(true)
+	await Curtain.open(1.2)
+	Interactable.hud(self).banner("Babanın evi", "Yaraların sarılmış" + ("" if lost == 0 else "  ·  %d et yolda kaldı" % lost))
+	_carrying = false
+	SaveGame.save()
 
 
 ## Fresh deer for those taken, and a fresh trail from the wood's edge.
@@ -162,6 +258,18 @@ func _new_day() -> void:
 			for male: bool in HERDS[i]:
 				alive.append(_birth(at + Vector2.from_angle(randf() * TAU) * randf_range(1.5, 5.0), male))
 		_herds[i] = alive
+	_hares = _hares.filter(func(h: Variant) -> bool: return is_instance_valid(h) and h.state != Deer.State.DOWN)
+	while _hares.size() < HARES:
+		var h := Hare.new()
+		add_child(h)
+		h.setup(self, _terrain, _wild(randf() * TAU, hero.global_position, 33.0, 60.0), false)
+		h.add_to_group("game")
+		h.fell.connect(_down)
+		_hares.append(h)
+	# Once in a long while something much bigger leaves its mark.
+	if Hero.has("first_hunt") and randf() < 0.05 and get_tree().get_nodes_in_group("bear").is_empty():
+		release("bear", _wild(randf() * TAU, hero.global_position, 78.0, 108.0)).add_to_group("bear")
+		Folk.untold.append("Gunnar ormanda kocaman pençe izleri görmüş. Ayı inmiş.")
 	_lay_trail()
 
 
@@ -194,13 +302,21 @@ func _alarm(from: Vector3, who: Deer) -> void:
 
 func _down(d: Deer) -> void:
 	d.remove_from_group("game")
-	var p := InteractPoint.create("Geyiği yüz", 0.9, Callable(), 2.6, "Fixing_Kneeling")
+	var wolf: bool = d is Predator and d.kind == "wolf"
+	var bear: bool = d is Predator and d.kind == "bear"
+	if wolf and Hero.has("wolf_hunt") and not Hero.has("wolves_gone"):
+		_count_wolf()
+	var p := InteractPoint.create("Kurdu yüz" if wolf else ("Ayıyı yüz" if bear else ("Tavşanı yüz" if d is Hare else "Geyiği yüz")), 1.3 if bear else 0.9, Callable(), 4.5 if bear else (1.4 if d is Hare else 2.6), "Fixing_Kneeling")
 	p.work_sound = "shear"
 	p.action = func() -> void:
-		p.gain("meat", 6 if d.stag else 4)
-		p.gain.call_deferred("hide", 1)
+		if not wolf:
+			p.gain("meat", 10 if bear else (1 if d is Hare else (6 if d.stag else 4)))
+		if not d is Hare:
+			p.gain.call_deferred("hide", 3 if bear else 1)
 		Hero.arrows = mini(Hero.arrows + d.arrows_in, Hero.MAX_ARROWS)
-		if not Hero.has("first_hunt"):
+		if bear:
+			_bear_skinned()
+		if not Hero.has("first_hunt") and not d is Hare and not wolf:
 			Hero.flags["first_hunt"] = true
 			Hero.write("İlk geyiğimi vurdum. Ormana eti için teşekkür ettim.")
 			Fame.add_player_fame(5)
@@ -210,6 +326,47 @@ func _down(d: Deer) -> void:
 		d.get_tree().create_timer(1.7).timeout.connect(d.queue_free)
 	add_child(p)
 	p.global_position = d.global_position
+
+
+## Three are asked for. The last one, a she-wolf, would rather run.
+func _count_wolf() -> void:
+	var left := _pack.filter(func(w: Variant) -> bool: return is_instance_valid(w) and w.is_alive()).size()
+	var hud := Interactable.hud(self)
+	if left == 1:
+		for w: Predator in _pack:
+			if is_instance_valid(w) and w.is_alive():
+				w.run_away(25.0)
+				w.health = minf(w.health, 20.0)
+		hud.toast("Sonuncusu kaçıyor. Karnı şiş, yavrulu bir dişi")
+		Hero.flags["wolves_gone"] = true
+		Hero.flags["wolf_spared"] = true
+	elif left == 0:
+		Hero.flags["wolves_gone"] = true
+		Hero.flags.erase("wolf_spared")
+	else:
+		hud.toast("Kalan kurt: %d" % left)
+	Hero.changed.emit()
+	SaveGame.request()
+
+
+## The hide of a bear is worn, not sold.
+func _bear_skinned() -> void:
+	if Hero.has("bear_slain"):
+		return
+	Hero.flags["bear_slain"] = true
+	Hero.pelt = true
+	Hero.might += 2
+	Fame.add_player_fame(20)
+	Hero.write("Bir ayıyla tek başıma yüz yüze geldim. Postu şimdi omuzlarımda, hâlâ sıcak.")
+	get_tree().call_group("player", "dress")
+	Sound.play("rank", -3.0)
+	Interactable.hud(self).banner("Ayı postu", "Onu omuzlarına attın  ·  +2 cesaret, +20 şöhret")
+	get_tree().call_group("cabin", "done")
+	Folk.on_flag("bear_slain")
+	get_tree().create_timer(3.2).timeout.connect(func() -> void:
+		Interactable.hud(self).converse("bear_name", "Dağ", "Kimse yok, yalnız sen", null))
+	Hero.changed.emit()
+	SaveGame.request()
 
 
 # --- Tracks -------------------------------------------------------------
@@ -243,9 +400,10 @@ func _build_prints() -> void:
 	add_child(mi)
 
 
-func print_hoof(at: Vector2, yaw: float, blood := false) -> void:
+func print_hoof(at: Vector2, yaw: float, blood := false, hoof := true) -> void:
 	var side := Vector2(cos(yaw), -sin(yaw)) * (0.10 if _next % 2 == 0 else -0.10)
-	_mark(at + side, yaw, Color(0.07, 0.045, 0.03, 0.80), 1.0)
+	if hoof:
+		_mark(at + side, yaw, Color(0.07, 0.045, 0.03, 0.80), 1.0)
 	if blood:
 		_mark(at - side * randf_range(0.2, 1.6), randf() * TAU, Color(0.34, 0.015, 0.01, 0.92), randf_range(0.7, 1.5))
 

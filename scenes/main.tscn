@@ -1,5 +1,6 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=26 format=3]
 
+[ext_resource type="Script" path="res://scripts/cabin.gd" id="cabin_gd"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="player"]
 [ext_resource type="Script" path="res://scripts/terrain.gd" id="terrain"]
 [ext_resource type="Script" path="res://scripts/day_night_cycle.gd" id="sun"]
@@ -187,3 +188,6 @@ script = ExtResource("tracks")
 
 [node name="Hunt" type="Node3D" parent="."]
 script = ExtResource("hunt")
+
+[node name="Cabin" type="Node3D" parent="."]
+script = ExtResource("cabin_gd")

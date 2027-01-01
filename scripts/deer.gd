@@ -16,6 +16,21 @@ const HEARS := {"run": 40.0, "walk": 30.0, "still": 19.0, "sneak": 12.0}
 static var _coat: StandardMaterial3D
 
 var stag := false
+## What sets one kind of game apart from another.
+var size := 1.0
+var leg := LEG
+var chest := 0.95
+var amble := 1.05
+var dash := 10.5
+var ears := 1.0
+var voice := "deer"
+var hoofed := true
+## Shaggy beasts: the skin takes the same tone as the hair on it.
+var shaggy := false
+## How close to the village fires it dares to come.
+var shy := 33.0
+var coat_back := Color.WHITE
+var coat_belly := Color.WHITE
 var state := State.GRAZE
 var home := Vector2.ZERO
 var wounded := false
@@ -54,8 +69,13 @@ func setup(hunt: Node3D, terrain: Node, at: Vector2, male: bool) -> void:
 	_yaw = randf() * TAU
 	position = Vector3(at.x, terrain.get_height(at.x, at.y), at.y)
 	rotation.y = _yaw
+	size = _stature(male)
 	_build()
-	scale = Vector3.ONE * (1.14 if male else 1.0)
+	scale = Vector3.ONE * size
+
+
+func _stature(male: bool) -> float:
+	return 1.14 if male else 1.0
 
 
 # --- The animal itself --------------------------------------------------
@@ -112,6 +132,9 @@ func _loft(st: SurfaceTool, rings: Array, back: Color, belly: Color, sides := 12
 func _mesh(rings: Array, back: Color, belly: Color, sides := 12) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if shaggy:
+		back = (back * 1.12).srgb_to_linear()
+		belly = (belly * 1.12).srgb_to_linear()
 	_loft(st, rings, back, belly, sides)
 	st.index()
 	st.set_material(_fur())
@@ -212,7 +235,7 @@ func _process(delta: float) -> void:
 				state = State.WALK if _open(_goal) else State.GRAZE
 				_wait = randf_range(5.0, 12.0)
 		State.WALK:
-			want = 1.05
+			want = amble
 			_heading = atan2(here.x - _goal.x, here.y - _goal.y)
 			if here.distance_to(_goal) < 0.5 or _blocked(_heading, 1.6):
 				state = State.GRAZE
@@ -223,7 +246,7 @@ func _process(delta: float) -> void:
 				state = State.GRAZE
 				_wait = randf_range(3.0, 7.0)
 		State.FLEE:
-			want = 6.6 if wounded else 10.5
+			want = dash * 0.63 if wounded else dash
 			_flee -= delta
 			_steer -= delta
 			if _steer <= 0.0:
@@ -237,9 +260,15 @@ func _process(delta: float) -> void:
 					home = here
 				state = State.ALERT
 				_notice = 0.6
-	_speed = move_toward(_speed, want, delta * (14.0 if state == State.FLEE else 2.5))
-	if _speed > 0.05 or state == State.ALERT:
-		_yaw = rotate_toward(_yaw, _heading, delta * (4.5 if state == State.FLEE else 1.7))
+	_travel(want, delta, state == State.FLEE, state == State.ALERT)
+
+
+## Moves over the ground at the wanted pace, never off it.
+func _travel(want: float, delta: float, urgent: bool, turning := false) -> void:
+	var here := Vector2(position.x, position.z)
+	_speed = move_toward(_speed, want, delta * (14.0 if urgent else 2.5))
+	if _speed > 0.05 or turning:
+		_yaw = rotate_toward(_yaw, _heading, delta * (4.5 if urgent else 1.7))
 	var step := Vector2(-sin(_yaw), -cos(_yaw)) * _speed * delta
 	if _open(here) and not _open(here + step):
 		# Shore, cliff or the edge of the woods: turn along it, never through it.
@@ -260,7 +289,8 @@ func _process(delta: float) -> void:
 	_since_print += step.length()
 	if _since_print > (0.75 if _speed < 3.0 else 1.5):
 		_since_print = 0.0
-		_hunt.print_hoof(here, _yaw, wounded)
+		if hoofed or wounded:
+			_hunt.print_hoof(here, _yaw, wounded, hoofed)
 	_move_limbs(delta)
 
 
@@ -268,7 +298,7 @@ func _process(delta: float) -> void:
 func _listen(hero: Node3D, far: float, delta: float) -> void:
 	var pace := Vector2(hero.velocity.x, hero.velocity.z).length()
 	var how := "sneak" if hero.sneaking else ("run" if pace > 5.5 else ("walk" if pace > 0.6 else "still"))
-	var reach: float = HEARS[how]
+	var reach: float = HEARS[how] * ears
 	# Head down in the grass it notices less.
 	if state == State.GRAZE:
 		reach *= 0.85
@@ -294,12 +324,13 @@ func _start_run(from: Vector3, time: float) -> void:
 	_flee = time
 	_steer = 0.0
 	_heading = _way_out(from)
-	Sound.play_at("deer", global_position, 2.0)
+	if voice != "":
+		Sound.play_at(voice, global_position, 2.0)
 
 
 func _open(p: Vector2) -> bool:
 	var y: float = _terrain.get_height(p.x, p.y)
-	return y > 1.35 and p.length() > 33.0 and p.length() < 128.0 and _terrain.slope(p.x, p.y) < 0.85
+	return y > 1.35 and p.length() > shy and p.length() < 128.0 and _terrain.slope(p.x, p.y) < 0.85
 
 
 func _blocked(heading: float, reach: float) -> bool:
@@ -336,7 +367,7 @@ func _move_limbs(delta: float) -> void:
 	var fast := smoothstep(2.5, 6.0, _speed)
 	var amp := lerpf(0.36, 0.78, fast) * smoothstep(0.0, 0.5, _speed)
 	# Cadence follows the ground covered, so hooves do not skate.
-	_gait += delta * _speed * PI / (2.0 * LEG * scale.y * sin(maxf(amp, 0.2))) / lerpf(1.0, 2.3, fast)
+	_gait += delta * _speed * PI / (2.0 * leg * size * sin(maxf(amp, 0.2))) / lerpf(1.0, 2.3, fast)
 	for l: Array in _legs:
 		var walk: float = l[2] + (0.0 if l[3] else PI * 0.5)
 		var run: float = l[2] * 0.14 + (0.0 if l[3] else PI * 0.85)
@@ -363,12 +394,12 @@ func struck(a: Vector3, b: Vector3, ease: float) -> String:
 	for s: Array in [[Vector3(0, 0.93, -0.27), 0.20, "heart"], [_neck.position + _neck.basis * (_head.position + Vector3(0, 0, -0.06)), 0.12, "heart"], [_neck.position + _neck.basis * (_head.position * 0.5), 0.12, "heart"],
 		[Vector3(0, 0.95, 0.06), 0.24, "body"], [Vector3(0, 0.97, 0.40), 0.24, "body"], [Vector3(0, 1.0, -0.38), 0.2, "body"]]:
 		var c: Vector3 = _body.global_transform * s[0]
-		if Geometry3D.get_closest_point_to_segment(c, a, b).distance_to(c) < (s[1] + ease) * scale.y:
+		if Geometry3D.get_closest_point_to_segment(c, a, b).distance_to(c) < (s[1] + ease) * size:
 			return s[2]
 	return ""
 
 
-func hit(where: String, power: float, from: Vector3) -> void:
+func shot(where: String, power: float, from: Vector3) -> void:
 	arrows_in += 1
 	Sound.play_at("hit%d" % (randi() % 2), global_position, 0.0)
 	if (where == "heart" and power > 0.55) or wounded:

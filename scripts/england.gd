@@ -34,6 +34,7 @@ var _cry := 12.0
 var _monk: Node3D
 var _tick := 0.0
 var _champion: Fighter
+var _armed := 0
 
 
 func _enter_tree() -> void:
@@ -161,6 +162,8 @@ func _guard(at: Vector2, patrol: Array[Vector2], yaw := 0.0) -> Fighter:
 	g.rotation.y = yaw
 	g.sight_scale = 0.55 if _night else 1.0
 	g.outfit = {"tunic": Color(0.44, 0.36, 0.18), "trim": Color(0.30, 0.10, 0.08), "hair": Color(0.45, 0.33, 0.18), "beard": 0.0, "helmet": true, "armor": 1, "trousers": Color(0.30, 0.28, 0.26)}
+	_armed += 1
+	g.weapon = "spear" if _armed % 2 == 0 and not chief else "sword"
 	if chief:
 		g.outfit = {"tunic": Color(0.13, 0.12, 0.16), "trim": Color(0.66, 0.50, 0.20), "hair": Color(0.5, 0.48, 0.44), "beard": 1.2, "helmet": true, "fur": true, "armor": 2, "leather": Color(0.20, 0.17, 0.17), "trousers": Color(0.16, 0.14, 0.14)}
 		g.build = Vector3(1.14, 1.1, 1.14)
@@ -191,6 +194,7 @@ func _people() -> void:
 		var woman := i > 0
 		var f := _fighter(c[0], "norse", Vector2(1.0 + i * 1.5, _terrain.shore_z(3.0) - 4.5))
 		f.health = 110.0
+		f.weapon = ["axe", "spear", "sword"][i]
 		f.power = 14.0
 		f.speed = 5.2
 		f.shield_color = [Color(0.4, 0.65, 1.0), Color(0.5, 0.75, 0.5), Color(1.5, 1.05, 0.4)][i]

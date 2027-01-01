@@ -39,6 +39,15 @@ var pull := 0.0
 var aim_dir := Vector3.FORWARD
 var _bow: Bow
 var _slung: Node3D
+## Spear fighting, on top of any clip: 0..1 how level it is held, and how far
+## the thrust has gone; below zero is the arm drawn back.
+var level := 0.0
+var thrust := 0.0
+var _spear: Node3D
+## Fishing: 0..1 how far the rod is held out, and its swing in radians.
+var fishing := 0.0
+var rod_swing := 0.0
+var rod: Node3D
 var _arms: Array = []
 
 var _bones: Dictionary = {}
@@ -77,6 +86,8 @@ func setup(outfit: Dictionary) -> void:
 	_guard_pose.clear()
 	_bow = null
 	_slung = null
+	_spear = null
+	rod = null
 	_model = SCENE.instantiate()
 	# The model faces +Z; gameplay code moves characters along -Z.
 	_model.rotation.y = PI
@@ -261,6 +272,10 @@ func _adjust() -> void:
 			l.down = false
 	if _bow:
 		_draw_bow()
+	if _spear:
+		_wield_spear()
+	if rod:
+		_hold_rod()
 
 
 ## Turns one bone by a rotation given in the model's own space.
@@ -380,6 +395,76 @@ func _reach(l: Dictionary, goal: Vector3, up: Vector3, flat: float) -> void:
 	_skeleton.set_bone_pose_rotation(l.foot, (parent.inverse() * Quaternion.IDENTITY.slerp(tilt, flat) * sole).normalized())
 
 
+# --- spear, knife and rod ----------------------------------------------------
+
+func give_spear() -> void:
+	_spear = make_spear()
+	_skeleton.add_child(_spear)
+
+
+func drop_spear() -> void:
+	if _spear:
+		_spear.queue_free()
+		_spear = null
+
+
+## Upright at the side while walking, level at the hip to fight.
+func _wield_spear() -> void:
+	var k := smoothstep(0.0, 1.0, level)
+	var go := clampf(thrust, -1.0, 1.0)
+	var rest := Vector3(-0.30, 1.02, 0.16)
+	var ready := Vector3(-0.27, 1.13, 0.10 + (go * 0.50 if go > 0.0 else go * 0.26)) + Vector3(0.10, 0.20, 0) * maxf(go, 0.0)
+	var grip := rest.lerp(ready, k)
+	var point := Vector3(0.05, 1.0, 0.12).normalized().lerp(Vector3(0.14, 0.08 + 0.05 * maxf(go, 0.0), 1.0).normalized(), k).normalized()
+	_spear.transform = Transform3D(Basis(Quaternion(Vector3.UP, point)), grip)
+	_bend_arm(_arms[1], grip - point * 0.02 - Vector3(0, 0.02, 0.05), Vector3(-0.7, -0.6, -0.8), 1.0)
+
+
+func hold_rod(item: Node3D) -> void:
+	rod = item
+	_skeleton.add_child(rod)
+
+
+## Both hands on the rod, the tip out over the water.
+func _hold_rod() -> void:
+	rod.visible = fishing > 0.05
+	if fishing < 0.01:
+		return
+	var k := smoothstep(0.0, 1.0, fishing)
+	var lift := 0.62 + rod_swing
+	var point := Vector3(0.06, sin(lift), cos(lift))
+	var grip := Vector3(-0.10, 1.05 + maxf(rod_swing, 0.0) * 0.22, 0.34 - maxf(rod_swing, 0.0) * 0.10)
+	rod.transform = Transform3D(Basis(Quaternion(Vector3.UP, point)), grip - point * 0.10)
+	_bend_arm(_arms[1], grip - Vector3(0.02, 0.03, 0.06), Vector3(-0.8, -1.0, -0.3), k)
+	_bend_arm(_arms[0], grip + point * 0.24 + Vector3(0.05, -0.03, -0.05), Vector3(0.9, -1.0, -0.2), k)
+
+
+## A long knife lying across the belt in its sheath, as free people wore it.
+func wear_seax() -> void:
+	var kit := MeshKit.new()
+	var hide := Mats.textured("cloth", Color(0.30, 0.18, 0.11))
+	var brass := Mats.flat(Color(0.68, 0.50, 0.22), 0.4, 0.8)
+	kit.tube(hide, [Vector3(0, 0, 0), Vector3(0, 0.005, 0), Vector3(0, 0.17, 0), Vector3(0, 0.215, 0)], [0.008, 0.021, 0.019, 0.006], 8)
+	kit.tube(brass, [Vector3(0, -0.006, 0), Vector3(0, 0.018, 0)], [0.023, 0.023], 8)
+	kit.tube(Mats.textured("bark", Color(1.4, 1.1, 0.8)), [Vector3(0, -0.006, 0), Vector3(0, -0.11, 0), Vector3(0, -0.122, 0)], [0.013, 0.016, 0.006], 7)
+	_sling(Mats.instance(kit.commit()), Transform3D(Basis(Vector3.BACK, -1.35) * Basis(Vector3.RIGHT, 0.10), Vector3(-0.085, 1.005, 0.165)), "pelvis")
+
+
+## Sword in its scabbard on the left hip.
+func wear_sword() -> void:
+	var kit := MeshKit.new()
+	kit.tube(Mats.textured("cloth", Color(0.26, 0.15, 0.10)), [Vector3(0, 0.10, 0), Vector3(0, 0.11, 0), Vector3(0, 0.78, 0), Vector3(0, 0.84, 0)], [0.01, 0.036, 0.030, 0.010], 8)
+	var all := Node3D.new()
+	all.add_child(Mats.instance(kit.commit()))
+	all.add_child(make_sword())
+	_sling(all, Transform3D(Basis(Vector3.RIGHT, PI + 0.95) * Basis(Vector3.UP, PI * 0.5), Vector3(0.225, 1.02, 0.14)), "pelvis")
+
+
+## Spear slung over the back for walking in the woods.
+func wear_spear() -> void:
+	_sling(make_spear(), Transform3D(Basis(Vector3.BACK, 0.50), Vector3(-0.06, 1.18, -0.215)))
+
+
 # --- archery -----------------------------------------------------------------
 
 ## A bow in hand when aiming, on the back otherwise, with the quiver.
@@ -404,12 +489,12 @@ func give_bow() -> void:
 	_sling(quiver, Transform3D(Basis(Vector3.BACK, 0.45), Vector3(-0.07, 1.33, -0.185)))
 
 
-func _sling(item: Node3D, want: Transform3D) -> void:
+func _sling(item: Node3D, want: Transform3D, bone := "spine_03") -> void:
 	var at := BoneAttachment3D.new()
 	_skeleton.add_child(at)
-	at.bone_name = "spine_03"
+	at.bone_name = bone
 	at.add_child(item)
-	item.transform = _skeleton.get_bone_global_rest(_skeleton.find_bone("spine_03")).affine_inverse() * want
+	item.transform = _skeleton.get_bone_global_rest(_skeleton.find_bone(bone)).affine_inverse() * want
 
 
 ## Side on to the target, face towards it.
@@ -549,6 +634,40 @@ static func make_sword() -> Node3D:
 	kit.box(brass, Transform3D(Basis(), Vector3(0, -0.085, 0)), Vector3(0.065, 0.035, 0.035))
 	kit.box(steel, Transform3D(Basis(), Vector3(0, 0.46, 0)), Vector3(0.052, 0.72, 0.011))
 	kit.box(steel, Transform3D(Basis(Vector3.BACK, PI / 4), Vector3(0, 0.82, 0)), Vector3(0.037, 0.037, 0.011))
+	return Mats.instance(kit.commit())
+
+
+## Held near the middle; the point looks up.
+static func make_spear() -> Node3D:
+	var kit := MeshKit.new()
+	var steel := Mats.flat(Color(0.60, 0.61, 0.64), 0.28, 0.85)
+	kit.tube(Mats.textured("bark", Color(1.7, 1.4, 1.1)), [Vector3(0, -0.92, 0), Vector3(0, -0.91, 0), Vector3(0, 0.98, 0)], [0.004, 0.0155, 0.0135], 7)
+	kit.tube(steel, [Vector3(0, 0.93, 0), Vector3(0, 1.06, 0)], [0.019, 0.012], 8)
+	for s: float in [-1.0, 1.0]:
+		kit.tube(steel, [Vector3(0, 0.965, 0), Vector3(s * 0.050, 0.985, 0)], [0.008, 0.003], 5)
+	var edge := [[1.04, 0.010], [1.10, 0.034], [1.20, 0.027], [1.33, 0.001]]
+	for i in 3:
+		for s: float in [-1.0, 1.0]:
+			for f: float in [-1.0, 1.0]:
+				var q := [Vector3(0, edge[i][0], f * 0.009), Vector3(s * edge[i][1], edge[i][0], 0), Vector3(s * edge[i + 1][1], edge[i + 1][0], 0), Vector3(0, edge[i + 1][0], f * (0.009 if i < 2 else 0.0))]
+				if s * f < 0.0:
+					q.reverse()
+				kit.quad(steel, q, [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], Color.WHITE, Vector3(s * 0.35, 0, f).normalized())
+	for k in 3:
+		kit.tube(Mats.textured("cloth", Color(0.35, 0.20, 0.12)), [Vector3(0, -0.10 + k * 0.05, 0), Vector3(0, -0.065 + k * 0.05, 0)], [0.018, 0.018], 7)
+	return Mats.instance(kit.commit())
+
+
+static func make_seax() -> Node3D:
+	var kit := MeshKit.new()
+	var steel := Mats.flat(Color(0.62, 0.63, 0.66), 0.25, 0.85)
+	kit.tube(Mats.textured("bark", Color(1.4, 1.1, 0.8)), [Vector3(0, -0.06, 0), Vector3(0, 0.07, 0)], [0.015, 0.014], 7)
+	kit.box(steel, Transform3D(Basis(), Vector3(0, 0.185, 0)), Vector3(0.034, 0.23, 0.007))
+	for f: float in [-1.0, 1.0]:
+		var q := [Vector3(-0.017, 0.30, f * 0.0035), Vector3(0.017, 0.30, f * 0.0035), Vector3(0.017, 0.305, f * 0.0035), Vector3(-0.014, 0.385, 0)]
+		if f < 0.0:
+			q.reverse()
+		kit.quad(steel, q, [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], Color.WHITE, Vector3(0, 0, f))
 	return Mats.instance(kit.commit())
 
 

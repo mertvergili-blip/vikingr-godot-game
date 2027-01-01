@@ -17,6 +17,9 @@ var health := 46.0
 var power := 11.0
 var speed := 4.1
 var outfit: Dictionary = {}
+## "sword", "axe", "spear" or "knife"; empty means what their side carries.
+var weapon := ""
+var reach := 2.4
 var build := Vector3.ONE
 var shield_color := Color(1.3, 1.15, 0.6)
 ## Guards walk between these; the crew follows the hero instead.
@@ -69,8 +72,18 @@ func _ready() -> void:
 	add_child(rig)
 	rig.setup(outfit)
 	rig.scale = build
-	rig.hold("hand_r", CharacterRig.make_sword() if side == "saxon" else CharacterRig.make_axe())
-	rig.hold_shield(CharacterRig.make_shield(shield_color))
+	if weapon == "":
+		weapon = "sword" if side == "saxon" else "axe"
+	match weapon:
+		"spear":
+			rig.give_spear()
+			reach = 3.1
+		"knife": rig.hold("hand_r", CharacterRig.make_seax())
+		"axe": rig.hold("hand_r", CharacterRig.make_axe())
+		_: rig.hold("hand_r", CharacterRig.make_sword())
+	if weapon != "knife":
+		rig.hold_shield(CharacterRig.make_shield(shield_color))
+		rig.wear_seax()
 	_mark.position.y = 2.25
 	_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_mark.no_depth_test = true
@@ -133,7 +146,10 @@ func _physics_process(delta: float) -> void:
 			_t -= delta
 			if _t <= 0.0:
 				_recover()
-	rig.guard = move_toward(rig.guard, 1.0 if state == State.CHASE and _target and _flat(_target).length() < 4.0 else 0.0, delta * 5.0)
+	rig.level = move_toward(rig.level, 0.0 if state == State.POST else 1.0, delta * 4.0)
+	if state != State.SWING:
+		rig.thrust = move_toward(rig.thrust, 0.0, delta * 4.0)
+	rig.guard = move_toward(rig.guard, 1.0 if weapon != "knife" and state == State.CHASE and _target and _flat(_target).length() < 4.0 else 0.0, delta * 5.0)
 	# Sidestep around whatever blocks the way.
 	if wish.length() > 0.5 and Vector2(get_real_velocity().x, get_real_velocity().z).length() < wish.length() * 0.3:
 		_stuck += delta
@@ -270,7 +286,7 @@ func _chase() -> Vector3:
 		_lunge = true
 		_start_swing(0.62)
 		return Vector3.ZERO
-	if to.length() > 1.75:
+	if to.length() > reach - 0.65:
 		return _around(to.normalized() * (speed if to.length() > 3.0 else speed * 0.6), to)
 	if _cool <= 0.0:
 		_lunge = false
@@ -286,7 +302,10 @@ func _start_swing(windup: float) -> void:
 	state = State.SWING
 	_clip = 0.0
 	_struck = false
-	rig.replay("Sword_Attack", windup)
+	if weapon == "spear":
+		rig.play("Sword_Idle")
+	else:
+		rig.replay("Sword_Attack", windup)
 
 
 func _recover() -> void:
@@ -306,14 +325,19 @@ func break_guard() -> void:
 ## Slow raise, fast strike: the raise is the player's cue.
 func _swing(delta: float) -> void:
 	var fast := _clip > 0.27
-	rig.anim.speed_scale = 1.5 if fast else _windup
-	_clip += delta * rig.anim.speed_scale
+	var pace := 1.5 if fast else _windup
+	_clip += delta * pace
+	if weapon == "spear":
+		# Back while the eye has time to read it, then out to full length.
+		rig.thrust = -smoothstep(0.0, 0.25, _clip) if not fast else (lerpf(-1.0, 1.0, smoothstep(0.27, CLIP_HIT, _clip)) if _clip < CLIP_HIT else lerpf(1.0, 0.0, smoothstep(CLIP_HIT + 0.1, 1.0, _clip)))
+	else:
+		rig.anim.speed_scale = pace
 	if not fast and is_instance_valid(_target):
 		_face(_flat(_target), delta)
 	if not _struck and _clip >= CLIP_HIT:
 		_struck = true
 		Sound.play_at("swing0", global_position, -6.0)
-		if is_instance_valid(_target) and _target.is_alive() and _flat(_target).length() < 2.4 and _flat(_target).normalized().dot(-global_basis.z) > 0.4:
+		if is_instance_valid(_target) and _target.is_alive() and _flat(_target).length() < reach and _flat(_target).normalized().dot(-global_basis.z) > 0.4:
 			_target.hit(power, self)
 	if _clip >= 1.1:
 		state = State.CHASE
@@ -350,6 +374,10 @@ func hit(amount: float, from: Node3D) -> void:
 		_lunge = false
 		_start_swing(0.85)
 		return
+	_hurt(amount, from, by_hero)
+
+
+func _hurt(amount: float, from: Node3D, by_hero: bool) -> void:
 	if broken and by_hero:
 		amount = 60.0 if champion != "" else 999.0
 	elif champion != "" and not by_hero:
@@ -385,6 +413,18 @@ func hit(amount: float, from: Node3D) -> void:
 		reel(0.42)
 
 
+## An arrow: silent death for the unaware, often caught on a raised shield.
+func shot(strength: float, height: float, from: Node3D) -> bool:
+	if state == State.DEAD:
+		return false
+	var head := height > 1.45
+	if state != State.POST and weapon != "knife" and not head and randf() < 0.45 and _flat(from).normalized().dot(-global_basis.z) > 0.3:
+		Sound.play_at("block", global_position, -3.0)
+		return false
+	_hurt((62.0 if head else 32.0) * strength, from, true)
+	return true
+
+
 func _burst() -> void:
 	var p := Structures._particles(Vector3(0, 1.25, 0), 9, 0.4, 0.09, false, [Color(0.75, 0.66, 0.5, 0.9), Color(0.6, 0.45, 0.32, 0.7), Color(0.5, 0.4, 0.3, 0.0)], [1.0, 0.4])
 	p.one_shot = true
@@ -402,6 +442,7 @@ func _burst() -> void:
 func _die() -> void:
 	state = State.DEAD
 	rig.guard = 0.0
+	rig.drop_spear()
 	rig.replay("Death01", 1.3)
 	_mark.text = ""
 	remove_from_group(side)

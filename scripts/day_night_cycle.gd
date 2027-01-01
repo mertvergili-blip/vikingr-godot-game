@@ -8,7 +8,7 @@ extends DirectionalLight3D
 const DAY := [Color(0.20, 0.38, 0.60), Color(0.66, 0.74, 0.80), Color(1.0, 0.93, 0.80), 1.25, 0.72]
 const FROST := [Color(0.42, 0.53, 0.66), Color(0.80, 0.84, 0.88), Color(0.96, 0.95, 0.95), 0.66, 0.55]
 const GOLD := [Color(0.24, 0.31, 0.48), Color(0.90, 0.62, 0.42), Color(1.0, 0.62, 0.34), 1.15, 0.5]
-const NIGHT := [Color(0.015, 0.03, 0.075), Color(0.07, 0.11, 0.18), Color(0.50, 0.64, 0.95), 0.42, 0.42]
+const NIGHT := [Color(0.015, 0.03, 0.075), Color(0.07, 0.11, 0.18), Color(0.50, 0.64, 0.95), 1.0, 2.3]
 
 var _sky: MeshInstance3D
 var _sky_mat := ShaderMaterial.new()

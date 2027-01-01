@@ -1,3 +1,4 @@
+class_name Life
 extends Node3D
 
 ## Daily life at home: the hero's house, sleep, the evening fire, the ship

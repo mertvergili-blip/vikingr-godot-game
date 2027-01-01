@@ -64,6 +64,8 @@ func _spots() -> Dictionary:
 		spots["interact"] = [s - Vector2(262, 190), 42.0, "Kullan"]
 		spots["guard"] = [s - Vector2(206, 296), 42.0, "Korun"]
 		spots["crouch"] = [s - Vector2(352, 84), 36.0, "Eğil"]
+		if Hero.bow:
+			spots["bow"] = [s - Vector2(340, 268), 42.0, "Yay"]
 	elif Hero.bow:
 		spots["guard"] = [s - Vector2(238, 200), 48.0, "Yay"]
 		spots["crouch"] = [s - Vector2(352, 84), 36.0, "Eğil"]
@@ -109,7 +111,7 @@ func _input(event: InputEvent) -> void:
 		if drag.index == _move_id:
 			_stick = ((drag.position - _origin) / R).limit_length(1.0)
 			get_tree().call_group("player", "touch_move", _stick if _stick.length() > 0.15 else Vector2.ZERO)
-		elif drag.index == _look_id or _buttons.get(drag.index, "") == "guard":
+		elif drag.index == _look_id or _buttons.get(drag.index, "") in ["guard", "bow"]:
 			# The thumb that holds the bow string also aims.
 			get_tree().call_group("player", "look", moved * 1.7 * BIGGER)
 	_canvas.queue_redraw()
