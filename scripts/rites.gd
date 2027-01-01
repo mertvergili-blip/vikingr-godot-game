@@ -430,7 +430,7 @@ func _seeress() -> void:
 	_groa.night_zone = Vector3(4.6, -4.4, 0.4)
 	_groa.walk_speed = 0.8
 	_groa.build = Vector3(0.92, 0.98, 0.92)
-	_groa.outfit = {"tunic": Color(0.10, 0.14, 0.24), "trim": Color(0.72, 0.56, 0.26), "hair": Color(0.72, 0.70, 0.68), "beard": 0.0, "long_hair": true, "hood": true, "woman": true, "years": 60, "cape": Color(0.07, 0.10, 0.19), "fur": true}
+	_groa.outfit = {"cast": "groa", "tunic": Color(0.10, 0.14, 0.24), "trim": Color(0.72, 0.56, 0.26), "hair": Color(0.72, 0.70, 0.68), "beard": 0.0, "long_hair": true, "hood": true, "woman": true, "years": 60, "cape": Color(0.07, 0.10, 0.19), "fur": true}
 	_groa.dialogue_lines = Array(["Yolum uzun. Söylenecek olan söylendi.", "Asam yere değdiğinde toprak konuşur. Ben yalnız tekrar ederim."], TYPE_STRING, "", null)
 	get_parent().add_child(_groa)
 	_cane = _staff()

@@ -41,6 +41,7 @@ func _ready() -> void:
 	add_to_group("rowboat")
 	_terrain = get_tree().get_first_node_in_group("terrain")
 	_sea = _terrain.get_node("Water").material_override
+	add_child(planks())
 	add_child(Mats.instance(_hull()))
 	for s: float in [1.0, -1.0]:
 		var oar := Mats.instance(_oar())
@@ -357,76 +358,47 @@ func blade(i: int) -> Vector3:
 
 # --- shape -------------------------------------------------------------------
 
-static func _rib(t: float) -> Array:
-	var beam := 0.78 * pow(maxf(1.0 - t * t, 0.0), 0.6) + 0.03
-	var sheer := 0.42 + 0.42 * pow(absf(t), 3.2)
-	var keel := -0.30 + 0.50 * pow(absf(t), 4.0)
-	var rib: Array = []
-	for k in 6:
-		var u := k / 5.0
-		rib.append(Vector3(beam * pow(u, 0.5), lerpf(keel, sheer, pow(u, 1.7)), t * 2.2))
-	return rib
+## The planks come from the pictures; floor, benches and rowlocks are added.
+static func planks(tone := Color(1.05, 0.95, 0.82)) -> Node3D:
+	var hull: Node3D = (load("res://assets/props/rowboat.glb") as PackedScene).instantiate()
+	var key := "rowboat%s" % tone
+	if not Mats._cache.has(key):
+		var wood := StandardMaterial3D.new()
+		wood.albedo_texture = load("res://assets/props/rowboat.jpg")
+		wood.albedo_color = tone
+		wood.roughness = 0.8
+		wood.metallic_specular = 0.25
+		wood.cull_mode = BaseMaterial3D.CULL_DISABLED
+		Mats._cache[key] = wood
+	for m: MeshInstance3D in hull.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = Mats._cache[key]
+	return hull
+
+
+## Half the width inside, at bench height.
+static func _room(z: float) -> float:
+	return 0.78 * pow(maxf(1.0 - pow(z / 2.2, 2.0), 0.0), 0.7) - 0.08
 
 
 static func _hull() -> ArrayMesh:
 	var kit := MeshKit.new()
-	var tar := Mats.textured("planks", Color(0.62, 0.50, 0.40))
-	var pale := Mats.textured("planks", Color(0.86, 0.74, 0.60))
-	var inner := Mats.textured("planks", Color(0.50, 0.42, 0.35))
-	var ribs: Array = []
-	var n := 16
-	for i in n + 1:
-		# Closer together where the sides curve in.
-		ribs.append(_rib(sin(lerpf(-0.5, 0.5, float(i) / n) * PI)))
-	for i in n:
-		for k in 5:
-			for s: float in [-1.0, 1.0]:
-				var m := Vector3(s, 1, 1)
-				# Each strake stands a little proud of the one below.
-				var lap := Vector3(0.018 * s, -0.012, 0)
-				var p := [ribs[i][k] * m + lap, ribs[i][k + 1] * m, ribs[i + 1][k + 1] * m, ribs[i + 1][k] * m + lap]
-				var uv := [Vector2(k * 0.17, i * 0.25), Vector2(k * 0.17 + 0.17, i * 0.25), Vector2(k * 0.17 + 0.17, i * 0.25 + 0.25), Vector2(k * 0.17, i * 0.25 + 0.25)]
-				var q: Array = [ribs[i + 1][k] * m, ribs[i + 1][k + 1] * m, ribs[i][k + 1] * m, ribs[i][k] * m]
-				# Shuts the seam under the overhang.
-				var seam := [ribs[i][k] * m, ribs[i][k] * m + lap, ribs[i + 1][k] * m + lap, ribs[i + 1][k] * m]
-				if s < 0.0:
-					seam.reverse()
-				kit.quad(inner, seam, uv)
-				seam.reverse()
-				kit.quad(inner, seam, uv)
-				var uq := uv.duplicate()
-				uq.reverse()
-				var skin := pale if k == 4 else tar
-				if s > 0.0:
-					kit.quad(skin, p, uv)
-					kit.quad(inner, q, uq)
-				else:
-					p.reverse()
-					q.reverse()
-					kit.quad(skin, p, uq)
-					kit.quad(inner, q, uv)
-	var dark := Mats.textured("planks", Color(0.42, 0.35, 0.30))
+	var pale := Mats.textured("planks", Color(1.25, 0.98, 0.66))
+	var dark := Mats.textured("planks", Color(0.80, 0.60, 0.42))
 	for s: float in [-1.0, 1.0]:
-		for i in n:
-			kit.beam(pale, ribs[i][5] * Vector3(s, 1, 1), ribs[i + 1][5] * Vector3(s, 1, 1), 0.055)
 		# Rowlock: a grown fork of wood pegged to the gunwale.
 		var at := LOCK * Vector3(s, 1, 1)
-		kit.beam(dark, at + Vector3(0, -0.02, -0.16), at + Vector3(0, -0.02, 0.16), 0.07)
-		kit.tube(dark, [at + Vector3(0, -0.02, 0.06), at + Vector3(0, 0.10, 0.10)], [0.03, 0.018], 6)
-		# Stem and stern post.
-		var e := s * 2.2
-		kit.tube(dark, [Vector3(0, -0.26, e * 0.80), Vector3(0, 0.0, e * 0.96), Vector3(0, 0.5, e * 1.02), Vector3(0, 1.02, e * 1.07), Vector3(0, 1.10, e * 1.10)], [0.05, 0.055, 0.055, 0.04, 0.018], 7)
-	for z: float in [-1.15, -0.5, 0.15, 0.8, 1.35]:
-		var rib := _rib(z / 2.2)
-		for s: float in [-1.0, 1.0]:
-			for k in 5:
-				kit.beam(dark, rib[k] * Vector3(s * 0.96, 1, 1) + Vector3(0, 0.03, 0), rib[k + 1] * Vector3(s * 0.96, 1, 1) + Vector3(0, 0.02, 0), 0.05)
+		kit.beam(dark, at + Vector3(0, 0.03, -0.16), at + Vector3(0, 0.03, 0.16), 0.07)
+		kit.tube(dark, [at + Vector3(0, 0.0, 0.06), at + Vector3(0, 0.13, 0.10)], [0.03, 0.018], 6)
 	# Floor boards and thwarts.
 	for x: float in [-0.22, 0.0, 0.22]:
-		kit.box(pale, Transform3D(Basis(), Vector3(x, -0.13, 0.05)), Vector3(0.20, 0.03, 2.9), 2)
+		kit.box(pale, Transform3D(Basis(), Vector3(x, -0.13, 0.0)), Vector3(0.20, 0.03, 2.9 if x == 0.0 else 2.1), 2)
 	for z: float in [SEAT.z, 1.25, -1.3]:
-		var wide: float = _rib(z / 2.2)[3].x * 2.0
-		kit.box(pale, Transform3D(Basis(), Vector3(0, 0.13 if z == SEAT.z else 0.17, z)), Vector3(wide, 0.045, 0.26), 0)
+		kit.box(pale, Transform3D(Basis(), Vector3(0, 0.13 if z == SEAT.z else 0.19, z)), Vector3(_room(z) * 2.0, 0.045, 0.26), 0)
+	# The stringer the benches rest against, all along the inside.
+	for s: float in [-1.0, 1.0]:
+		for i in 14:
+			var a := -1.75 + i * 0.25
+			kit.beam(pale, Vector3(s * (_room(a) - 0.03), 0.29, a), Vector3(s * (_room(a + 0.25) - 0.03), 0.29, a + 0.25), 0.12)
 	# A coil of rope in the bow.
 	for r in 3:
 		var ring: Array = []

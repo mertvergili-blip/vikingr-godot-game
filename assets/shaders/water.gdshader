@@ -14,6 +14,7 @@ uniform float has_hull = 0.0;
 uniform sampler2D hull_width : filter_linear, repeat_disable;
 uniform mat4 to_boat;
 uniform float has_boat = 0.0;
+uniform sampler2D boat_width : filter_linear, repeat_disable;
 global uniform float snow;
 varying vec3 wpos;
 varying float depth_m;
@@ -52,18 +53,14 @@ bool aboard(vec3 p) {
 	return abs(p.x) < textureLod(hull_width, uv, 0.0).r * 2.0 - 0.03;
 }
 
-// The same curves as the planks in Rowboat.
+// The rowing boat the same way: 5 m long, -0.35 to 0.85 m high, white 1 m.
 bool in_boat(vec3 p) {
-	float t = abs(p.z) / 2.2;
-	if (t >= 1.0) {
+	vec2 at = vec2((p.z + 2.5) / 5.0, (p.y + 0.35) / 1.2);
+	if (at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0) {
 		return false;
 	}
-	float beam = 0.78 * pow(1.0 - t * t, 0.6) + 0.03;
-	float sheer = 0.42 + 0.42 * pow(t, 3.2);
-	float keel = -0.30 + 0.50 * pow(t, 4.0);
-	float u = pow(clamp((p.y - keel) / (sheer - keel), 0.0, 1.0), 0.588);
-	// As far as the outer face of the planks.
-	return abs(p.x) < beam * sqrt(u) + 0.02 * (1.0 - pow(t, 6.0));
+	vec2 uv = (at * vec2(127.0, 47.0) + 0.5) / vec2(128.0, 48.0);
+	return abs(p.x) < textureLod(boat_width, uv, 0.0).r - 0.015;
 }
 
 void fragment() {

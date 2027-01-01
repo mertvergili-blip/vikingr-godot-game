@@ -126,28 +126,11 @@ static func log_pile() -> Node3D:
 ## Overturned rowing boat.
 static func boat() -> Node3D:
 	var root := Node3D.new()
-	var kit := MeshKit.new()
-	var n := 10
-	for i in n:
-		for s: float in [-1.0, 1.0]:
-			for k in 4:
-				var p: Array = []
-				var uv: Array = []
-				for o: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-					var t := lerpf(-1.0, 1.0, (i + o.x) / float(n))
-					var u := (k + o.y) / 4.0
-					var half := 0.72 * pow(maxf(1.0 - t * t, 0.0), 0.55)
-					p.append(Vector3(s * half * pow(u, 0.6), 0.62 - 0.62 * pow(u, 1.8) + 0.1 * t * t, t * 2.1))
-					uv.append(Vector2(u, t * 1.4))
-				if s < 0.0:
-					p.reverse()
-					uv.reverse()
-				p.reverse()
-				uv.reverse()
-				kit.quad(_wood(), p, uv)
-	kit.beam(_dark(), Vector3(0, 0.72, -2.1), Vector3(0, 0.64, 0), 0.08)
-	kit.beam(_dark(), Vector3(0, 0.64, 0), Vector3(0, 0.72, 2.1), 0.08)
-	root.add_child(Mats.instance(kit.commit()))
+	# Grey with weather, lying keel up.
+	var hull := Rowboat.planks(Color(0.80, 0.78, 0.74))
+	hull.rotation.z = PI
+	hull.position.y = 0.42
+	root.add_child(hull)
 	_solid(root, Vector3(1.2, 1.2, 3.8), Vector3(0, 0.2, 0))
 	return root
 
@@ -294,6 +277,7 @@ static func keep_dry(ship: Node3D, sea: ShaderMaterial) -> void:
 ## The same for the hero's own rowing boat.
 static func keep_boat_dry(boat: Node3D, sea: ShaderMaterial) -> void:
 	sea.set_shader_parameter("to_boat", boat.global_transform.affine_inverse())
+	sea.set_shader_parameter("boat_width", load("res://assets/props/rowboat_hull.png"))
 	sea.set_shader_parameter("has_boat", 1.0)
 
 
