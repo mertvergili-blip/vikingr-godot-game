@@ -68,7 +68,7 @@ func _ready() -> void:
 
 ## focus may be null: then the current camera is kept.
 func start(tree: String, speaker: String, role: String, focus: Node3D) -> void:
-	_tree = Tales.TREES[tree]
+	_tree = Cases.tree(tree) if tree.begins_with("case:") else Tales.TREES[tree]
 	_name.text = speaker
 	_role.text = role
 	_focus = focus

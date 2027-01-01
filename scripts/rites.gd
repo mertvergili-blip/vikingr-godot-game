@@ -29,6 +29,9 @@ var _groa: Node3D
 var _cane: Node3D
 var _stained: Node3D
 var _tick := 0.0
+## Outside the hall, for whoever points the way there.
+var door: InteractPoint
+var _dais: InteractPoint
 
 
 func _ready() -> void:
@@ -40,9 +43,10 @@ func _ready() -> void:
 	_party.position = HALL
 	add_child(_party)
 	_point("Sunağa adak sun", _ground(ALTAR + Vector2(0, 1.9)), 1.0, _ask.bind("altar"))
-	_point("Reisin salonuna gir", _ground(HALL_DOOR), 1.0, _enter)
+	door = _point("Reisin salonuna gir", _ground(HALL_DOOR), 1.0, _enter)
 	_point("Dışarı çık", HALL + Vector3(0, 0, Interior.HL - 1.0), 1.0, _leave)
-	_point("Şölen ver", HALL + Vector3(0, 0, -Interior.HL + 2.9), 1.0, _ask.bind("feast")).available = func() -> bool: return not _feasting
+	_dais = _point("Şölen ver", HALL + Vector3(0, 0, -Interior.HL + 2.9), 1.0, _approach)
+	_dais.available = func() -> bool: return not _feasting
 	_stained = _build_stain()
 	_stained.visible = false
 	add_child(_stained)
@@ -89,9 +93,7 @@ func panel_text() -> String:
 func services() -> Array:
 	var out: Array = []
 	if _panel == "feast":
-		var can: bool = _feast_open() and Inventory.get_amount("meat") >= 5 and Inventory.get_amount("wheat") >= 5
-		out.append({"icon": "meat", "title": "Şölen ver", "detail": "Bütün köy gelir ve unutmaz", "buttons": [["5 et + 5 buğday", can, _feast]]})
-		return out
+		return feast_rows()
 	for god: String in GODS:
 		var g: Array = GODS[god]
 		out.append({"icon": g[3] if g[3] in ["wheat", "fish"] else ("gold" if god == "odin" else "wool"), "title": "%s  ·  %s" % [g[0], g[1]],
@@ -115,6 +117,19 @@ func _small_open() -> bool:
 
 func _feast_open() -> bool:
 	return not Hero.flags.has("feast_day") or GameClock.day - int(Hero.flags["feast_day"]) >= GameClock.SEASON_DAYS
+
+
+## The chief sits; anyone else only asks for a feast.
+func _approach() -> void:
+	if Hero.has("chief"):
+		get_node("../HighSeat").sit_down()
+	else:
+		_ask("feast")
+
+
+func feast_rows() -> Array:
+	var can: bool = _feast_open() and Inventory.get_amount("meat") >= 5 and Inventory.get_amount("wheat") >= 5
+	return [{"icon": "meat", "title": "Şölen ver", "detail": "Bütün köy gelir ve unutmaz" if _feast_open() else "Mevsim dönünce yeniden", "buttons": [["5 et + 5 buğday", can, _feast]]}]
 
 
 # --- Offerings ----------------------------------------------------------
@@ -310,13 +325,24 @@ func _feast() -> void:
 	GameClock.time_changed.emit(0.80)
 	GameClock.set_process(false)
 	_fill_hall()
-	hero.place(HALL + Vector3(0, 0.1, -3.9), 0.0)
+	if Hero.has("chief"):
+		get_node("../HighSeat")._take_seat()
+	else:
+		hero.place(HALL + Vector3(0, 0.1, -3.9), 0.0)
 	await Curtain.tell(["Haber çabuk yayıldı. Karanlık çökmeden salon doldu.", "Duman, et kokusu, ıslak yün. Ve herkes aynı anda konuşuyor."])
 	Sound.play("cheer", -8.0)
 	hero.set_enabled(true)
 	await Curtain.open(1.2)
-	hud.converse("feast", "Halvard", "Eski reis" if Hero.has("chief") else "Reis", _seats[0] if not _seats.is_empty() else null, func() -> void:
+	var toaster: Node3D = _seats[0] if not _seats.is_empty() else null
+	if Hero.has("chief"):
+		# Seen from the seat itself; the talk keeps this view.
+		if toaster:
+			get_node("../HighSeat").look_on(toaster)
+		toaster = null
+	hud.converse("feast", "Halvard", "Eski reis" if Hero.has("chief") else "Reis", toaster, func() -> void:
 		_busy = false
+		if Hero.has("chief"):
+			hero.camera.make_current()
 		Sound.play("cheer", -5.0)
 		Hero.food = 100.0
 		Hero.health = Hero.MAX_HEALTH
@@ -337,7 +363,12 @@ func _fill_hall() -> void:
 		var a := Actor.double(n)
 		a.name = who
 		_party.add_child(a)
-		if who == "Halvard":
+		if who == "Halvard" and Hero.has("chief"):
+			# The old chief stands before the new one and calls the toast.
+			a.position = Vector3(0.55, 0, -4.3)
+			a.rotation.y = 0.15
+			a.clip = "Idle_Talking"
+		elif who == "Halvard":
 			a.position = Vector3(0, 0.34, -Interior.HL + 1.42)
 			a.rotation.y = PI
 			a.clip = "Sitting_Talking"
@@ -405,6 +436,7 @@ func _process(delta: float) -> void:
 	if _tick > 0.0 or not SaveGame.active:
 		return
 	_tick = 1.0
+	_dais.prompt_text = "Yüksek koltuğa otur" if Hero.has("chief") else "Şölen ver"
 	_stained.visible = int(Hero.flags.get("blot_day", -9)) >= GameClock.day - 1
 	if Hero.flags.has("marked_day") and int(Hero.flags["marked_day"]) != GameClock.day and not Curtain.is_closed():
 		Hero.flags.erase("marked_day")

@@ -66,6 +66,13 @@ const DEEDS := {
 	"cloth": {"own": "Denizin öte yanından bana mavi kumaş getirdin", "heard": "Auður'a karşı kıyıdan kumaş getirmişsin", "who": {"Audur": 9}, "spread": 1},
 	"beacon": {"own": "Hrafney'in ateşini yaktın, artık denizde yolumu bulurum", "heard": "", "who": {"Torstein": 6, "Freydis": 4, "Halvard": 4, "Audur": 2}, "spread": 0},
 	"chosen": {"own": "Mecliste adını söyledik, artık reisimizsin", "heard": "", "who": {"Halvard": 4, "Audur": 2, "Bjorn": 2, "Freydis": 3, "Torstein": 2, "Ragnhild": 2, "Gunnar": 2, "Sigrid": 2, "Ulf": 4, "Steinar": -6}, "spread": 0},
+	"judged_for": {"own": "Davamda beni haklı buldun", "heard": "", "who": {}, "self": 5, "spread": 0},
+	"judged_against": {"own": "Davamda bana yüz çevirdin", "heard": "", "who": {}, "self": -4, "spread": 0},
+	"judged_fair": {"own": "Davamda doğruyu sen buldun", "heard": "{o} davasında doğruyu bulmuşsun", "who": {}, "self": 6, "spread": 2},
+	"judged_wrong": {"own": "Davamda bana haksızlık ettin", "heard": "{o} davasında haksızlık etmişsin", "who": {}, "self": -9, "spread": -2},
+	"bribed": {"own": "Koltukta otururken altın aldın", "heard": "Davada Steinar'ın kesesini almışsın", "who": {"Halvard": -6, "Freydis": -5}, "spread": -4},
+	"share_light": {"own": "Payı hafif tuttun, ambarda yiyecek kaldı", "heard": "", "who": {"Halvard": 1, "Bjorn": 2, "Audur": 2, "Freydis": 2, "Torstein": 2, "Ragnhild": 2, "Gunnar": 2, "Sigrid": 2, "Kenneth": 2, "Toke": 2, "Dalla": 2}, "spread": 0},
+	"share_heavy": {"own": "Payı ağır tuttun, soframız küçüldü", "heard": "", "who": {"Halvard": -4, "Bjorn": -5, "Audur": -5, "Freydis": -4, "Torstein": -5, "Ragnhild": -5, "Gunnar": -5, "Sigrid": -5, "Kenneth": -5, "Toke": -5, "Dalla": -5}, "spread": 0},
 	"taught": {"own": "Bana balta tutmayı gösterdin", "heard": "{o} ile talim yapmışsın", "who": {}, "self": 3, "spread": 1},
 	"met": {"own": "Halimi hatırımı sordun", "heard": "", "who": {}, "self": 1, "spread": 0},
 }
@@ -185,6 +192,16 @@ func deed(key: String, about := "") -> void:
 			_remember(who, key, d["who"][who], "", about)
 	changed.emit()
 	SaveGame.request()
+
+
+## A grudge over something that has stopped wears off a little.
+func soften(key: String, by: int) -> void:
+	for who: String in memory:
+		for m: Array in memory[who].duplicate():
+			if m[0] == key:
+				m[2] = move_toward(m[2], 0, by) as int
+				if m[2] == 0:
+					memory[who].erase(m)
 
 
 func on_flag(flag: String) -> void:

@@ -175,7 +175,7 @@ func _saga() -> void:
 
 
 func _folk() -> void:
-	_heading("Köy", "Kim seni nasıl biliyor. Ambarda %d yiyecek, %d odun var." % [Folk.food, Folk.wood])
+	_heading("Köy", "%s Ambarda %d yiyecek, %d odun var." % [HighSeat.temper_word() + "." if Hero.has("chief") else "Kim seni nasıl biliyor.", Folk.food, Folk.wood])
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(668, 305 if UI.touch() else 360)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

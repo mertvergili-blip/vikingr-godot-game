@@ -217,7 +217,7 @@ const TREES := {
 			["Kılıcını indir, elini uzat", "", {"honor": 3, "fame": 10, "flag": "feud_spared", "saga": "Hrafn diz çöktü. Elimi uzattım. Uzun süre baktı, sonra tuttu."}],
 			["Borcu kapat", "", {"might": 2, "honor": -2, "fame": 4, "saga": "Hrafn diz çökmüştü. Bitirdim. Denizin sesi değişmedi."}]]}},
 	"feast": {
-		"start": {"t": "Susun! Bu etin sahibi ayakta. İlk kadeh kime, {name}? Salon bekliyor.", "c": [
+		"start": {"t": "Susun! Bu etin sahibi burada. İlk kadeh kime, {name}? Salon bekliyor.", "c": [
 			["Odin'e, bize verdiği günler için!", "boast", {"might": 1}], ["Aramızda olmayanlara.", "dead", {"honor": 2}], ["Sofrayı kuran ellere!", "hands", {"honor": 1}]]},
 		"dead": {"t": "...Torvald. {father}. Denizde kalanlar. Babam derdi ki, ölüler şölende kapının yanında oturur. Yer bırakın.", "c": [["Skål.", "boast", {}]]},
 		"hands": {"t": "Duydun mu Sigrid? Bu, seni kraldan önce saydı! Vurun masalara!", "c": [["Skål!", "boast", {}]]},

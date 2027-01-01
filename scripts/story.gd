@@ -134,7 +134,7 @@ func rumors() -> Array[String]:
 		out.push_front("Yan iş: " + Errands.title(Errands.job()))
 	if duel_open():
 		out.push_front("Düello: Steinar'ın yanına git ve konuş")
-	for line: String in Council.rumors():
+	for line: String in Council.rumors() + HighSeat.rumors():
 		out.push_front(line)
 	return out
 
@@ -193,7 +193,7 @@ func side_goals(tree: SceneTree) -> Array:
 	var friends := tree.get_first_node_in_group("companions")
 	if friends:
 		out = friends.goals() + out
-	for g: String in ["training", "forge", "rowboat", "neighbours"]:
+	for g: String in ["training", "forge", "rowboat", "neighbours", "high_seat"]:
 		var place := tree.get_first_node_in_group(g)
 		if place and not place.goal().is_empty():
 			out.append(place.goal())
@@ -253,7 +253,7 @@ func apply(e: Dictionary) -> void:
 			"health": Hero.health = maxf(Hero.health + v, 10.0)
 			"loot": Journey.add_loot(v)
 			"duel": get_tree().call_group.call_deferred("duel", "begin")
-			"speech", "answer": Hero.flags[key] = v
+			"speech", "answer", "ruling": Hero.flags[key] = v
 			"council": get_tree().call_group.call_deferred("council", "convene")
 			"sail": Journey.set_sail.call_deferred()
 			_: Inventory.add(key, v)
@@ -283,6 +283,10 @@ func bark(who: String) -> String:
 			return ["Reis. Kelime ağzımda ekşiyor.", "Koltuk rahat mı? Alışma."].pick_random()
 		if who != "Halvard":
 			return fill(["Reis {name}.", "Günaydın, reisim." if GameClock.get_period() != "night" else "İyi geceler, reisim.", "Sana oy verdim, pişman etme."].slice(0, 3 if Council.voters().has(who) else 2).pick_random())
+	if Hero.has("chief") and who not in ["Steinar", "Halvard", "Ulf"] and randf() < 0.3:
+		var said := HighSeat.bark()
+		if said != "":
+			return said
 	if GameClock.is_winter() and randf() < 0.5:
 		return ["Ambarda ne kaldı, baktın mı?", "Kar sesi yutuyor.", "Bu kış uzun olacak.", "Odunu idareli yakın."].pick_random()
 	var kinds: Array[String] = ["night" if GameClock.get_period() == "night" else "day"]
