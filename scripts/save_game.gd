@@ -124,6 +124,8 @@ func resume() -> void:
 func _restore_fields(data: Dictionary) -> void:
 	if data.is_empty():
 		return
+	# Ground the hero cleared himself has to be there first.
+	get_tree().call_group("steading", "sync")
 	for field in get_tree().get_nodes_in_group("source_wheat"):
 		if data["fields"].has(String(field.name)):
 			field.set_state(data["fields"][String(field.name)])

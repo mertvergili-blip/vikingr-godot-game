@@ -8,6 +8,8 @@ enum State { IDLE, CAST, WAITING, BITE, PULL, SHOW, AWAY }
 @export var min_wait := 2.5
 @export var max_wait := 6.0
 @export var bite_window := 1.5
+## Past the end of the long pier the shoals are thicker.
+@export var deep := false
 
 const ROD := 2.5
 const JOINTS := 7
@@ -205,7 +207,7 @@ func _set_state(s: State) -> void:
 	_state = s
 	_t = 0.0
 	_sounded = false
-	prompt_text = {State.IDLE: "Olta at", State.WAITING: "Erken çekme, bekle…", State.BITE: "ÇEK!"}.get(s, "")
+	prompt_text = {State.IDLE: "Derin suya olta at" if deep else "Olta at", State.WAITING: "Erken çekme, bekle…", State.BITE: "ÇEK!"}.get(s, "")
 	if s == State.IDLE:
 		_float.visible = false
 		_fish.visible = false
@@ -226,7 +228,7 @@ func interact(player: Node) -> void:
 			_reel_in()
 		State.BITE:
 			Sound.play("catch", -4.0)
-			_count = (2 if randf() < 0.25 else 1) + Perks.tools["hook"] + (1 if Hero.favour("njord") else 0)
+			_count = (2 if randf() < 0.25 else 1) + Perks.tools["hook"] + (1 if deep else 0) + (1 if Hero.favour("njord") else 0)
 			_from = _float.global_position
 			_splash(1.0)
 			_ripple(1.9)

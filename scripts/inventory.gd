@@ -10,6 +10,7 @@ var resources: Dictionary = {
 	"fish": 0,
 	"wool": 0,
 	"milk": 0,
+	"egg": 0,
 	"meat": 0,
 	"hide": 0,
 	"gold": 0,

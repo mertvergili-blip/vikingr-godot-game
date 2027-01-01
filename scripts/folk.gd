@@ -21,6 +21,8 @@ const PEOPLE := {
 	"Gunnar": {"n": "Gunnar", "age": 35, "like": "wheat", "make": "wood"},
 	"Sigrid": {"n": "Sigrid", "age": 31, "like": "wheat", "make": "wheat"},
 	"Kenneth": {"n": "Kenneth", "age": 27, "like": "fish", "make": "fish", "guest": true},
+	"Toke": {"n": "Toke", "age": 29, "like": "fish", "make": "wood", "needs": "house_folk"},
+	"Dalla": {"n": "Dalla", "age": 26, "like": "wheat", "make": "egg", "needs": "house_folk"},
 }
 
 ## own: said by the one it happened to; heard: by those who were told. {o} is
@@ -55,6 +57,10 @@ const DEEDS := {
 	"feud_paid": {"own": "Kan borcunu gümüşle kapattın", "heard": "Hrafn'a babanın borcunu ödemişsin", "who": {"Halvard": 6, "Audur": 3, "Steinar": -1}, "spread": 2},
 	"feud_spared": {"own": "Yerdeki adama el uzattın", "heard": "Hrafn'ı yenip canını bağışlamışsın", "who": {"Halvard": 5, "Freydis": 6, "Bjorn": 3}, "spread": 3},
 	"feud_killed": {"own": "Diz çökmüş adamı öldürdün", "heard": "Hrafn'ı iskelede öldürmüşsün", "who": {"Freydis": -5, "Halvard": -3, "Steinar": 3}, "spread": -2},
+	"built_field": {"own": "Tarlayı iki katına çıkardın", "heard": "", "who": {"Sigrid": 7, "Gunnar": 3, "Halvard": 3}, "spread": 0},
+	"built_house": {"own": "Köye kendi ellerinle bir ev yaptın", "heard": "", "who": {"Halvard": 5, "Bjorn": 3, "Ragnhild": 3, "Sigrid": 2, "Steinar": -2}, "spread": 0},
+	"built_dock": {"own": "İskeleyi derin suya uzattın", "heard": "", "who": {"Torstein": 7, "Freydis": 4, "Halvard": 2}, "spread": 0},
+	"home_given": {"own": "Başımızın üstündeki çatıyı sen kurdun", "heard": "", "who": {"Toke": 8, "Dalla": 8}, "spread": 0},
 	"met": {"own": "Halimi hatırımı sordun", "heard": "", "who": {}, "self": 1, "spread": 0},
 }
 const FLAGS := {"ring_returned": "ring", "stranger_saved": "stranger_saved", "stranger_sold": "stranger_sold", "monk_spared": "monk_spared",
@@ -73,12 +79,16 @@ const WISHES := {
 		["wool", 2, "Kar gelince çizmem su alıyor. İki tutam yün işimi görür.", "Ayağı kuru adam geyikten hızlı koşar."]],
 	"Sigrid": [["wheat", 8, "Kazan boş duruyor. Sekiz buğday getir, köyün yüzü gülsün.", "Bira üç güne hazır. İlk kupa senin."],
 		["wood", 5, "Ocağın altı sönmesin diye beş odun lazım.", "Kazan kaynıyor. Gunnar kokusunu ormandan alır."]],
+	"Toke": [["wood", 8, "Bir kayık omurgası düşünüyorum. Sekiz düzgün odun bulur musun?", "Bak şu damara. Bu ağaç zaten kayık olmak istiyormuş."],
+		["hide", 1, "Yağmurda çalışacağım. Bir post olsa sırtım kuru kalır.", "Artık yağmur düşünsün."]],
+	"Dalla": [["wheat", 5, "Kümes yeni, yem az. Beş buğday getirirsen kışı çıkarırız.", "Hepsine senin adını koyacaktım, karıştı."],
+		["wool", 2, "Yuvalara sermek için iki tutam yün lazım.", "Yumuşacık oldu. Keşke benim yatağım da böyle olsa."]],
 }
 
-const SPOUSE := {"Gunnar": "Sigrid", "Sigrid": "Gunnar", "Ulf": "Ragnhild", "Ragnhild": "Ulf"}
+const SPOUSE := {"Toke": "Dalla", "Dalla": "Toke", "Gunnar": "Sigrid", "Sigrid": "Gunnar", "Ulf": "Ragnhild", "Ragnhild": "Ulf"}
 ## Who falls ill first when the store runs dry.
-const FRAIL := ["Torstein", "Ulf", "Audur", "Halvard", "Ragnhild", "Kenneth", "Sigrid", "Gunnar", "Bjorn", "Freydis", "Steinar"]
-const FOOD_VALUE := {"wheat": 1, "milk": 1, "fish": 2, "meat": 3}
+const FRAIL := ["Torstein", "Ulf", "Audur", "Halvard", "Ragnhild", "Kenneth", "Sigrid", "Gunnar", "Bjorn", "Freydis", "Dalla", "Toke", "Steinar"]
+const FOOD_VALUE := {"wheat": 1, "milk": 1, "egg": 1, "fish": 2, "meat": 3}
 const MAX_FOOD := 120
 const MAX_WOOD := 80
 const WOOD_A_DAY := 6
@@ -120,7 +130,7 @@ func _process(_delta: float) -> void:
 # --- People -------------------------------------------------------------
 
 func here(who: String) -> bool:
-	return PEOPLE.has(who) and not dead.has(who) and (not PEOPLE[who].has("guest") or Hero.has("stranger_saved"))
+	return PEOPLE.has(who) and not dead.has(who) and (not PEOPLE[who].has("guest") or Hero.has("stranger_saved")) and (not PEOPLE[who].has("needs") or Hero.has(PEOPLE[who]["needs"]))
 
 
 func everyone() -> Array:
@@ -429,7 +439,8 @@ func _day_passed(day: int) -> void:
 	if GameClock.season(day) == GameClock.WINTER:
 		_winter_day(day)
 	else:
-		food = mini(food + 2, MAX_FOOD)
+		# A wider field and a longer pier feed more mouths.
+		food = mini(food + 2 + (3 if Steading.built("field") else 0) + (2 if Steading.built("dock") else 0), MAX_FOOD)
 		wood = mini(wood + 1, MAX_WOOD)
 		for who: String in ill.keys():
 			ill.erase(who)

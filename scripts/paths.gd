@@ -14,6 +14,8 @@ static var current: Paths
 var ready_to_use := false
 var _grid := AStarGrid2D.new()
 var _next := 0
+## [area, frames to wait] still to be looked at again.
+var _again: Array = []
 var _side := int(HALF * 2.0 / CELL)
 var _ground: Node3D
 var _probe := PhysicsShapeQueryParameters3D.new()
@@ -44,14 +46,38 @@ func _physics_process(_delta: float) -> void:
 	for i in PER_FRAME:
 		if _next >= _side * _side:
 			ready_to_use = true
-			set_physics_process(false)
+			_look_again(space)
 			return
-		var id := Vector2i(_next % _side, _next / _side)
-		var at := _grid.get_point_position(id)
-		_probe.transform.origin = Vector3(at.x, _ground.get_height(at.x, at.y) + 0.8, at.y)
-		if not space.intersect_shape(_probe, 1).is_empty():
-			_grid.set_point_solid(id)
+		_look(space, Vector2i(_next % _side, _next / _side))
 		_next += 1
+
+
+func _look(space: PhysicsDirectSpaceState3D, id: Vector2i) -> void:
+	var at := _grid.get_point_position(id)
+	_probe.transform.origin = Vector3(at.x, _ground.get_height(at.x, at.y) + 0.8, at.y)
+	_grid.set_point_solid(id, not space.intersect_shape(_probe, 1).is_empty())
+
+
+## Something was built or torn down here; the new shapes need a moment.
+func redo(area: Rect2) -> void:
+	_again.append([area, 3])
+	set_physics_process(true)
+
+
+func _look_again(space: PhysicsDirectSpaceState3D) -> void:
+	if _again.is_empty():
+		set_physics_process(false)
+		return
+	_again[0][1] -= 1
+	if _again[0][1] > 0:
+		return
+	var area: Rect2 = _again.pop_front()[0]
+	var a := _cell(area.position)
+	var b := _cell(area.end)
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			if _grid.region.has_point(Vector2i(x, y)):
+				_look(space, Vector2i(x, y))
 
 
 func _cell(p: Vector2) -> Vector2i:

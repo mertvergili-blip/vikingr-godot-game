@@ -182,7 +182,7 @@ func _turn(d: Vector2, delta: float) -> void:
 
 ## Rows for the service window; villagers without any just talk.
 func services() -> Array:
-	return Folk.rows(self)
+	return Folk.rows(self) + Steading.offers(self)
 
 
 func panel_text() -> String:

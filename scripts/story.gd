@@ -33,7 +33,7 @@ func pending(who: String) -> String:
 		"Freydis":
 			if not h.has("met_freydis"):
 				return "freydis_meet"
-		"Torstein", "Ragnhild", "Ulf", "Gunnar", "Sigrid":
+		"Torstein", "Ragnhild", "Ulf", "Gunnar", "Sigrid", "Toke", "Dalla":
 			if not h.has("met_" + who.to_lower()):
 				return who.to_lower() + "_meet"
 			if who == "Ragnhild" and h.has("met_ulf") and GameClock.day >= 2 and Folk.here("Ulf") and Folk.age("Ulf") < 16 and not h.has("ulf_lost") and GameClock.get_period() == "day":
@@ -124,6 +124,8 @@ func rumors() -> Array[String]:
 		out.append("Dağdaki kulübede tek başına gecele")
 	if h.nick != "" and h.tattoo == "" and not h.has("tattoo_refused"):
 		out.append("Auður seni görmek istiyor")
+	for line: String in Steading.rumors():
+		out.push_front(line)
 	if Errands.wild_horse():
 		out.push_front("Batı çayırında yabani bir at var")
 	if Errands.job() != "":
@@ -184,6 +186,9 @@ func side_goals(tree: SceneTree) -> Array:
 		out.append(errands.goal() if errands else [])
 	if Errands.wild_horse():
 		out.append([tree.get_first_node_in_group("horse"), "Yabani at"])
+	var steading := tree.get_first_node_in_group("steading")
+	if steading and not steading.goal().is_empty():
+		out.append(steading.goal())
 	if duel_open():
 		out.append([tree.current_scene.get_node_or_null("Steinar"), "Steinar (düello)"])
 	return out
@@ -221,6 +226,7 @@ func apply(e: Dictionary) -> void:
 			"sword": Hero.sword = true
 			"nick": Hero.nick = v
 			"call": Hero.flags["horse_name"] = v
+			"goat": Hero.flags["goat_name"] = v
 			"news": get_tree().call_group.call_deferred("errands", "told")
 			"today": Hero.flags[v] = GameClock.day
 			"eat_store": Folk.lose_food(v)

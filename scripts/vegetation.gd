@@ -125,6 +125,24 @@ func _grow_grass() -> void:
 		add_child(mi)
 
 
+## Makes room for building: trees, stones and grass inside r are gone.
+func clear(r: Rect2) -> void:
+	for n: Node in get_children():
+		if n is MultiMeshInstance3D:
+			var mm: MultiMesh = n.multimesh
+			if n.position != Vector3.ZERO and not Rect2(n.position.x - CHUNK * 0.5, n.position.z - CHUNK * 0.5, CHUNK, CHUNK).intersects(r):
+				continue
+			for i in mm.instance_count:
+				var t := mm.get_instance_transform(i)
+				if r.has_point(Vector2(t.origin.x + n.position.x, t.origin.z + n.position.z)):
+					mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), t.origin - Vector3(0, 5, 0)))
+		elif n.is_in_group("source_wood") and r.grow(0.5).has_point(Vector2(n.position.x, n.position.z)):
+			n.queue_free()
+	for cs: Node3D in _body.get_children():
+		if r.grow(0.5).has_point(Vector2(cs.position.x, cs.position.z)):
+			cs.queue_free()
+
+
 ## A clump of flowers beside some of the tufts, in patches of one colour.
 func _sow_flowers(chunks: Dictionary) -> void:
 	var kinds := [Color(0.85, 0.84, 0.78), Color(0.80, 0.62, 0.14), Color(0.36, 0.30, 0.62)]

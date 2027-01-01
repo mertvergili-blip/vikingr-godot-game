@@ -6,6 +6,9 @@ extends Node3D
 
 const DOCK_Y := 0.62
 
+## Comes down when the field is widened.
+var east_fence: Node3D
+
 var _terrain: Node
 
 
@@ -38,7 +41,9 @@ func _ready() -> void:
 
 	_fence([Vector2(-20, 13), Vector2(-20, 20), Vector2(-11.5, 20), Vector2(-11.5, 15)])
 	_fence([Vector2(-14.5, 13), Vector2(-20, 13)])
-	_fence([Vector2(16, 8.5), Vector2(16, 18.5), Vector2(27, 18.5), Vector2(27, 8.5)])
+	_fence([Vector2(16, 8.5), Vector2(16, 18.5), Vector2(27, 18.5)])
+	_fence([Vector2(27, 18.5), Vector2(27, 8.5)])
+	east_fence = get_child(-1)
 
 	for i in 7:
 		var a := TAU * i / 7.0

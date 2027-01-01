@@ -21,6 +21,7 @@ const PATHS := [
 var _noise := FastNoiseLite.new()
 var _ridge := FastNoiseLite.new()
 var _path_image: Image
+var _path_tex: ImageTexture
 
 
 func _paths() -> Array:
@@ -149,11 +150,24 @@ func _build_ground() -> void:
 	for t: String in ["grass", "dirt", "rock"]:
 		mat.set_shader_parameter(t + "_n", Mats.tex(t + "_n.jpg"))
 	mat.set_shader_parameter("noise_tex", Mats.tex("noise.jpg"))
-	mat.set_shader_parameter("path_tex", ImageTexture.create_from_image(_path_image))
+	_path_tex = ImageTexture.create_from_image(_path_image)
+	mat.set_shader_parameter("path_tex", _path_tex)
 	mat.set_shader_parameter("path_extent", PATH_EXTENT)
 	$MeshInstance3D.mesh = mesh
 	$MeshInstance3D.material_override = mat
 	$CollisionShape3D.shape = mesh.create_trimesh_shape()
+
+
+## Wears the grass off a stretch of ground, soft towards its edges.
+func tread(r: Rect2, much: float) -> void:
+	var k := PATH_RES / (2.0 * PATH_EXTENT)
+	for y in range(int((r.position.y - 1.0 + PATH_EXTENT) * k), int((r.end.y + 1.0 + PATH_EXTENT) * k) + 1):
+		for x in range(int((r.position.x - 1.0 + PATH_EXTENT) * k), int((r.end.x + 1.0 + PATH_EXTENT) * k) + 1):
+			var p := Vector2((x + 0.5) / k - PATH_EXTENT, (y + 0.5) / k - PATH_EXTENT)
+			var off := maxf(maxf(r.position.x - p.x, p.x - r.end.x), maxf(r.position.y - p.y, p.y - r.end.y))
+			var v := maxf(_path_image.get_pixel(x, y).r, much * (1.0 - smoothstep(-0.5, 0.9, off)))
+			_path_image.set_pixel(x, y, Color(v, v, v))
+	_path_tex.update(_path_image)
 
 
 ## Water carries its depth in vertex color so shores fade out and foam.

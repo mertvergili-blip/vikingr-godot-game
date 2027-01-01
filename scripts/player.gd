@@ -23,6 +23,8 @@ const GUARD_WALK := 1.9
 const SWING_HIT := 0.42
 const SWING_SPEED := 1.75
 const SWING_END := 1.05
+## Clip speed while chopping and building.
+const AXE_PACE := 1.25
 const REACH := 2.3
 const ROLL_TIME := 0.62
 const ROLL_SPEED := 7.4
@@ -40,6 +42,7 @@ var _zoom := 4.6
 var _exhausted := false
 var _work: Interactable
 var _work_t := 0.0
+var _axe_fell := false
 var _landed := 0.0
 var _swimming := false
 var _touch_move := Vector2.ZERO
@@ -537,11 +540,12 @@ func _loose() -> void:
 func _start_work(target: Interactable) -> void:
 	_work = target
 	_work_t = 0.0
+	_axe_fell = false
 	if target.work_sound != "":
 		Sound.play(target.work_sound, -4.0)
 	if target.uses_axe:
 		_show_weapon(true)
-	rig.replay(target.work_clip, 1.25 if target.uses_axe else 1.0)
+	rig.replay(target.work_clip, AXE_PACE if target.uses_axe else 1.0)
 
 
 func _tick_work(delta: float) -> void:
@@ -549,10 +553,15 @@ func _tick_work(delta: float) -> void:
 	if to.length() > 0.2:
 		rig.global_rotation.y = lerp_angle(rig.global_rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-14.0 * delta))
 	_work_t += delta
+	# An axe does its work when it lands; the rest of the swing is follow-through.
+	if _work.uses_axe and not _axe_fell and _work_t >= SWING_HIT / AXE_PACE:
+		_axe_fell = true
+		_work.interact(self)
 	if _work_t < _work.work_time:
 		return
 	var done := _work
-	done.interact(self)
+	if not done.uses_axe:
+		done.interact(self)
 	if done.repeats and done.can_interact() and Input.is_action_pressed("interact"):
 		_start_work(done)
 	else:

@@ -11,7 +11,7 @@ const MAX_HEALTH := 100.0
 ## A full stomach lasts a bit over two days.
 const HUNGER_PER_SECOND := 0.19
 ## Food and health given by one unit.
-const MEALS := {"fish": [30, 14], "milk": [16, 8], "wheat": [10, 4], "meat": [36, 18]}
+const MEALS := {"fish": [30, 14], "milk": [16, 8], "wheat": [10, 4], "egg": [14, 7], "meat": [36, 18]}
 const MAX_ARROWS := 24
 const HAIR := [Color(0.36, 0.22, 0.12), Color(0.62, 0.42, 0.18), Color(0.46, 0.17, 0.07), Color(0.09, 0.07, 0.06), Color(0.60, 0.58, 0.54)]
 const CLOTH := [Color(0.20, 0.29, 0.36), Color(0.36, 0.13, 0.10), Color(0.19, 0.27, 0.16), Color(0.33, 0.26, 0.17), Color(0.15, 0.15, 0.17)]

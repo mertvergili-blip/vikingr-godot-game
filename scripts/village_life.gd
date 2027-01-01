@@ -20,6 +20,12 @@ const NEW := {
 	"Sigrid": {"title": "Çiftçi ve biracı", "day": Vector3(21.5, 7.2, 1.5), "night": Vector3(18.4, 2.9, 0.6), "build": Vector3(0.90, 0.95, 0.92), "speed": 1.2,
 		"outfit": {"tunic": Color(0.56, 0.45, 0.22), "trim": Color(0.30, 0.18, 0.10), "hair": Color(0.76, 0.58, 0.30), "beard": 0.0, "long_hair": true, "apron": true},
 		"lines": ["Tohum sabırlıdır. Ben değilim.", "Ambarın kapısı açık. Koyan da alan da köy."]},
+	"Toke": {"title": "Kayık ustası", "day": Vector3(6.2, 20.6, 1.1), "night": Vector3(2.9, 15.4, 0.6), "build": Vector3(1.03, 1.0, 1.03), "speed": 1.3,
+		"outfit": {"tunic": Color(0.24, 0.33, 0.24), "trim": Color(0.62, 0.50, 0.28), "hair": Color(0.66, 0.34, 0.12), "beard": 0.7, "apron": true},
+		"lines": ["Evin köşeleri gıcırdamıyor. İyi iş.", "Tahta konuşur. Çatlamadan önce uyarır seni."]},
+	"Dalla": {"title": "Kümesçi", "day": Vector3(3.2, 11.6, 0.9), "night": Vector3(3.0, 12.6, 0.5), "build": Vector3(0.88, 0.94, 0.90), "speed": 1.3,
+		"outfit": {"tunic": Color(0.30, 0.38, 0.46), "trim": Color(0.82, 0.74, 0.55), "hair": Color(0.20, 0.12, 0.08), "beard": 0.0, "long_hair": true, "apron": true},
+		"lines": ["Horoz güneşi kendisi doğurduğunu sanıyor. Bozma keyfini.", "Yuvada iki yumurta bırakırsan sabaha civciv bulabilirsin."]},
 }
 const STORE := Vector2(8.2, -14.2)
 const GRAVES := Vector2(33.5, -16.5)
@@ -98,7 +104,7 @@ func panel_text() -> String:
 
 func services() -> Array:
 	var out: Array = []
-	for res: String in ["wheat", "fish", "milk", "meat", "wood"]:
+	for res: String in ["wheat", "fish", "milk", "egg", "meat", "wood"]:
 		var have: int = Inventory.get_amount(res)
 		if have > 0:
 			out.append({"icon": res, "title": "%s  ×%d" % [Interactable.hud(self).NAMES[res], have],

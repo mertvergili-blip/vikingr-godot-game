@@ -233,6 +233,20 @@ const TREES := {
 		"start": {"t": "At duruyor. Nefesi ikinizin arasında buhar oluyor. Burnunu avucuna dayıyor. Adı ne olsun?", "c": [
 			["Fırtına", "end", {"call": "Fırtına"}], ["Kuzgun", "end", {"call": "Kuzgun"}], ["Yele", "end", {"call": "Yele"}], ["Külrengi", "end", {"call": "Külrengi"}]]},
 		"end": {"t": "Kulakları sana dönüyor. Evinin önünde seni bekleyecek.", "c": [["Hadi eve.", "", {}]]}},
+	"goat_name": {
+		"start": {"t": "Keçi avluyu kokluyor, çitin bir dalını ısırıyor, sonra sana bakıyor. Burayı beğendi. Adı ne olsun?", "c": [
+			["Gerda", "end", {"goat": "Gerda"}], ["Boncuk", "end", {"goat": "Boncuk"}], ["İnatçı", "end", {"goat": "İnatçı"}]]},
+		"end": {"t": "Adını duyunca kulağını oynatıyor. Ya da sinek kondu.", "c": [["Hoş geldin.", "", {"saga": "Kendi keçim var artık."}]]}},
+	"toke_meet": {
+		"start": {"t": "Bu evi yapan sensin demek. Ben Toke. Kayık yaparım. Köşe geçmelerine baktım, bıçak girmiyor arasına.", "c": [
+			["Nereden geldiniz?", "from", {}], ["Kayık mı dedin?", "boat", {}]]},
+		"from": {"t": "Kuzeyden. Kışın köyümüzü deniz aldı. Çatı arayan çoktu, çatı yapan yoktu.", "c": [["Burası artık eviniz.", "", {"flag": "met_toke", "honor": 1}]]},
+		"boat": {"t": "Ormanın meşesi iyi. Bir gün bana ağaç getirirsen sana suya değince gülen bir kayık yaparım.", "c": [["Sözünü tutarım.", "", {"flag": "met_toke"}]]}},
+	"dalla_meet": {
+		"start": {"t": "Ayakkabını sil. Şaka, daha yer toprak. Ben Dalla. Yolda üç şey kurtardım: kocamı, kazanımı, tavuklarımı.", "c": [
+			["Hangi sırayla?", "order", {}], ["Tavuk mu?", "hens", {}]]},
+		"order": {"t": "Kocama sorma. Tavuklar önce bindi kayığa.", "c": [["Hoş geldin Dalla.", "", {"flag": "met_dalla"}]]},
+		"hens": {"t": "Yuvada iki yumurta bırakırsan biri sabaha civciv olur. Bir kulüben varsa sana da iki tavukla horoz veririm.", "c": [["Aklımda.", "", {"flag": "met_dalla"}]]}},
 	"wait_season": {
 		"start": {"t": "Ocağın başına otur. Dışarıda günler geçer, mevsim döner. Ambarda ne varsa köy onunla yaşar, sen de heybendekiyle.", "c": [
 			["Mevsim dönene kadar kal", "", {"season": true}], ["Vazgeç", "", {}]]}},
