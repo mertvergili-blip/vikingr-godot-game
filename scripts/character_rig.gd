@@ -49,6 +49,8 @@ var fishing := 0.0
 var rod_swing := 0.0
 var rod: Node3D
 var _arms: Array = []
+## On horseback: legs hang on either side and the hands hold the reins.
+var riding := false
 
 var _bones: Dictionary = {}
 var _legs: Array = []
@@ -261,7 +263,9 @@ func _adjust() -> void:
 		_stand_to_shoot()
 	else:
 		_look_around()
-	if grounded and _current in STANDING:
+	if riding:
+		_straddle()
+	elif grounded and _current in STANDING:
 		_plant()
 	else:
 		_drop = 0.0
@@ -542,6 +546,33 @@ func _draw_bow() -> void:
 	_bow.transform = Transform3D(Basis(x, d.cross(x).normalized(), d), grip)
 	_bend_arm(_arms[0], grip - d * 0.045, Vector3(0.5, -1.0, 0.0), k)
 	_bend_arm(_arms[1], _bow.transform * _bow.nock() - d * 0.06 - side * 0.02, -d * 0.8 - side + Vector3(0, 0.25, 0), k)
+
+
+## Puts the hips at a place in the world, leaning with the back beneath them.
+func seat(at: Vector3, lean: Basis) -> void:
+	var size := scale
+	global_basis = lean
+	scale = size
+	var hip := _skeleton.global_transform * _skeleton.get_bone_global_pose(_bones["pelvis"]).origin
+	global_position += at - hip
+
+
+func _straddle() -> void:
+	for l: Dictionary in _legs:
+		l.held = false
+		l.slip = Vector3.ZERO
+		l.down = false
+	var hip := _skeleton.get_bone_global_pose(_bones["pelvis"]).origin
+	_turn_bone(_bones["spine_01"], Quaternion(Vector3.RIGHT, 0.10))
+	for i in 2:
+		var s := 1.0 if i == 0 else -1.0
+		var l: Dictionary = _legs[i]
+		_bend_arm([l.thigh, l.calf, l.foot], hip + Vector3(s * 0.37, -0.66, 0.10), Vector3(s * 0.55, 0.25, 1.0), 1.0)
+		# Toes forward and a little up.
+		var heel := _skeleton.get_bone_global_pose(l.foot).origin
+		var toe := (_skeleton.get_bone_global_pose(l.ball).origin - heel).normalized()
+		_turn_bone(l.foot, Quaternion(toe, Vector3(s * 0.25, -0.30, 1.0).normalized()))
+		_bend_arm(_arms[i], hip + Vector3(s * 0.085, 0.20, 0.42), Vector3(s * 0.7, -1.0, -0.4), 1.0)
 
 
 ## Shoulder and elbow turn until the wrist is at `goal`, elbow towards `pole`.

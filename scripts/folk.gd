@@ -43,6 +43,8 @@ const DEEDS := {
 	"store": {"own": "Ambara kendi payından koydun", "heard": "Ambara kendi payından koymuşsun", "who": {"Halvard": 3, "Sigrid": 3}, "spread": 1},
 	"bear": {"own": "Ayıyı tek başına devirdin", "heard": "Dağda bir ayıyla tek başına dövüşmüşsün", "who": {"Gunnar": 6, "Halvard": 3, "Steinar": -2}, "spread": 3},
 	"wolves": {"own": "Kurtları ağıldan uzak tuttun", "heard": "Ağıla inen kurtları avlamışsın", "who": {"Gunnar": 5, "Torstein": 2}, "spread": 2},
+	"horse": {"own": "Yabani atı eğersiz evcilleştirdin", "heard": "Batı çayırının atına binmişsin", "who": {"Gunnar": 4, "Freydis": 3, "Ulf": 5, "Halvard": 3, "Steinar": -2}, "spread": 3},
+	"herbs": {"own": "Otları sapından koparıp getirdin", "heard": "", "who": {"Audur": 4}, "spread": 0},
 	"blot": {"own": "Tanrılara köy için koç adadın", "heard": "", "who": {"Halvard": 4, "Audur": 6, "Bjorn": 2, "Freydis": 2, "Gunnar": 3, "Sigrid": 3, "Ragnhild": 2, "Torstein": 3, "Kenneth": -2}, "spread": 0},
 	"feast": {"own": "Salonda hepimizi doyurdun", "heard": "", "who": {"Halvard": 4, "Audur": 2, "Bjorn": 4, "Freydis": 4, "Gunnar": 4, "Sigrid": 4, "Ragnhild": 4, "Torstein": 4, "Ulf": 4, "Kenneth": 4, "Steinar": 1}, "spread": 0},
 	"ulf_truth": {"own": "Oğlumu kurtlardan aldın ve bana doğruyu söyledin", "heard": "Ulf'u ormandan sırtında getirmişsin", "who": {"Ragnhild": 14, "Gunnar": 3}, "spread": 3},

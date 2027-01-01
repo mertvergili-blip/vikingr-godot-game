@@ -236,6 +236,8 @@ func _carry_home(hero: Node3D) -> void:
 	Inventory.add("meat", -lost)
 	hero.place(Life.ROOM + Vector3(-1.2, 0.1, -1.2), 0.0)
 	var found: Array = get_tree().get_first_node_in_group("feud").lines()
+	if found.is_empty():
+		found = get_tree().get_first_node_in_group("errands").beaten()
 	get_tree().call_group("cabin", "abandon")
 	get_tree().call_group("feud", "abandon")
 	if found.is_empty():

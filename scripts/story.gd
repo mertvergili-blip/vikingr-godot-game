@@ -60,6 +60,8 @@ func pending(who: String) -> String:
 				return "steinar_offer"
 			if duel_open():
 				return "steinar_duel"
+	if Errands.news_for(who):
+		return "errand_news"
 	return ""
 
 
@@ -122,8 +124,12 @@ func rumors() -> Array[String]:
 		out.append("Dağdaki kulübede tek başına gecele")
 	if h.nick != "" and h.tattoo == "" and not h.has("tattoo_refused"):
 		out.append("Auður seni görmek istiyor")
+	if Errands.wild_horse():
+		out.push_front("Batı çayırında yabani bir at var")
+	if Errands.job() != "":
+		out.push_front("Yan iş: " + Errands.title(Errands.job()))
 	if duel_open():
-		out.append("Düello: Steinar'ın yanına git ve konuş")
+		out.push_front("Düello: Steinar'ın yanına git ve konuş")
 	return out
 
 
@@ -167,12 +173,26 @@ func rumor_goal(tree: SceneTree) -> Array:
 		return [main.get_node_or_null("Gunnar"), "Gunnar"]
 	if h.has("cabin_started") and not h.has("bear_slain"):
 		return [tree.get_first_node_in_group("cabin_door"), "Dağ kulübesi"]
-	if duel_open():
-		return [main.get_node_or_null("Steinar"), "Steinar (düello)"]
 	return []
 
 
+## Everything else worth a marker, each with its own.
+func side_goals(tree: SceneTree) -> Array:
+	var out: Array = []
+	if Errands.job() != "":
+		var errands := tree.get_first_node_in_group("errands")
+		out.append(errands.goal() if errands else [])
+	if Errands.wild_horse():
+		out.append([tree.get_first_node_in_group("horse"), "Yabani at"])
+	if duel_open():
+		out.append([tree.current_scene.get_node_or_null("Steinar"), "Steinar (düello)"])
+	return out
+
+
 func fill(text: String) -> String:
+	if "{news" in text:
+		var n := Errands.news_line()
+		text = text.replace("{news_from}", Folk.label(n[0])).replace("{news}", n[2])
 	return text.replace("{name}", Hero.hero_name).replace("{nick}", Hero.nick).replace("{father}", Hero.father).replace("{omen}", Rites.omen() if "{omen}" in text else "")
 
 
@@ -200,6 +220,8 @@ func apply(e: Dictionary) -> void:
 			"bless": Perks.bless(v)
 			"sword": Hero.sword = true
 			"nick": Hero.nick = v
+			"call": Hero.flags["horse_name"] = v
+			"news": get_tree().call_group.call_deferred("errands", "told")
 			"today": Hero.flags[v] = GameClock.day
 			"eat_store": Folk.lose_food(v)
 			"fill_store": Folk.gift_of_freyr(v)

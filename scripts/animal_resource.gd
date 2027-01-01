@@ -9,6 +9,10 @@ extends Interactable
 @export var home := Vector2.ZERO
 @export var roam := 2.6
 
+## Run off into the woods: caught with a rope, then led home.
+var stray := false
+var led := false
+
 var _cooldown := 0.0
 var _terrain: Node
 var _target := Vector2.ZERO
@@ -22,8 +26,9 @@ var _fleece: MeshInstance3D
 
 func _ready() -> void:
 	_terrain = get_node(terrain_path)
-	add_to_group("source_" + resource_type)
-	add_range(0.6)
+	if not stray:
+		add_to_group("source_" + resource_type)
+	add_range(1.1 if stray else 0.6)
 	work_clip = "Fixing_Kneeling"
 	work_time = 1.6
 	work_sound = "milk" if goat else "shear"
@@ -86,13 +91,15 @@ func _process(delta: float) -> void:
 	if _call_in <= 0.0:
 		_call_in = randf_range(14.0, 45.0)
 		Sound.play_at("goat" if goat else "sheep%d" % (randi() % 2), global_position, -3.0)
-	prompt_text = ("Süt sağ" if goat else "Yün kırk") if _cooldown <= 0.0 else "Dinleniyor  %d sn" % ceili(_cooldown)
+	if stray:
+		_follow_rope()
+	prompt_text = "İpi boynuna geçir" if stray else (("Süt sağ" if goat else "Yün kırk") if _cooldown <= 0.0 else "Dinleniyor  %d sn" % ceili(_cooldown))
 	var here := Vector2(position.x, position.z)
-	var moving := here.distance_to(_target) > 0.15 and _rest <= 0.0
+	var moving := here.distance_to(_target) > 0.15 and _rest <= 0.0 and not (led and here.distance_to(_target) < 1.9)
 	if moving:
 		var d := here.direction_to(_target)
-		here += d * delta * 0.55
-		rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.y), delta * 3.0)
+		here += d * delta * (clampf((here.distance_to(_target) - 1.6) * 2.2, 0.6, 7.0) if led else 0.55)
+		rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.y), delta * (8.0 if led else 3.0))
 	else:
 		_rest -= delta
 		if _rest <= -0.01 and here.distance_to(_target) <= 0.15:
@@ -100,16 +107,30 @@ func _process(delta: float) -> void:
 			_target = home + Vector2.from_angle(randf() * TAU) * randf() * roam
 	position = Vector3(here.x, _terrain.get_height(here.x, here.y), here.y)
 	for i in 4:
-		_legs[i].rotation.x = sin(_t * 7.0 + (PI if i in [1, 2] else 0.0)) * 0.45 if moving else 0.0
+		_legs[i].rotation.x = sin(_t * (13.0 if led else 7.0) + (PI if i in [1, 2] else 0.0)) * 0.45 if moving else 0.0
 	var graze := 0.95 if not moving and sin(_t * 0.5) > -0.2 else 0.0
 	_head.rotation.x = lerpf(_head.rotation.x, -graze, delta * 2.0)
 
 
 func can_interact() -> bool:
-	return _cooldown <= 0.0
+	return not led and _cooldown <= 0.0
+
+
+func _follow_rope() -> void:
+	if not led:
+		return
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	_rest = 0.0
+	if hero.global_position.y < 200.0:
+		_target = Vector2(hero.global_position.x, hero.global_position.z)
 
 
 func interact(_player: Node) -> void:
+	if stray:
+		led = true
+		Sound.play_at("sheep0", global_position, 0.0)
+		hud(self).toast("Peşinden geliyor. Ağıla götür")
+		return
 	_cooldown = cooldown_time * (2.0 if GameClock.is_winter() else 1.0)
 	_rest = 2.0
 	gain(resource_type, 1)

@@ -39,6 +39,7 @@ var _line: Label
 var _toasts: VBoxContainer
 var _marker: VBoxContainer
 var _whisper: VBoxContainer
+var _sides: Array[VBoxContainer] = []
 var _last_title := ""
 var _last_fame := 0
 var _panel := ServicePanel.new()
@@ -57,6 +58,7 @@ var _banner: VBoxContainer
 var _after_talk: Callable
 
 
+var _hold: VBoxContainer
 var _struggle: VBoxContainer
 var _champion: VBoxContainer
 var _sight := Crosshair.new()
@@ -80,6 +82,8 @@ func _ready() -> void:
 	_build_dialogue()
 	_marker = _build_marker(UI.GOLD)
 	_whisper = _build_marker(Color(0.62, 0.78, 0.90))
+	for i in 3:
+		_sides.append(_build_marker(Color(0.80, 0.86, 0.70)))
 	_ignore_mouse()
 	for l: Label in _root.find_children("*", "Label", true, false):
 		_outline(l)
@@ -281,6 +285,9 @@ func _process(delta: float) -> void:
 	_update_marker(_marker, goal, player)
 	_marker.modulate = Color(1.0, 0.45, 0.35) if _alert else Color.WHITE
 	_update_marker(_whisper, Story.rumor_goal(get_tree()) if player and not _mission and not resting else [], player)
+	var others := Story.side_goals(get_tree()) if player and not _mission and not resting and not _alert else []
+	for i in _sides.size():
+		_update_marker(_sides[i], others[i] if i < others.size() else [], player)
 	_update_barks(delta)
 	_pain = move_toward(_pain, 0.0, delta * 0.9)
 	var weak := clampf((35.0 - Hero.health) / 35.0, 0.0, 1.0) * (0.45 + 0.15 * sin(Time.get_ticks_msec() * 0.005))
@@ -470,8 +477,12 @@ func _update_marker(m: VBoxContainer, goal: Array, player: Node3D) -> void:
 	p = p.clamp(inner.position, inner.end)
 	m.position = p - Vector2(m.size.x * 0.5, m.size.y)
 	# The second marker gives way when both point the same way.
-	if m == _whisper and _marker.visible and m.get_rect().grow(4.0).intersects(_marker.get_rect()):
-		m.position.y = _marker.position.y - m.size.y - 4.0
+	# Names never sit on top of one another.
+	for o: VBoxContainer in [_marker, _whisper] + _sides:
+		if o == m:
+			break
+		if o.visible and m.get_rect().grow(4.0).intersects(o.get_rect()):
+			m.position.y = o.position.y - m.size.y - 4.0
 
 
 func _on_loaded() -> void:
@@ -508,6 +519,7 @@ func _refresh_quest() -> void:
 	UI.clear(_quest_rows)
 	if not QuestManager.is_active():
 		_quest_title.text = "Kendi yolun"
+		_refresh_rumors()
 		return
 	if Story.pending("Halvard") == "halvard_meet":
 		_quest_title.text = "Yeni bir sabah"
@@ -559,6 +571,20 @@ func set_struggle(value: float, text: String) -> void:
 	if not is_instance_valid(_struggle):
 		_struggle = _center_bar(text, "Zıpla düğmesine art arda bas" if UI.touch() else "Boşluk tuşuna art arda bas", 330)
 	(_struggle.get_node("Bar") as ProgressBar).value = value
+
+
+## A bar with an order above it, for anything that takes a steady hand.
+func set_hold(value: float, title := "", sub := "") -> void:
+	if value < 0.0:
+		if is_instance_valid(_hold):
+			_hold.queue_free()
+		_hold = null
+		return
+	if not is_instance_valid(_hold):
+		_hold = _center_bar(title, sub, 190)
+	(_hold.get_child(0) as Label).text = title
+	(_hold.get_child(2) as Label).text = sub
+	(_hold.get_node("Bar") as ProgressBar).value = value
 
 
 ## Name and life of a champion, along the top.

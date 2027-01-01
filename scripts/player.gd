@@ -8,6 +8,8 @@ const SPRINT := 7.6
 const SWIM := 2.3
 const ACCEL := 26.0
 const JUMP := 5.2
+const TROT := 6.2
+const GALLOP := 12.5
 const GRAVITY := 15.0
 ## Crouch before leaving the ground, in seconds.
 const COIL := 0.075
@@ -58,6 +60,9 @@ var _sense := 0.0
 ## Set while sitting with a rod; called when the hero walks off.
 var leave_pose := Callable()
 var pose := ""
+## The horse under the hero, if any. An unbroken one goes where it likes.
+var mount: Horse
+var _own_horse := true
 var _swing := -1.0
 var _struck := false
 var _queued := false
@@ -238,6 +243,102 @@ func recover() -> void:
 	rig.play("Idle")
 
 
+func ride(horse: Horse, own := true) -> void:
+	_cancel_work()
+	stand()
+	sneaking = false
+	_pull = -1.0
+	mount = horse
+	_own_horse = own
+	_await_release = true
+	global_position = horse.global_position
+	velocity = Vector3.ZERO
+	rig.global_rotation = Vector3(0, horse.rotation.y, 0)
+	rig.riding = true
+	rig.play("Idle")
+	horse.mounted(own)
+	Sound.play("land", -10.0)
+
+
+func dismount(thrown := false) -> void:
+	if mount == null:
+		return
+	var horse := mount
+	mount = null
+	rig.riding = false
+	var yaw := horse.rotation.y
+	rig.rotation = Vector3(0, yaw, 0)
+	rig.position = Vector3.ZERO
+	rig.scale = Hero.build()
+	var at := horse.global_position
+	# Down on the left, unless a wall is there.
+	for side: float in [-1.0, 1.0]:
+		var p := at + Vector3(cos(yaw), 0, -sin(yaw)) * side * (2.0 if thrown else 1.05)
+		var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP, p + Vector3.UP, 1)
+		if get_world_3d().direct_space_state.intersect_ray(q).is_empty() or side > 0.0:
+			global_position = Vector3(p.x, maxf(terrain.get_height(p.x, p.z), at.y - 0.3) + 0.15, p.z)
+			break
+	velocity = Vector3.ZERO
+	_await_release = true
+	horse.left()
+	if not thrown:
+		face(horse.global_position)
+	if thrown:
+		_reel = 0.9
+		rig.replay("Roll", 1.5)
+
+
+## Where the stick is pushed, whatever the body is doing.
+func wish() -> Vector2:
+	return _touch_move if _touch_move != Vector2.ZERO else Input.get_vector("move_left", "move_right", "move_forward", "move_back", 0.2)
+
+
+## On horseback: it turns in an arc, trots, gallops with the run key, jumps,
+## and will not go into deep water.
+func _ride(delta: float) -> void:
+	if not _own_horse:
+		return
+	var input := wish() if enabled else Vector2.ZERO
+	var yaw := mount.rotation.y
+	var gallop := Input.is_action_pressed("sprint") and not _exhausted and input.length() > 0.4
+	stamina = clampf(stamina + delta * (-0.07 if gallop else 0.16), 0.0, 1.0)
+	_exhausted = stamina <= 0.0 or (_exhausted and stamina < 0.3)
+	var pace := Vector2(velocity.x, velocity.z).length()
+	var want := 0.0
+	if input.length() > 0.2:
+		var to := atan2(-input.x, -input.y) + _yaw
+		yaw = rotate_toward(yaw, to, delta * lerpf(3.4, 1.9, smoothstep(3.0, 11.0, pace)))
+		var off := absf(angle_difference(yaw, to))
+		want = (GALLOP if gallop else TROT * minf(input.length(), 1.0)) * lerpf(1.0, 0.35, smoothstep(0.6, 2.0, off))
+	var ahead := Vector3(-sin(yaw), 0, -cos(yaw))
+	var nose := global_position + ahead * (1.2 + pace * 0.18)
+	if terrain.get_height(nose.x, nose.z) < 0.05 and global_position.y < 1.6:
+		want = 0.0
+		pace = move_toward(pace, 0.0, delta * 30.0)
+	pace = move_toward(pace, want, delta * (7.0 if want > pace else 9.0))
+	velocity.x = ahead.x * pace
+	velocity.z = ahead.z * pace
+	velocity.y -= GRAVITY * delta
+	if enabled and is_on_floor() and Input.is_action_just_pressed("jump") and pace > 2.0:
+		velocity.y = 5.8
+		Sound.play("jump", -6.0)
+	move_and_slide()
+	# Against a wall it slows down instead of running on the spot.
+	var real := Vector2(get_real_velocity().x, get_real_velocity().z).length()
+	if is_on_wall():
+		velocity.x *= 0.6
+		velocity.z *= 0.6
+	var r := Vector2(global_position.x, global_position.z)
+	if r.length() > _limit:
+		r = r.normalized() * _limit
+		global_position = Vector3(r.x, global_position.y, r.y)
+	var ground: float = terrain.get_height(global_position.x, global_position.z)
+	if global_position.y < ground - 0.5:
+		global_position.y = ground + 0.3
+		velocity.y = 0.0
+	mount.follow(self, yaw, minf(real, pace), delta)
+
+
 func is_alive() -> bool:
 	return Hero.health > 0.0
 
@@ -278,6 +379,7 @@ func get_yaw() -> float:
 
 
 func place(at: Vector3, yaw: float) -> void:
+	dismount()
 	global_position = at
 	velocity = Vector3.ZERO
 	_yaw = yaw
@@ -323,6 +425,15 @@ func _process(delta: float) -> void:
 	var hud := Interactable.hud(self)
 	if not enabled:
 		hud.set_prompt("")
+		return
+	if mount:
+		hud.set_prompt("Attan in" if _own_horse and velocity.length() < 3.0 else "")
+		hud.set_work(-1.0)
+		hud.set_stamina(stamina)
+		if not Input.is_action_pressed("interact"):
+			_await_release = false
+		elif not _await_release and _own_horse and velocity.length() < 3.0 and Input.is_action_just_pressed("interact"):
+			dismount()
 		return
 	if seated:
 		hud.set_prompt("Kalkmak için yürü", false)
@@ -554,6 +665,7 @@ func shake(amount: float) -> void:
 
 ## A blow aimed at the hero.
 func hit(amount: float, from: Node3D) -> void:
+	dismount(true)
 	if _fallen or not enabled:
 		return
 	if _rolling > 0.12:
@@ -639,9 +751,9 @@ func _update_camera(delta: float) -> void:
 	Interactable.hud(self).set_aim(_aim if _pull >= 0.0 else 0.0, _strength(), Hero.arrows)
 	# Over the right shoulder while aiming.
 	arm.position.x = lerpf(arm.position.x, 0.52 * _aim, 1.0 - exp(-12.0 * delta))
-	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (0.95 if _swimming else (1.1 if sneaking or seated else 1.6)), 1.0 - exp(-16.0 * delta))
+	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (2.45 if mount else 0.95 if _swimming else (1.1 if sneaking or seated else 1.6)), 1.0 - exp(-16.0 * delta))
 	pivot.rotation = Vector3(_pitch, _yaw, 0)
-	arm.spring_length = lerpf(arm.spring_length, minf(_zoom, 2.3) if global_position.y > 200.0 else lerpf(_zoom, 1.75, _aim), 1.0 - exp(-9.0 * delta))
+	arm.spring_length = lerpf(arm.spring_length, minf(_zoom, 2.3) if global_position.y > 200.0 else lerpf(_zoom + (0.5 if mount else 0.0), 1.75, _aim), 1.0 - exp(-9.0 * delta))
 	var wide := 74.0 if Vector2(velocity.x, velocity.z).length() > JOG + 1.0 else 66.0
 	wide = lerpf(wide, 46.0, _aim)
 	camera.fov = lerpf(camera.fov, wide, 1.0 - exp(-5.0 * delta))
@@ -651,6 +763,9 @@ func _update_camera(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if mount:
+		_ride(delta)
+		return
 	var input := Vector2.ZERO
 	if enabled and not _fallen:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back", 0.2)

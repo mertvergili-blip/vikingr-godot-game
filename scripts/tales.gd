@@ -226,6 +226,13 @@ const TREES := {
 			["Derim böyle kalsın", "no", {"flag": "tattoo_refused"}]]},
 		"hurt": {"t": "...Kıpırdama. Ayının hakkı bu. Sen onun canını aldın, o senin yüzünde yaşayacak. Bitti.", "c": [["Artık ikimiz de buradayız.", "", {}]]},
 		"no": {"t": "Peki. Bazı izler zaten görünmez.", "c": [["Öyle.", "", {}]]}},
+	"errand_news": {
+		"start": {"t": "Bir haber mi? Söyle.", "c": [["{news_from} diyor ki: {news}.", "thanks", {}]]},
+		"thanks": {"t": "Ben de onu bekliyordum. Al şunu, ayağına yorgunluk olmasın.", "c": [["Eksik olma.", "", {"news": true}]]}},
+	"horse_name": {
+		"start": {"t": "At duruyor. Nefesi ikinizin arasında buhar oluyor. Burnunu avucuna dayıyor. Adı ne olsun?", "c": [
+			["Fırtına", "end", {"call": "Fırtına"}], ["Kuzgun", "end", {"call": "Kuzgun"}], ["Yele", "end", {"call": "Yele"}], ["Külrengi", "end", {"call": "Külrengi"}]]},
+		"end": {"t": "Kulakları sana dönüyor. Evinin önünde seni bekleyecek.", "c": [["Hadi eve.", "", {}]]}},
 	"wait_season": {
 		"start": {"t": "Ocağın başına otur. Dışarıda günler geçer, mevsim döner. Ambarda ne varsa köy onunla yaşar, sen de heybendekiyle.", "c": [
 			["Mevsim dönene kadar kal", "", {"season": true}], ["Vazgeç", "", {}]]}},
