@@ -347,7 +347,7 @@ func _process(delta: float) -> void:
 ## Left far off while the hero is home again: neighbours bring it.
 func _drift_home() -> void:
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
-	if not hero or hero.global_position.z > 30.0 or hero.global_position.y > 200.0:
+	if not hero or hero.global_position.z > 30.0 or Indoors.holds(hero.global_position):
 		return
 	var home := Vector2(0.55, _terrain.shore_z(3.0) + 6.2)
 	var here := Vector2(position.x, position.z)

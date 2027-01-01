@@ -5,7 +5,7 @@ extends Node3D
 
 ## day and night zones as (x, z, radius).
 const NEW := {
-	"Torstein": {"title": "Yaşlı balıkçı", "day": Vector3(-1.8, 17.5, 1.3), "night": Vector3(-4.2, 2.6, 0.6), "build": Vector3(0.95, 0.96, 0.95), "speed": 0.9,
+	"Torstein": {"title": "Yaşlı balıkçı", "day": Vector3(-1.8, 17.5, 1.3), "night": Vector3(-5.4, -2.6, 0.6), "build": Vector3(0.95, 0.96, 0.95), "speed": 0.9,
 		"outfit": {"cast": "torstein", "tunic": Color(0.25, 0.30, 0.33), "trim": Color(0.5, 0.47, 0.4), "hair": Color(0.74, 0.73, 0.70), "beard": 1.6, "braid": true, "hood": true},
 		"lines": ["Deniz kimseye ait değil. Biz ona aitiz.", "Kış uzarsa gökyüzüne değil ambara bak."]},
 	"Ragnhild": {"title": "Dokumacı", "day": Vector3(-7.6, -11.6, 1.0), "night": Vector3(-9.0, -12.2, 0.7), "build": Vector3(0.87, 0.94, 0.89), "speed": 1.2,
@@ -14,7 +14,7 @@ const NEW := {
 	"Ulf": {"title": "Ragnhild'in oğlu", "day": Vector3(-2.5, 6.5, 3.6), "night": Vector3(-9.0, -12.2, 0.7), "build": Vector3.ONE, "speed": 2.3,
 		"outfit": {"tunic": Color(0.50, 0.38, 0.16), "trim": Color(0.3, 0.2, 0.1), "hair": Color(0.60, 0.40, 0.18), "beard": 0.0},
 		"lines": ["Bil bakalım arkamda ne saklıyorum!", "Sence ben kaç kışta reis olurum?"]},
-	"Tove": {"title": "Torstein'in torunu", "day": Vector3(-1.0, 13.5, 2.4), "night": Vector3(-4.6, 3.6, 0.6), "build": Vector3(0.95, 0.96, 0.95), "speed": 2.1,
+	"Tove": {"title": "Torstein'in torunu", "day": Vector3(-1.0, 13.5, 2.4), "night": Vector3(-6.0, -1.5, 0.5), "build": Vector3(0.95, 0.96, 0.95), "speed": 2.1,
 		"outfit": {"tunic": Color(0.44, 0.24, 0.20), "trim": Color(0.74, 0.62, 0.40), "hair": Color(0.72, 0.50, 0.24), "beard": 0.0, "long_hair": true},
 		"lines": ["Dedem balıklarla konuşuyor. Ben cevaplarını duyuyorum.", "Kızlar da reis olur. Sordum, kimse hayır diyemedi."]},
 	"Leif": {"title": "Sigrid ile Gunnar'ın oğlu", "day": Vector3(14.5, 7.0, 2.0), "night": Vector3(18.2, 2.3, 0.6), "build": Vector3(1.0, 1.0, 1.0), "speed": 2.0,

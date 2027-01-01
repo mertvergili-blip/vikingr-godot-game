@@ -457,7 +457,7 @@ func _keep_goat() -> void:
 		return
 	if not is_instance_valid(_goat):
 		var hero: Node3D = get_tree().get_first_node_in_group("player")
-		if how == "lead" and hero.global_position.y > 200.0:
+		if how == "lead" and Indoors.holds(hero.global_position):
 			return
 		_goat = load("res://scenes/animal_resource.tscn").instantiate()
 		_goat.goat = true

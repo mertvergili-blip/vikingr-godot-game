@@ -99,6 +99,12 @@ var _fallen := false
 var _shake := 0.0
 var _coil := 0.0
 var _dodged := false
+## Spots to walk through by himself, as through a door.
+var _led: Array[Vector3] = []
+var _led_yaw := 0.0
+var _led_time := 0.0
+var _led_free := false
+var _reaching := 0.0
 var _limit := WORLD_RADIUS
 ## Bow: seconds the string has been held, below zero when it is not.
 var _pull := -1.0
@@ -605,12 +611,59 @@ func look_aside(yaw: float, pitch: float) -> void:
 	t.tween_property(self, "_pitch", pitch, 0.7)
 
 
+# --- Led through a door -------------------------------------------------
+
+const LED_WALK := 2.1
+
+
+func is_led() -> bool:
+	return not _led.is_empty() or _reaching > 0.0
+
+
+## Walks through the spots with the view turning to `yaw`. Returns when he is
+## there, when he gives up on an obstacle, or when the player takes over.
+func lead(spots: Array, yaw: float, free := false) -> void:
+	_cancel_work()
+	sneaking = false
+	_pull = -1.0
+	_led.assign(spots)
+	_led_yaw = yaw
+	_led_time = 0.0
+	_led_free = free
+	while not _led.is_empty() and is_inside_tree():
+		await get_tree().physics_frame
+	if not is_inside_tree():
+		return
+	if not free:
+		rig.global_rotation.y = yaw
+
+
+func _follow_lead(delta: float) -> Vector3:
+	_led_time += delta
+	var to := (_led[0] - global_position) * Vector3(1, 0, 1)
+	if to.length() < 0.16 or _led_time > 2.6:
+		_led.pop_front()
+		_led_time = 0.36 if _led_free else 0.0
+		if _led.is_empty():
+			return Vector3.ZERO
+		to = (_led[0] - global_position) * Vector3(1, 0, 1)
+	return to.normalized()
+
+
+## A hand on the door.
+func reach_out(at: Vector3) -> void:
+	face(at)
+	_reaching = 0.6
+	rig.replay("Interact", 1.5)
+
+
 func get_yaw() -> float:
 	return _yaw
 
 
 func place(at: Vector3, yaw: float) -> void:
 	dismount()
+	_led.clear()
 	if boat:
 		boat.leave()
 	global_position = at
@@ -651,6 +704,7 @@ func _process(delta: float) -> void:
 	_shake = move_toward(_shake, 0.0, delta * 2.5)
 	# A daze wears off with or without a weapon in hand.
 	_reel = maxf(_reel - delta, 0.0)
+	_reaching = maxf(_reaching - delta, 0.0)
 	_rolling = maxf(_rolling - delta, 0.0)
 	if _rolling > 0.0:
 		_rolled = 0.0
@@ -696,7 +750,7 @@ func _process(delta: float) -> void:
 		_archery(delta)
 	elif _pull >= 0.0:
 		_pull = -1.0
-	var target: Interactable = _work if _work else (null if arena.z > 0.0 or _pull >= 0.0 else zone.get_best(-rig.global_basis.z))
+	var target: Interactable = _work if _work else (null if arena.z > 0.0 or _pull >= 0.0 or is_led() else zone.get_best(-rig.global_basis.z))
 	hud.set_prompt(target.prompt_text if target else "", target == null or target.can_interact())
 	hud.set_work(_work_t / _work.work_time if _work else (minf(_charge / CHARGE, 1.0) if _charge > 0.15 else -1.0))
 	hud.set_stamina(stamina)
@@ -718,7 +772,7 @@ const ARROW_SPEED := 46.0
 
 
 func _can_shoot() -> bool:
-	return pose == "" and Hero.bow and not _work and not _swimming and not seated and global_position.y < 200.0
+	return pose == "" and Hero.bow and not _work and not _swimming and not seated and not Indoors.holds(global_position)
 
 
 ## Hold to draw, look to aim, let go to loose. Jumping lets the string down.
@@ -1088,7 +1142,13 @@ func _update_camera(delta: float) -> void:
 	arm.position.x = lerpf(arm.position.x, 0.52 * _aim, 1.0 - exp(-12.0 * delta))
 	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (1.25 if boat else 2.45 if mount else 0.95 if _swimming else (1.1 if sneaking or seated else 1.6)), 1.0 - exp(-16.0 * delta))
 	pivot.rotation = Vector3(_pitch, _yaw, 0)
-	arm.spring_length = lerpf(arm.spring_length, minf(_zoom, 2.3) if global_position.y > 200.0 else lerpf(_zoom + (2.2 if boat else 0.5 if mount else 0.0), 1.75, _aim), 1.0 - exp(-9.0 * delta))
+	var back := minf(_zoom, 2.3) if Indoors.holds(global_position) else lerpf(_zoom + (2.2 if boat else 0.5 if mount else 0.0), 1.75, _aim)
+	# Close behind in a doorway, so that the wall never cuts the view short.
+	back = minf(back, lerpf(back, 1.5, Indoors.tightness(global_position)))
+	arm.spring_length = lerpf(arm.spring_length, back, 1.0 - exp(-9.0 * delta))
+	if is_led():
+		_yaw = lerp_angle(_yaw, _led_yaw, 1.0 - exp(-5.0 * delta))
+		_pitch = lerpf(_pitch, -0.14, 1.0 - exp(-5.0 * delta))
 	var wide := 74.0 if Vector2(velocity.x, velocity.z).length() > JOG + 1.0 else 66.0
 	wide = lerpf(wide, 46.0, _aim)
 	camera.fov = lerpf(camera.fov, wide, 1.0 - exp(-5.0 * delta))
@@ -1111,6 +1171,8 @@ func _physics_process(delta: float) -> void:
 			input = _touch_move
 	if leave_pose.is_valid() and input.length() > 0.3:
 		leave_pose.call()
+	if not _led.is_empty() and _led_free and input.length() > 0.4 and _led_time > 0.35:
+		_led.clear()
 	if _work and input.length() > 0.3 and _work_t > 0.1:
 		_cancel_work()
 	if _work:
@@ -1123,6 +1185,10 @@ func _physics_process(delta: float) -> void:
 			rig.position.y = 0.0
 			return
 	var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, _yaw)
+	if _reaching > 0.0:
+		dir = Vector3.ZERO
+	if not _led.is_empty():
+		dir = _follow_lead(delta)
 
 	var on_dock := is_on_floor() and global_position.y > 0.3
 	var was_swimming := _swimming
@@ -1145,6 +1211,8 @@ func _physics_process(delta: float) -> void:
 	var speed := (SWIM if _swimming else (SPRINT if sprinting else (SNEAK if sneaking else JOG))) * Perks.speed()
 	if Hero.food <= 0.0:
 		speed *= 0.75
+	if not _led.is_empty():
+		speed = LED_WALK
 	if _guarding > 0.0:
 		speed = GUARD_WALK
 	if _pull >= 0.0:
@@ -1251,7 +1319,7 @@ func _animate(speed: float, delta: float) -> void:
 	_watch_people()
 	# The swim clips pivot at the hips instead of the feet.
 	rig.position.y = lerpf(rig.position.y, 0.84 if _swimming else 0.0, 1.0 - exp(-10.0 * delta))
-	if _work or _fallen or _swing >= 0.0 or _rolling > 0.0 or _reel > 0.0:
+	if _work or _fallen or _swing >= 0.0 or _rolling > 0.0 or _reel > 0.0 or _reaching > 0.0:
 		return
 	if _swimming:
 		rig.play("Swim_Fwd" if speed > 0.4 else "Swim_Idle")

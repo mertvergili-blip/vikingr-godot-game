@@ -107,7 +107,15 @@ func continue_saved(keep_hero := false) -> void:
 	Folk.from_data(data.get("folk", {}))
 	_restore_fields(data)
 	var p: Array = data["player"]
-	get_tree().get_first_node_in_group("player").place(Vector3(p[0], p[1], p[2]), p[3])
+	var at := Vector3(p[0], p[1], p[2])
+	# Rooms used to float high above the village.
+	if at.y > 200.0:
+		if at.x > 30.0:
+			at += Rites.HALL - Vector3(60, 240, 0)
+		else:
+			at = Life.HOME * (at - Vector3(0, 240, 0))
+			p[3] += 2.1
+	get_tree().get_first_node_in_group("player").place(at, p[3])
 	get_tree().call_group("player", "dress")
 	loaded.emit()
 	active = true

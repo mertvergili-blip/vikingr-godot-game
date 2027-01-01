@@ -6,7 +6,7 @@ extends "res://scripts/npc.gd"
 enum Theft { NONE, SNEAKING, LOOTING, FLEEING }
 
 ## Between the houses, from his side of the village to the store.
-const ROUTE: Array[Vector2] = [Vector2(-23.5, -3.5), Vector2(-17.5, 1.6), Vector2(-11.4, 2.5)]
+const ROUTE: Array[Vector2] = [Vector2(-23.5, -3.5), Vector2(-17.5, 1.6), Vector2(-10.6, -0.8)]
 const NIGHT_WINDOW := Vector2(0.82, 0.97)
 const LOOT_TIME := 14.0
 const CAUGHT_FAME := 8

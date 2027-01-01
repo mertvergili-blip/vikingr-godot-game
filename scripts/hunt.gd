@@ -234,7 +234,7 @@ func _carry_home(hero: Node3D) -> void:
 	Hero.health = 45.0
 	var lost := Inventory.get_amount("meat") / 2
 	Inventory.add("meat", -lost)
-	hero.place(Life.ROOM + Vector3(-1.2, 0.1, -1.2), 0.0)
+	hero.place(Life.HOME * Vector3(-1.2, 0.1, -1.2), 2.1)
 	var found: Array = get_tree().get_first_node_in_group("feud").lines()
 	if found.is_empty():
 		found = get_tree().get_first_node_in_group("errands").beaten()

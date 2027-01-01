@@ -114,7 +114,7 @@ func _process(delta: float) -> void:
 		dog.setup(get_node("../Hunt"), _terrain, Dog.HAUNT, false)
 		if Hero.has("dog_tame"):
 			var hero: Node3D = get_tree().get_first_node_in_group("player")
-			dog.settle(Vector2(hero.global_position.x, hero.global_position.z) + Vector2(1.5, 1.5) if hero.global_position.y < 200.0 else Horse.HITCH + Vector2(1.5, 2.0))
+			dog.settle(Vector2(hero.global_position.x, hero.global_position.z) + Vector2(1.5, 1.5) if not Indoors.holds(hero.global_position) else Horse.HITCH + Vector2(1.5, 2.0))
 	_keep_falcon()
 
 

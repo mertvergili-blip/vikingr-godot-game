@@ -31,7 +31,7 @@ func _ready() -> void:
 	position = Rites.HALL
 	add_child(_court)
 	_cam.fov = 36.0
-	_cam.far = 200.0
+	_cam.far = 26.0
 	add_child(_cam)
 	SaveGame.loaded.connect(_on_loaded)
 
@@ -196,9 +196,9 @@ static func rumors() -> Array[String]:
 
 
 func goal() -> Array:
-	if not Allies.waiting().is_empty() and Allies.fed() and _hero().global_position.y < 200.0:
+	if not Allies.waiting().is_empty() and Allies.fed() and not Indoors.holds(_hero().global_position):
 		return [get_node("../Rites").door, "Misafirler"]
-	if not due() or not daylight() or _hero().global_position.y > 200.0:
+	if not due() or not daylight() or Indoors.holds(_hero().global_position):
 		return []
 	return [get_node("../Rites").door, "Reisin salonu"]
 

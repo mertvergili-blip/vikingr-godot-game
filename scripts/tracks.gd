@@ -80,7 +80,7 @@ static func _sole() -> ImageTexture:
 ## A foot came down at `at`, heading `yaw`, at `speed`.
 func step(at: Vector3, yaw: float, left: bool, speed: float, size := 1.0) -> void:
 	var terrain: Node = get_node_or_null("../Terrain")
-	if terrain == null or at.y > 200.0:
+	if terrain == null or Indoors.holds(at):
 		return
 	var y: float = terrain.get_height(at.x, at.z)
 	# Not on planks, steps or in the water.

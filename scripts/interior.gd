@@ -6,6 +6,19 @@ const W := 3.4
 const L := 4.9
 const WALL := 2.3
 const RIDGE := 4.4
+## Half the room, half the house round it, the doorway and the ridge.
+const HOME := {"half": Vector2(3.4, 4.9), "out": Vector2(3.75, 5.25), "gap": Vector2(1.25, 2.05), "ridge": 4.4, "double": false, "top": 3.15}
+const HALL := {"half": Vector2(4.6, 8.5), "out": Vector2(4.95, 8.85), "gap": Vector2(1.8, 2.45), "ridge": 6.4, "double": true, "top": 4.35}
+
+
+## End wall with a doorway in it.
+static func _front(kit: MeshKit, mat: Material, room: Dictionary) -> void:
+	var w: float = room.half.x + 0.2
+	var z: float = room.half.y + 0.1
+	var gap: Vector2 = room.gap
+	for s: float in [-1.0, 1.0]:
+		kit.box(mat, Transform3D(Basis(), Vector3(s * (w + gap.x * 0.5) * 0.5, room.ridge * 0.5, z)), Vector3(w - gap.x * 0.5, room.ridge, 0.2))
+	kit.box(mat, Transform3D(Basis(), Vector3(0, (room.ridge + gap.y) * 0.5, z)), Vector3(gap.x, room.ridge - gap.y, 0.2))
 
 
 static func hall() -> Node3D:
@@ -17,7 +30,6 @@ static func hall() -> Node3D:
 	kit.box(Mats.textured("planks", Color(0.62, 0.52, 0.45)), Transform3D(Basis(), Vector3(0, -0.15, 0)), Vector3(W * 2 + 0.4, 0.3, L * 2 + 0.4), 2)
 	for s: float in [-1.0, 1.0]:
 		kit.box(wood, Transform3D(Basis(), Vector3(s * (W + 0.1), WALL * 0.5, 0)), Vector3(0.2, WALL, L * 2))
-		kit.box(wood, Transform3D(Basis(), Vector3(0, RIDGE * 0.5, s * (L + 0.1))), Vector3(W * 2 + 0.4, RIDGE, 0.2))
 		var slope := atan2(RIDGE - WALL, W)
 		kit.box(thatch, Transform3D(Basis(Vector3.BACK, -s * slope), Vector3(s * W * 0.5, (RIDGE + WALL) * 0.5 + 0.1, 0)), Vector3(W / cos(slope) + 0.5, 0.2, L * 2 + 0.4), 0)
 		for i in 5:
@@ -28,11 +40,11 @@ static func hall() -> Node3D:
 		var z := -L + 0.3 + i * (L * 2 - 0.6) / 4
 		kit.beam(dark, Vector3(-W, WALL, z), Vector3(W, WALL, z), 0.16)
 	kit.beam(dark, Vector3(0, RIDGE - 0.12, -L), Vector3(0, RIDGE - 0.12, L), 0.2)
-	# Door.
-	kit.box(Mats.textured("planks", Color(0.36, 0.28, 0.24)), Transform3D(Basis(), Vector3(0, 1.0, L - 0.04)), Vector3(1.15, 2.0, 0.1))
+	kit.box(wood, Transform3D(Basis(), Vector3(0, RIDGE * 0.5, -L - 0.1)), Vector3(W * 2 + 0.4, RIDGE, 0.2))
+	_front(kit, wood, HOME)
 	for s: float in [-1.0, 1.0]:
-		kit.box(dark, Transform3D(Basis(), Vector3(s * 0.66, 1.05, L - 0.06)), Vector3(0.18, 2.1, 0.16))
-	kit.box(dark, Transform3D(Basis(), Vector3(0, 2.12, L - 0.06)), Vector3(1.5, 0.18, 0.16), 0)
+		kit.box(dark, Transform3D(Basis(), Vector3(s * 0.72, 1.05, L - 0.06)), Vector3(0.18, 2.1, 0.16))
+	kit.box(dark, Transform3D(Basis(), Vector3(0, 2.14, L - 0.06)), Vector3(1.62, 0.18, 0.16), 0)
 	# Bed with furs.
 	var fur := Mats.textured("fur", Color(0.60, 0.46, 0.34))
 	kit.box(dark, Transform3D(Basis(), Vector3(-2.45, 0.28, -3.3)), Vector3(1.5, 0.5, 2.5))
@@ -82,12 +94,7 @@ static func hall() -> Node3D:
 	keg.position = Vector3(2.8, 0, 3.9)
 	root.add_child(keg)
 	Sound.loop_at("amb_fire", root, Vector3(0, 0.6, 0.2), 9.0, 0.0)
-	# Solid shell and furniture.
-	Structures._solid(root, Vector3(W * 2 + 2, 1.0, L * 2 + 2), Vector3(0, -0.5, 0))
-	for s: float in [-1.0, 1.0]:
-		Structures._solid(root, Vector3(1.0, 6, L * 2 + 2), Vector3(s * (W + 0.5), 2.5, 0))
-		Structures._solid(root, Vector3(W * 2 + 2, 6, 1.0), Vector3(0, 2.5, s * (L + 0.5)))
-	Structures._solid(root, Vector3(W * 2, 0.5, L * 2), Vector3(0, 3.4, 0))
+	# Furniture; walls and floor belong to the house itself.
 	Structures._solid(root, Vector3(1.5, 1.2, 2.5), Vector3(-2.45, 0.3, -3.3))
 	Structures._solid(root, Vector3(1.0, 1.2, 2.1), Vector3(2.45, 0.5, 0.4))
 	Structures._solid(root, Vector3(1.3, 0.9, 2.1), Vector3(0, 0.2, 0.2))
@@ -111,7 +118,6 @@ static func great_hall() -> Node3D:
 	var slope := atan2(ridge - wall, HW)
 	for s: float in [-1.0, 1.0]:
 		kit.box(wood, Transform3D(Basis(), Vector3(s * (HW + 0.1), wall * 0.5, 0)), Vector3(0.2, wall, HL * 2))
-		kit.box(wood, Transform3D(Basis(), Vector3(0, ridge * 0.5, s * (HL + 0.1))), Vector3(HW * 2 + 0.4, ridge, 0.2))
 		kit.box(thatch, Transform3D(Basis(Vector3.BACK, -s * slope), Vector3(s * HW * 0.5, (ridge + wall) * 0.5 + 0.1, 0)), Vector3(HW / cos(slope) + 0.5, 0.2, HL * 2 + 0.4), 0)
 	for i in 7:
 		var z := -HL + 0.35 + i * (HL * 2 - 0.7) / 6
@@ -125,10 +131,11 @@ static func great_hall() -> Node3D:
 					kit.tube(Mats.textured("cloth", [Color(0.62, 0.15, 0.10), Color(0.80, 0.62, 0.28), Color(0.18, 0.30, 0.42)][k]), [Vector3(s * 1.75, 1.5 + k * 0.16, z), Vector3(s * 1.75, 1.62 + k * 0.16, z)], [0.157, 0.155], 9)
 		kit.beam(dark, Vector3(-HW, wall, z), Vector3(HW, wall, z), 0.18)
 	kit.beam(dark, Vector3(0, ridge - 0.12, -HL), Vector3(0, ridge - 0.12, HL), 0.24)
-	kit.box(Mats.textured("planks", Color(0.36, 0.28, 0.24)), Transform3D(Basis(), Vector3(0, 1.15, HL - 0.04)), Vector3(1.6, 2.3, 0.1))
+	kit.box(wood, Transform3D(Basis(), Vector3(0, ridge * 0.5, -HL - 0.1)), Vector3(HW * 2 + 0.4, ridge, 0.2))
+	_front(kit, wood, HALL)
 	for s: float in [-1.0, 1.0]:
-		kit.box(dark, Transform3D(Basis(), Vector3(s * 0.92, 1.2, HL - 0.06)), Vector3(0.22, 2.4, 0.18))
-	kit.box(dark, Transform3D(Basis(), Vector3(0, 2.45, HL - 0.06)), Vector3(2.1, 0.22, 0.18), 0)
+		kit.box(dark, Transform3D(Basis(), Vector3(s * 1.01, 1.25, HL - 0.06)), Vector3(0.22, 2.5, 0.18))
+	kit.box(dark, Transform3D(Basis(), Vector3(0, 2.56, HL - 0.06)), Vector3(2.3, 0.22, 0.18), 0)
 	# Tables with food, benches behind them.
 	var clay := Mats.flat(Color(0.45, 0.27, 0.17), 0.8)
 	var bread := Mats.flat(Color(0.62, 0.42, 0.22), 0.9)
@@ -191,12 +198,8 @@ static func great_hall() -> Node3D:
 		keg.position = Vector3(x * 3.9, 0, 7.4)
 		root.add_child(keg)
 	Sound.loop_at("amb_fire", root, Vector3(0, 0.6, 0.2), 14.0, 1.0)
-	Structures._solid(root, Vector3(HW * 2 + 2, 1.0, HL * 2 + 2), Vector3(0, -0.5, 0))
 	for s: float in [-1.0, 1.0]:
-		Structures._solid(root, Vector3(1.0, 8, HL * 2 + 2), Vector3(s * (HW + 0.5), 3.5, 0))
-		Structures._solid(root, Vector3(HW * 2 + 2, 8, 1.0), Vector3(0, 3.5, s * (HL + 0.5)))
 		Structures._solid(root, Vector3(1.5, 1.2, 9.8), Vector3(s * 3.15, 0.5, 0.2))
 	Structures._solid(root, Vector3(1.5, 1.0, 5.7), Vector3(0, 0.2, 0.2))
 	Structures._solid(root, Vector3(1.8, 1.8, 1.2), Vector3(0, 0.9, -HL + 0.8))
-	Structures._solid(root, Vector3(HW * 2, 0.5, HL * 2), Vector3(0, 4.6, 0))
 	return root

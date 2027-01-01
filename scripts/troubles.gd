@@ -359,7 +359,7 @@ func _night_of_kin() -> void:
 			SaveGame.request()
 		return
 	var hero := _hero()
-	if GameClock.day < int(Hero.flags.get("feud_day", 0)) + 2 or GameClock.get_period() != "night" or hero.global_position.y > 200.0 or not hero.enabled:
+	if GameClock.day < int(Hero.flags.get("feud_day", 0)) + 2 or GameClock.get_period() != "night" or Indoors.holds(hero.global_position) or not hero.enabled:
 		return
 	Hero.flags["kin_came"] = true
 	Interactable.hud(self).banner("Gece ziyaretçileri", "Ketil'in kuzenleri kan istiyor")

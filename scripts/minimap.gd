@@ -78,7 +78,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_hero = get_tree().get_first_node_in_group("player")
 	var ground := get_tree().get_first_node_in_group("terrain") as Terrain
-	visible = _hero != null and ground != null and not Journey.away() and _hero.global_position.y < 200.0 and not get_parent().get_parent().solemn
+	visible = _hero != null and ground != null and not Journey.away() and not Indoors.holds(_hero.global_position) and not get_parent().get_parent().solemn
 	if not visible:
 		if big:
 			toggle()
@@ -138,7 +138,7 @@ func _draw_marks() -> void:
 		if g[0].is_empty() or not is_instance_valid(g[0][0]):
 			continue
 		var at: Vector3 = g[0][0].global_position
-		if at.y > 200.0:
+		if Indoors.holds(at):
 			continue
 		var q := _spot(Vector2(at.x, at.z), true)
 		_marks.draw_circle(q, 5.2 * k, Color(0.05, 0.04, 0.03, 0.85))

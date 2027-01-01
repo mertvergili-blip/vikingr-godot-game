@@ -5,8 +5,8 @@ extends Node3D
 ## chieftain's hall, and the wandering seeress.
 
 const ALTAR := Vector2(28, -10)
-const HALL := Vector3(60, 240, 0)
-const HALL_DOOR := Vector2(0, -8.4)
+## Middle of the hall floor, door towards the square.
+const HALL := Vector3(0, 1.70, -18.35)
 const GODS := {
 	"odin": ["Odin", "Zafer", "Üç gün: vuruşların dörtte bir daha sert", "sword"],
 	"thor": ["Thor", "Koruma", "Üç gün: daha az yara alırsın, kurtlar köye inmez", "iron"],
@@ -31,20 +31,24 @@ var _stained: Node3D
 var _tick := 0.0
 ## Outside the hall, for whoever points the way there.
 var door: InteractPoint
+var hall: Dwelling
 var _dais: InteractPoint
 
 
 func _ready() -> void:
 	add_to_group("rites")
 	_terrain = get_node("../Terrain")
-	var room := Interior.great_hall()
-	room.position = HALL
-	add_child(room)
+	hall = Dwelling.create(Interior.HALL, Interior.great_hall(), "Reisin salonuna gir", "Dışarı çık")
+	hall.position = HALL
+	hall.allowed = func() -> bool: return not _busy
+	hall.emptied.connect(func() -> void:
+		if _feasting:
+			_end_feast())
+	add_child(hall)
+	door = hall.entry
 	_party.position = HALL
 	add_child(_party)
 	_point("Sunağa adak sun", _ground(ALTAR + Vector2(0, 1.9)), 1.0, _ask.bind("altar"))
-	door = _point("Reisin salonuna gir", _ground(HALL_DOOR), 1.0, _enter)
-	_point("Dışarı çık", HALL + Vector3(0, 0, Interior.HL - 1.0), 1.0, _leave)
 	_dais = _point("Şölen ver", HALL + Vector3(0, 0, -Interior.HL + 2.9), 1.0, _approach)
 	_dais.available = func() -> bool: return not _feasting
 	_stained = _build_stain()
@@ -290,27 +294,12 @@ func _build_stain() -> Node3D:
 
 # --- The hall -----------------------------------------------------------
 
-func _go(to: Vector3, yaw: float) -> void:
-	var hero := _hero()
-	hero.set_enabled(false)
-	Sound.play("door", -6.0)
-	await Curtain.close(0.35)
-	hero.place(to, yaw)
-	await Curtain.open(0.45)
-	hero.set_enabled(true)
-
-
 func _enter() -> void:
-	if not _busy:
-		_go(HALL + Vector3(0, 0.1, Interior.HL - 1.9), 0.0)
+	hall.pass_through(true)
 
 
 func _leave() -> void:
-	if _busy:
-		return
-	if _feasting:
-		_end_feast()
-	_go(_ground(HALL_DOOR + Vector2(0, 0.6)) + Vector3(0, 0.15, 0), PI)
+	hall.pass_through(false)
 
 
 func _feast() -> void:

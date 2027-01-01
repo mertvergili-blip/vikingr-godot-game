@@ -48,7 +48,7 @@ func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	var outside := cam.global_position.y < 200.0
+	var outside := not Indoors.holds(cam.global_position)
 	var t := GameClock.time_of_day
 	var bloom := GameClock.season() < GameClock.AUTUMN
 	if bloom != _bloom:

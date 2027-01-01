@@ -195,7 +195,7 @@ func _wild(hero: Node3D, far: float, delta: float) -> void:
 		if head_up and far < 18.0:
 			Sound.play_at("snort", global_position, 0.0)
 	var pace := Vector2(hero.velocity.x, hero.velocity.z).length()
-	var near: bool = far < 17.0 and hero.enabled and hero.global_position.y < 200.0
+	var near: bool = far < 17.0 and hero.enabled and not Indoors.holds(hero.global_position)
 	if mode == Mode.TRUST:
 		fear = maxf(fear - delta, 0.0)
 		near = false
@@ -349,7 +349,7 @@ func _rest_at_home(hero: Node3D, far: float, delta: float) -> void:
 	state = State.GRAZE
 	_travel(0.0, delta, false)
 	# Left far behind it finds its own way home, out of sight.
-	var left := far > 55.0 and hero.global_position.y < 200.0
+	var left := far > 55.0 and not Indoors.holds(hero.global_position)
 	_away = _away + delta if left else 0.0
 	if _away > 4.0 and Vector2(position.x, position.z).distance_to(HITCH) > 2.0:
 		_away = 0.0

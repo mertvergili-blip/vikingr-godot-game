@@ -162,7 +162,7 @@ static func rumors() -> Array[String]:
 
 
 func goal() -> Array:
-	if not plotting() or waiting() or raging or Hero.has("plot_warned") or _hero().global_position.y > 200.0:
+	if not plotting() or waiting() or raging or Hero.has("plot_warned") or Indoors.holds(_hero().global_position):
 		return []
 	var who := herald()
 	return [get_node_or_null("../" + who), "%s seni arıyor" % Folk.label(who)] if who != "" else []

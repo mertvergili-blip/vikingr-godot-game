@@ -21,6 +21,7 @@ var _body := StaticBody3D.new()
 
 
 func _ready() -> void:
+	add_to_group("vegetation")
 	_rng.seed = random_seed
 	_terrain = get_node(terrain_path)
 	add_child(_body)
@@ -195,8 +196,21 @@ func _grow_grass() -> void:
 		add_child(mi)
 
 
+## The same for a house that stands askew; half is its half width and length.
+func clear_house(at: Transform3D, half: Vector2) -> void:
+	var back := at.affine_inverse()
+	var r := Rect2(at.origin.x, at.origin.z, 0, 0).grow(half.length())
+	_clear_where(r, func(p: Vector2, more: float) -> bool:
+		var q := back * Vector3(p.x, at.origin.y, p.y)
+		return absf(q.x) < half.x + more and absf(q.z) < half.y + more)
+
+
 ## Makes room for building: trees, stones and grass inside r are gone.
 func clear(r: Rect2) -> void:
+	_clear_where(r, func(p: Vector2, more: float) -> bool: return r.grow(more).has_point(p))
+
+
+func _clear_where(r: Rect2, inside: Callable) -> void:
 	for n: Node in get_children():
 		if n is MultiMeshInstance3D:
 			var mm: MultiMesh = n.multimesh
@@ -204,12 +218,12 @@ func clear(r: Rect2) -> void:
 				continue
 			for i in mm.instance_count:
 				var t := mm.get_instance_transform(i)
-				if r.has_point(Vector2(t.origin.x + n.position.x, t.origin.z + n.position.z)):
+				if inside.call(Vector2(t.origin.x + n.position.x, t.origin.z + n.position.z), 0.0):
 					mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), t.origin - Vector3(0, 5, 0)))
-		elif n.is_in_group("source_wood") and r.grow(0.5).has_point(Vector2(n.position.x, n.position.z)):
+		elif n.is_in_group("source_wood") and inside.call(Vector2(n.position.x, n.position.z), 0.5):
 			n.queue_free()
 	for cs: Node3D in _body.get_children():
-		if r.grow(0.5).has_point(Vector2(cs.position.x, cs.position.z)):
+		if inside.call(Vector2(cs.position.x, cs.position.z), 0.5):
 			cs.queue_free()
 
 

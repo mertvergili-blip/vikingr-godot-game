@@ -120,7 +120,7 @@ func _process(delta: float) -> void:
 
 ## Looks around a few times a second and settles on what matters most.
 func _choose(hero: Node3D, far: float) -> void:
-	if hero.global_position.y > 200.0:
+	if Indoors.holds(hero.global_position):
 		# Waits outside the door it was left at.
 		mode = Mode.GUARD
 		_still = 9.0

@@ -219,7 +219,7 @@ func send() -> void:
 	if tired > 0.0:
 		hud.toast("%s dinleniyor" % called())
 		return
-	if _hero().global_position.y > 200.0:
+	if Indoors.holds(_hero().global_position):
 		hud.toast("Burada uçamaz")
 		return
 	_sent = true
@@ -257,7 +257,7 @@ func _process(delta: float) -> void:
 			_pose(delta, false)
 			return
 		Mode.WRIST:
-			if _in_the_way(hero) and hero.global_position.y < 200.0:
+			if _in_the_way(hero) and not Indoors.holds(hero.global_position):
 				_lift()
 				return
 			visible = not _in_the_way(hero)
@@ -265,7 +265,7 @@ func _process(delta: float) -> void:
 			_pose(delta, false)
 			return
 	visible = true
-	if hero.global_position.y > 200.0 or global_position.distance_to(hero.global_position) > 120.0:
+	if Indoors.holds(hero.global_position) or global_position.distance_to(hero.global_position) > 120.0:
 		take()
 		return
 	_look -= delta

@@ -6,9 +6,8 @@ extends Node3D
 
 @export var terrain_path: NodePath
 
-## The room is built high above the village and entered through the door.
-const ROOM := Vector3(0, 240, 0)
-const HOUSE_DOOR := Vector2(-6.6, 4.3)
+## Floor of the hero's house, door at +Z.
+static var HOME := Transform3D(Basis(Vector3.UP, 2.1), Vector3(-11.2, 1.58, 6.2))
 const FIRES: Array[Vector2] = [Vector2(15.5, -25.5), Vector2(21.5, 23.0), Vector2(-10.5, -29.5)]
 const BEACH := Vector2(-15.0, 24.5)
 const FIRE_TALES := [
@@ -23,12 +22,12 @@ const DREAMS := {
 	"raid": ["Rüyanda çan sesi var. Uyanınca da bir süre susmuyor."],
 }
 
+var house: Dwelling
 var _terrain: Node
 var _hero: Node3D
 var _stranger: Node3D
 var _tick := 0.0
 var _tale_wait := 3.0
-var _going := false
 
 
 func _ready() -> void:
@@ -53,7 +52,6 @@ func _point(text: String, at: Vector3, radius: float, action: Callable, time := 
 
 
 func _build_points() -> void:
-	_point("Evine gir", _ground(HOUSE_DOOR), 0.7, _enter)
 	var a := 0.75 + 3 * 1.57
 	var seat := Vector2(cos(a), sin(a)) * 3.1
 	_point("Ateşin başına otur", _ground(seat), 0.8, func() -> void: _hero.sit(_ground(seat) + Vector3.UP * 0.02, atan2(seat.x, seat.y)))
@@ -87,7 +85,7 @@ func _process(delta: float) -> void:
 func begin_story() -> void:
 	_hero = get_tree().get_first_node_in_group("player")
 	_hero.dress()
-	_hero.place(ROOM + Vector3(-1.5, 0.1, -1.6), PI)
+	_hero.place(HOME * Vector3(-1.5, 0.1, -1.6), PI + 2.1)
 	await Curtain.close(0.01)
 	_hero.set_enabled(false)
 	await Curtain.tell(["Baban Halfdan sonbaharda denize gömüldü.".replace("Halfdan", Hero.father),
@@ -127,35 +125,13 @@ func _ask_sail() -> void:
 
 # --- The house ----------------------------------------------------------
 
-func _travel(to: Vector3, yaw: float) -> void:
-	if _going:
-		return
-	_going = true
-	_hero.set_enabled(false)
-	Sound.play("door", -6.0)
-	await Curtain.close(0.35)
-	_hero.place(to, yaw)
-	await Curtain.open(0.45)
-	_hero.set_enabled(true)
-	_going = false
-
-
-func _enter() -> void:
-	_travel(ROOM + Vector3(0, 0.1, 3.3), 0.0)
-
-
-func _leave() -> void:
-	_travel(_ground(HOUSE_DOOR) + Vector3(0, 0.15, 0), -2.0)
-
-
 func _build_room() -> void:
-	var room := Interior.hall()
-	room.position = ROOM
-	add_child(room)
-	_point("Dışarı çık", ROOM + Vector3(0, 0, 4.3), 0.8, _leave)
-	_point("Uyu", ROOM + Vector3(-2.1, 0, -2.6), 0.9, _sleep)
-	_point("Ocağın başında mevsimi geçir", ROOM + Vector3(-1.2, 0, 0.3), 0.7, func() -> void: Interactable.hud(self).converse("wait_season", "Ocak", "Babanın evi", null))
-	_point("Babanın kalkanına bak", ROOM + Vector3(0, 0, -4.1), 0.8, _look_shield)
+	house = Dwelling.create(Interior.HOME, Interior.hall(), "Evine gir", "Dışarı çık")
+	house.transform = HOME
+	add_child(house)
+	_point("Uyu", HOME * Vector3(-2.1, 0, -2.6), 0.9, _sleep)
+	_point("Ocağın başında mevsimi geçir", HOME * Vector3(-1.2, 0, 0.3), 0.7, func() -> void: Interactable.hud(self).converse("wait_season", "Ocak", "Babanın evi", null))
+	_point("Babanın kalkanına bak", HOME * Vector3(0, 0, -4.1), 0.8, _look_shield)
 
 
 func _look_shield() -> void:
@@ -271,7 +247,7 @@ func _light(i: int, pile: Node3D) -> void:
 func _sync_people() -> void:
 	if not SaveGame.active:
 		return
-	if GameClock.day >= 1 and not Hero.has("stranger_done") and _stranger == null and _hero and _hero.global_position.y < 200.0:
+	if GameClock.day >= 1 and not Hero.has("stranger_done") and _stranger == null and _hero and not Indoors.holds(_hero.global_position):
 		_wash_ashore()
 	if Hero.has("stranger_done") and is_instance_valid(_stranger) and not Interactable.hud(self).talking():
 		_stranger.queue_free()

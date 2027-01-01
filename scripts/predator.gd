@@ -201,7 +201,7 @@ func _process(delta: float) -> void:
 			want = _roam(hero, far, delta)
 		Act.STALK:
 			urgent = true
-			if not hero.is_alive() or hero.global_position.y > 200.0 or (far > 46.0 and not stand_and_fight):
+			if not hero.is_alive() or Indoors.holds(hero.global_position) or (far > 46.0 and not stand_and_fight):
 				_calm_down()
 			elif kind == "wolf" and Vector2(hero.position.x, hero.position.z).length() < shy - 3.0:
 				# It will not follow into the firelight.
@@ -278,7 +278,7 @@ func _process(delta: float) -> void:
 func _roam(hero: Node3D, far: float, delta: float) -> float:
 	var here := Vector2(position.x, position.z)
 	_listen(hero, far, delta)
-	if _notice >= 0.9 and hero.global_position.y < 200.0:
+	if _notice >= 0.9 and not Indoors.holds(hero.global_position):
 		turn_on_hero()
 		return 0.0
 	_wait -= delta

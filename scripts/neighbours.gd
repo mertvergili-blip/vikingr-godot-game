@@ -175,7 +175,7 @@ func _process(delta: float) -> void:
 	var at := Vector2(hero.global_position.x, hero.global_position.z)
 	for i in 2:
 		var far := at.distance_to([MARKET, ISLE][i])
-		if hero.global_position.y > 200.0:
+		if Indoors.holds(hero.global_position):
 			far = 999.0
 		if not _fine[i].visible and far < NEAR:
 			_fine[i].visible = true

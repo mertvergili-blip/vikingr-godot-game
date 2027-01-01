@@ -189,6 +189,7 @@ func _build_ground() -> void:
 	mat.set_shader_parameter("path_tex", _path_tex)
 	mat.set_shader_parameter("path_extent", PATH_EXTENT)
 	$MeshInstance3D.mesh = mesh
+	$MeshInstance3D.layers = 2
 	$MeshInstance3D.material_override = mat
 	$CollisionShape3D.shape = mesh.create_trimesh_shape()
 

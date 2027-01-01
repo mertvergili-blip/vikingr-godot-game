@@ -58,8 +58,8 @@ static func _painted(color: Color, back: bool) -> Material:
 
 
 ## Houses are built in Norse; `build` picks hall, reed, log or daub.
-static func longhouse(length: float, width: float, grand := false, build := "") -> Node3D:
-	return Norse.house(length, width, grand, build)
+static func longhouse(length: float, width: float, grand := false, build := "", room := {}) -> Node3D:
+	return Norse.house(length, width, grand, build, room)
 
 
 static func _roof_y(profile: Array, x: float) -> float:

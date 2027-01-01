@@ -127,7 +127,7 @@ func _follow_rope() -> void:
 		return
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
 	_rest = 0.0
-	if hero.global_position.y < 200.0:
+	if not Indoors.holds(hero.global_position):
 		_target = Vector2(hero.global_position.x, hero.global_position.z)
 	_draw_rope(hero)
 
@@ -136,7 +136,7 @@ func _follow_rope() -> void:
 func _bolt(here: Vector2) -> float:
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
 	var from := Vector2(hero.global_position.x, hero.global_position.z)
-	if hero.mount == null or from.distance_to(here) > 10.0 or hero.global_position.y > 200.0:
+	if hero.mount == null or from.distance_to(here) > 10.0 or Indoors.holds(hero.global_position):
 		return 0.0
 	_rest = 0.0
 	_target = here + from.direction_to(here) * 4.0
@@ -159,7 +159,7 @@ func _draw_rope(hero: Node3D) -> void:
 		mi.global_transform = Transform3D.IDENTITY
 	_thrown = minf(_thrown + get_process_delta_time() * 3.2, 1.0)
 	_rope.clear_surfaces()
-	if hero.global_position.y > 200.0:
+	if Indoors.holds(hero.global_position):
 		return
 	var hand: Vector3 = hero.global_position + Vector3.UP * (2.05 if hero.mount else 0.95) + hero.rig.global_basis.x.normalized() * 0.28
 	var neck: Vector3 = global_transform * Vector3(0, 0.86, -0.48)

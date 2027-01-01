@@ -147,20 +147,31 @@ static func roof(kit: MeshKit, snow: MeshKit, profile: Array, over: float, cover
 
 
 ## Gable wall filled right up to the roof, darker where the roof shades it.
-static func _gable(kit: MeshKit, mat: Material, profile: Array, half: float, z: float, out: float, over: float) -> void:
+## A doorway is left open when `gap` (width, top edge) is given.
+static func _gable(kit: MeshKit, mat: Material, profile: Array, half: float, z: float, out: float, over: float, gap := Vector2.ZERO) -> void:
 	var xs: Array[float] = []
 	for i in 13:
 		xs.append(lerpf(-half, half, i / 12.0))
-	for i in 12:
+	if gap.x > 0.0:
+		xs = xs.filter(func(x: float) -> bool: return absf(absf(x) - gap.x * 0.5) > 0.12)
+		xs.append_array([-gap.x * 0.5, gap.x * 0.5])
+		xs.sort()
+	for i in xs.size() - 1:
 		var x0 := xs[i]
 		var x1 := xs[i + 1]
 		var y0 := _under(profile, x0, z, over)
 		var y1 := _under(profile, x1, z, over)
 		var m0 := minf(1.9, y0 - 0.1)
 		var m1 := minf(1.9, y1 - 0.1)
+		var through := gap.x > 0.0 and absf(x0 + x1) * 0.5 < gap.x * 0.5
+		if through:
+			m0 = gap.y
+			m1 = gap.y
 		var low := [Vector3(x0, m0, z), Vector3(x1, m1, z), Vector3(x1, -0.1, z), Vector3(x0, -0.1, z)]
 		var top := [Vector3(x0, y0, z), Vector3(x1, y1, z), Vector3(x1, m1, z), Vector3(x0, m0, z)]
 		for part: Array in [[low, [_tint(1.0), _tint(1.0), _tint(0.72), _tint(0.72)]], [top, [_tint(0.5), _tint(0.5), _tint(1.0), _tint(1.0)]]]:
+			if through and part[0] == low:
+				continue
 			var uv: Array = part[0].map(func(p: Vector3) -> Vector2: return Vector2(p.x * out, -p.y))
 			_slab(kit, mat, -out, part[0], uv, part[1])
 
@@ -288,7 +299,8 @@ static func _rope_ridge(kit: MeshKit, ridge: float, over: float) -> void:
 
 
 ## House along Z with its door at +Z. Roof ridge sags like a ship's keel.
-static func house(length: float, width: float, grand := false, build := "") -> Node3D:
+## With a room from Interior it is hollow and open at the door.
+static func house(length: float, width: float, grand := false, build := "", room := {}) -> Node3D:
 	if build == "":
 		build = "hall" if grand else "reed"
 	var root := Node3D.new()
@@ -296,7 +308,9 @@ static func house(length: float, width: float, grand := false, build := "") -> N
 	var kit := MeshKit.new()
 	var snow := MeshKit.new()
 	var wall := 2.5 if grand else 2.0
-	var ridge := wall + width * (0.5 if build == "log" else 0.62)
+	if room:
+		wall = 3.6 if grand else 2.75
+	var ridge := wall + width * (0.5 if build == "log" or room else 0.62)
 	var w := width * 0.5
 	var l := length * 0.5
 	var over := l + (0.9 if build != "log" else 0.7)
@@ -306,6 +320,11 @@ static func house(length: float, width: float, grand := false, build := "") -> N
 		profile = [Vector2(0.0, ridge), Vector2(w * 0.4, ridge - low * 0.37), Vector2(w * 0.8, ridge - low * 0.74), Vector2(w + 0.75, wall - 0.3)]
 	var dh := 2.3 if grand else 1.85
 	var dw := 1.7 if grand else 1.1
+	var gap := Vector2.ZERO
+	if room:
+		dw = room.gap.x
+		dh = room.gap.y
+		gap = Vector2(dw, dh + Dwelling.SILL)
 	var front := l + 0.02
 
 	kit.box(sheet("stones"), Transform3D(Basis(), Vector3(0, -0.35, 0)), Vector3(width + 0.3, 1.1, length + 0.3), 1, 1.0)
@@ -329,7 +348,7 @@ static func house(length: float, width: float, grand := false, build := "") -> N
 			root.add_child(_grass_on(profile, over))
 		"daub":
 			var clay := sheet("daub")
-			_gable(kit, clay, profile, w, l, 1.0, over)
+			_gable(kit, clay, profile, w, l, 1.0, over, gap)
 			_gable(kit, clay, profile, w, -l, -1.0, over)
 			_side(kit, clay, 1.0, w, wall, l)
 			_side(kit, clay, -1.0, w, wall, l)
@@ -337,7 +356,7 @@ static func house(length: float, width: float, grand := false, build := "") -> N
 			_rope_ridge(kit, ridge, over)
 		_:
 			var boards := sheet("tar", Color(1.25, 1.18, 1.12) if grand else Color(1.3, 1.2, 1.12))
-			_gable(kit, boards, profile, w, l, 1.0, over)
+			_gable(kit, boards, profile, w, l, 1.0, over, gap)
 			_gable(kit, boards, profile, w, -l, -1.0, over)
 			_side(kit, boards, 1.0, w, wall, l)
 			_side(kit, boards, -1.0, w, wall, l)
@@ -357,20 +376,62 @@ static func house(length: float, width: float, grand := false, build := "") -> N
 			kit.beam(timber(), Vector3(0, ridge + 0.5, -over), Vector3(0, ridge + 0.1, -over * 0.45), 0.24)
 			kit.beam(timber(), Vector3(0, ridge + 0.1, -over * 0.45), Vector3(0, ridge + 0.1, over * 0.45), 0.24)
 			kit.beam(timber(), Vector3(0, ridge + 0.1, over * 0.45), Vector3(0, ridge + 0.5, over), 0.24)
-	_door(kit, dw, dh, front, build, grand)
+	_door(kit, dw, dh, front, build, grand, room)
 	if grand:
 		for s: float in [-1.0, 1.0]:
-			Structures.shield(kit, Transform3D(Basis(), Vector3(s * 1.95, 2.0, l + 0.1)), Color(1.5, 0.45, 0.35) if s < 0.0 else Color(0.4, 0.7, 1.1), 0.46)
-			Structures.shield(kit, Transform3D(Basis(), Vector3(s * 0.85, 3.7, l + 0.13)), Color(0.45, 0.75, 1.0) if s < 0.0 else Color(1.5, 0.45, 0.35), 0.4)
+			Structures.shield(kit, Transform3D(Basis(), Vector3(s * (dw * 0.5 + 1.1), 2.0, l + 0.1)), Color(1.5, 0.45, 0.35) if s < 0.0 else Color(0.4, 0.7, 1.1), 0.46)
+			Structures.shield(kit, Transform3D(Basis(), Vector3(s * 0.85, wall + 1.2, l + 0.13)), Color(0.45, 0.75, 1.0) if s < 0.0 else Color(1.5, 0.45, 0.35), 0.4)
 	root.add_child(Mats.instance(kit.commit()))
 	root.add_child(Mats.snow_cap(snow))
-	Structures._solid(root, Vector3(width + 0.5, 5.0, length + 0.4), Vector3(0, 2.0, 0))
-	Structures._solid(root, Vector3(width + 1.9, ridge - wall + 0.6, length + 1.8), Vector3(0, (ridge + wall) * 0.5, 0))
+	if room:
+		_shell(root, room, ridge)
+	else:
+		Structures._solid(root, Vector3(width + 0.5, 5.0, length + 0.4), Vector3(0, 2.0, 0))
+		Structures._solid(root, Vector3(width + 1.9, ridge - wall + 0.6, length + 1.8), Vector3(0, (ridge + wall) * 0.5, 0))
 	root.add_child(Structures.smoke(Vector3(0, ridge + 0.3, 0), 0.8))
 	return root
 
 
-static func _door(kit: MeshKit, dw: float, dh: float, z: float, build: String, grand: bool) -> void:
+## Walls, floor, loft and doorstep of a hollow house.
+static func _shell(root: Node3D, room: Dictionary, ridge: float) -> void:
+	var a: Vector2 = room.half
+	var b: Vector2 = room.out + Vector2(0.25, 0.2)
+	var gap: Vector2 = room.gap
+	var sill := Dwelling.SILL
+	var top: float = room.top + sill
+	var side := (b.x - gap.x * 0.5) * 0.5
+	for s: float in [-1.0, 1.0]:
+		Structures._solid(root, Vector3(b.x - a.x, 5.0, b.y * 2.0), Vector3(s * (a.x + b.x) * 0.5, 2.0, 0))
+		Structures._solid(root, Vector3(side * 2.0, 5.0, b.y - a.y), Vector3(s * (gap.x * 0.5 + side), 2.0, (a.y + b.y) * 0.5))
+	Structures._solid(root, Vector3(b.x * 2.0, 5.0, b.y - a.y), Vector3(0, 2.0, -(a.y + b.y) * 0.5))
+	Structures._solid(root, Vector3(gap.x + 0.2, 4.5 - gap.y, b.y - a.y), Vector3(0, sill + gap.y + (4.5 - gap.y) * 0.5, (a.y + b.y) * 0.5))
+	Structures._solid(root, Vector3(b.x * 2.0, 1.0, b.y * 2.0), Vector3(0, sill - 0.5, 0))
+	Structures._solid(root, Vector3(b.x * 2.0 + 1.4, ridge - top, b.y * 2.0 + 1.4), Vector3(0, (ridge + top) * 0.5, 0))
+	var step := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(gap.x + 1.0, 0.2, RAMP.length())
+	cs.shape = slab
+	step.add_child(cs)
+	step.transform = _ramp(b.y - 0.02)
+	root.add_child(step)
+
+
+## The doorstep leans down to the ground: rise and run.
+const RAMP := Vector2(0.42, 1.5)
+
+
+static func _ramp(z: float) -> Transform3D:
+	var lean := Basis(Vector3.RIGHT, atan2(RAMP.x, RAMP.y))
+	return Transform3D(lean, Vector3(0, Dwelling.SILL - RAMP.x * 0.5, z + RAMP.y * 0.5) - lean.y * 0.1)
+
+
+static func _door(kit: MeshKit, dw: float, dh: float, z: float, build: String, grand: bool, room := {}) -> void:
+	if room:
+		_doorway(kit, room, z, timber(build == "daub"))
+		if grand:
+			_porch(kit, dw, dh + 1.0, z)
+		return
 	var iron := Structures._iron()
 	var wood := timber(build == "daub" or build == "log")
 	kit.box(sheet("tar", Color(1.25, 0.98, 0.76) if build in ["log", "daub"] else Color(0.8, 0.72, 0.68)), Transform3D(Basis(), Vector3(0, dh * 0.5 + 0.3, z + 0.03)), Vector3(dw, dh, 0.1), 1, 1.0)
@@ -383,10 +444,25 @@ static func _door(kit: MeshKit, dw: float, dh: float, z: float, build: String, g
 	kit.tube(iron, [Vector3(dw * 0.34, dh * 0.5 + 0.34, z + 0.1), Vector3(dw * 0.40, dh * 0.5 + 0.24, z + 0.12), Vector3(dw * 0.34, dh * 0.5 + 0.14, z + 0.12), Vector3(dw * 0.28, dh * 0.5 + 0.24, z + 0.12), Vector3(dw * 0.34, dh * 0.5 + 0.34, z + 0.1)], [0.016, 0.016, 0.016, 0.016, 0.016], 5)
 	kit.box(wood, Transform3D(Basis(), Vector3(0, dh + 0.42, z + 0.1)), Vector3(dw + 0.8, 0.28, 0.3), 0)
 	kit.box(sheet("stones"), Transform3D(Basis(), Vector3(0, 0.02, z + 0.65)), Vector3(dw + 0.9, 0.44, 1.1), 1, 1.0)
-	if not grand:
-		return
-	# A little shingled roof on carved brackets shelters the hall door.
-	var top := dh + 0.95
+	if grand:
+		_porch(kit, dw, dh + 0.95, z)
+
+
+## Jambs as deep as the wall, a lintel, a threshold and a worn stone outside.
+static func _doorway(kit: MeshKit, room: Dictionary, z: float, wood: Material) -> void:
+	var gap: Vector2 = room.gap
+	var sill := Dwelling.SILL
+	var back: float = room.half.y + 0.11
+	var deep := z + 0.2 - back
+	for s: float in [-1.0, 1.0]:
+		kit.box(wood, Transform3D(Basis(), Vector3(s * (gap.x * 0.5 + 0.12), sill + gap.y * 0.5, back + deep * 0.5)), Vector3(0.25, gap.y + 0.1, deep))
+	kit.box(wood, Transform3D(Basis(), Vector3(0, sill + gap.y + 0.14, back + deep * 0.5)), Vector3(gap.x + 0.8, 0.28, deep + 0.06), 0)
+	kit.box(timber(), Transform3D(Basis(), Vector3(0, sill - 0.02, back + deep * 0.5 - 0.05)), Vector3(gap.x, 0.07, deep + 0.1), 0)
+	kit.box(sheet("stones"), _ramp(z + 0.18), Vector3(gap.x + 1.0, 0.2, RAMP.length()), 1, 1.0)
+
+
+## A little shingled roof on carved brackets shelters the hall door.
+static func _porch(kit: MeshKit, dw: float, top: float, z: float) -> void:
 	for part: Array in [[sheet("shingle"), 0.0, 1.0], [timber(), -0.07, -1.0]]:
 		var p := [Vector3(-dw * 0.5 - 0.6, top + part[1], z), Vector3(dw * 0.5 + 0.6, top + part[1], z), Vector3(dw * 0.5 + 0.6, top - 0.38 + part[1], z + 1.05), Vector3(-dw * 0.5 - 0.6, top - 0.38 + part[1], z + 1.05)]
 		_slab(kit, part[0], -part[2], p, [Vector2(0, 0), Vector2(dw + 1.2, 0), Vector2(dw + 1.2, 1.05), Vector2(0, 1.05)], [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE])

@@ -69,12 +69,19 @@ func _set_look() -> void:
 	_env.adjustment_color_correction = ramp
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		_sky.global_position = cam.global_position
-		# Rooms sit high above the village; their walls throw firelight around.
-		_env.ambient_light_energy = maxf(_ambient, 0.55) * 1.7 if cam.global_position.y > 200.0 else _ambient
+		# Walls of a room throw firelight around; eyes take a moment.
+		var want := maxf(_ambient, 0.55) * 1.7 if Indoors.holds(cam.global_position) else _ambient
+		_env.ambient_light_energy = lerpf(_env.ambient_light_energy, want, 1.0 - exp(-7.0 * delta))
+		# Behind a shut door neither the sun nor the village need be drawn.
+		var shut := Indoors.sealed(cam.global_position)
+		visible = not shut
+		if not cam.has_meta("far"):
+			cam.set_meta("far", cam.far)
+		cam.far = minf(26.0, cam.get_meta("far")) if shut else cam.get_meta("far")
 
 
 func _mix(a: Array, b: Array, t: float) -> Array:

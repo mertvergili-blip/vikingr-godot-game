@@ -55,7 +55,7 @@ func _physics_process(_delta: float) -> void:
 func _look(space: PhysicsDirectSpaceState3D, id: Vector2i) -> void:
 	var at := _grid.get_point_position(id)
 	_probe.transform.origin = Vector3(at.x, _ground.get_height(at.x, at.y) + 0.8, at.y)
-	_grid.set_point_solid(id, not space.intersect_shape(_probe, 1).is_empty())
+	_grid.set_point_solid(id, Indoors.holds(_probe.transform.origin) or not space.intersect_shape(_probe, 1).is_empty())
 
 
 ## Something was built or torn down here; the new shapes need a moment.

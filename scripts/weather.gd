@@ -93,7 +93,7 @@ func _due() -> float:
 func _process(delta: float) -> void:
 	rain = move_toward(rain, _due(), delta * 0.25)
 	var cam := get_viewport().get_camera_3d()
-	var outside := cam != null and cam.global_position.y < 200.0
+	var outside := cam != null and not Indoors.holds(cam.global_position)
 	var frozen := forced < 0.0 and GameClock.snow() > 0.15
 	_drops.emitting = rain > 0.05 and outside and not frozen
 	_drops.visible = outside and not frozen

@@ -151,7 +151,7 @@ func _process(delta: float) -> void:
 	if hero:
 		var off := here - Vector2(hero.global_position.x, hero.global_position.z)
 		# Boots running at them send them off; a quiet walker may come close.
-		if off.length() < (2.0 if hero.velocity.length() > 3.0 else 0.75) and hero.global_position.y < 200.0:
+		if off.length() < (2.0 if hero.velocity.length() > 3.0 else 0.75) and not Indoors.holds(hero.global_position):
 			_rest = 0.0
 			_to = _keep_in(here + off.normalized() * 1.8)
 			pace = 2.6

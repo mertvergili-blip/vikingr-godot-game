@@ -21,9 +21,10 @@ func fixed() -> Array:
 
 func _ready() -> void:
 	_terrain = get_node(terrain_path)
-	_put(Structures.longhouse(15.0, 7.4, true), 0, -17, 0.0)
+	# These two can be walked into.
+	_stand(Structures.longhouse(17.7, 9.9, true, "", Interior.HALL), Transform3D(Basis(), Rites.HALL))
+	_stand(Structures.longhouse(10.5, 7.5, false, "daub", Interior.HOME), Life.HOME)
 	_put(Structures.longhouse(9.0, 5.0), -16, -5, 1.25)
-	_put(Structures.longhouse(8.5, 4.8, false, "daub"), -12, 7.5, 2.1)
 	_put(Structures.longhouse(9.0, 5.0, false, "log"), 15, -9, -0.75)
 	_put(Structures.longhouse(8.0, 4.6), -29, -17, 0.9)
 	# Ragnhild and Ulf to the north-west, Gunnar and Sigrid by the fields.
@@ -60,7 +61,7 @@ func _ready() -> void:
 
 	for p: Array in [[4.6, -8.6, 0.0], [5.5, -8.9, 1.0], [16.3, 5.4, 0.4], [10.3, 4.9, 0.0], [1.0, s - 5.2, 0.0], [-9.2, 14.2, 0.0]]:
 		_put(Structures.barrel(), p[0], p[1], p[2])
-	for p: Array in [[-5.0, -8.8, 0.2, 0.85], [-5.9, -8.5, 0.7, 0.6], [0.2, s - 6.1, 0.6, 0.75], [-10.4, 3.4, 0.3, 0.7]]:
+	for p: Array in [[-5.0, -8.8, 0.2, 0.85], [-5.9, -8.5, 0.7, 0.6], [0.2, s - 6.1, 0.6, 0.75], [-10.8, 0.7, 0.3, 0.7]]:
 		_put(Structures.crate(p[3]), p[0], p[1], p[2])
 	_put(Structures.log_pile(), -8.2, -6.6, 0.5)
 	_put(Structures.log_pile(), 9.6, -5.4, 1.2)
@@ -86,6 +87,12 @@ func _sounds() -> void:
 func _strike_anvil() -> void:
 	if GameClock.get_period() == "day" and fmod(Time.get_ticks_msec() / 1000.0, 23.0) < 7.0:
 		Sound.play_at("anvil", Vector3(13.5, 2.3, 3.0), -7.0)
+
+
+## A hollow house under the floor of its room.
+func _stand(n: Node3D, floor_at: Transform3D) -> void:
+	n.transform = floor_at.translated(Vector3.DOWN * Dwelling.SILL)
+	add_child(n)
 
 
 func _put(n: Node3D, x: float, z: float, yaw: float) -> void:

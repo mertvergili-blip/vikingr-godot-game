@@ -120,7 +120,7 @@ func _sea_volume() -> float:
 	var terrain := get_tree().get_first_node_in_group("terrain")
 	if cam == null or terrain == null:
 		return SILENT
-	if cam.global_position.y > 200.0:
+	if Indoors.holds(cam.global_position):
 		return SILENT
 	var inland: float = terrain.shore_z(cam.global_position.x) - cam.global_position.z
 	return lerpf(-8.0, -32.0, smoothstep(-4.0, 34.0, inland))
