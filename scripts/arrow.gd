@@ -13,6 +13,8 @@ var ease := 0.0
 var _stuck := false
 var _age := 0.0
 var _shooter: CollisionObject3D
+## Set when it was loosed by an enemy: what it does to whoever it meets.
+var harm := 0.0
 
 
 static func make() -> MeshInstance3D:
@@ -47,6 +49,10 @@ func _aim() -> void:
 func _physics_process(delta: float) -> void:
 	_age += delta
 	if _stuck:
+		if harm > 0.0:
+			if _age > 8.0:
+				queue_free()
+			return
 		_lie()
 		return
 	if _age > 6.0:
@@ -56,11 +62,12 @@ func _physics_process(delta: float) -> void:
 	velocity.y -= PULL * delta
 	var b := a + velocity * delta
 	var q := PhysicsRayQueryParameters3D.create(a, b, 3)
-	q.exclude = [_shooter.get_rid()]
+	if is_instance_valid(_shooter):
+		q.exclude = [_shooter.get_rid()]
 	var wall := get_world_3d().direct_space_state.intersect_ray(q)
 	if wall:
 		b = wall.position
-	for d: Deer in get_tree().get_nodes_in_group("game"):
+	for d: Deer in get_tree().get_nodes_in_group("game") if harm <= 0.0 else []:
 		if d.global_position.distance_to(b) > 4.0:
 			continue
 		var where := d.struck(a, b, ease)
@@ -81,6 +88,12 @@ func _stick(wall: Dictionary) -> void:
 	# The point is buried a hand deep.
 	global_position -= velocity.normalized() * 0.62
 	Sound.play_at("arrow_hit", wall.position, 1.0)
+	if harm > 0.0:
+		var who: Node = wall.collider
+		if is_instance_valid(_shooter) and who.has_method("hit") and who.has_method("is_alive") and not (who is Fighter and who.side == _shooter.side):
+			who.hit(harm, _shooter)
+			queue_free()
+		return
 	var fighter := wall.collider as Fighter
 	if fighter and fighter.side == "saxon":
 		if fighter.shot(power, wall.position.y - fighter.global_position.y, _shooter):

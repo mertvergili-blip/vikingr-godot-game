@@ -95,14 +95,17 @@ func _process(delta: float) -> void:
 func begin_story() -> void:
 	_hero = get_tree().get_first_node_in_group("player")
 	_hero.dress()
-	_hero.place(HOME * Vector3(-1.5, 0.1, -1.6), PI + 2.1)
 	await Curtain.close(0.01)
 	_hero.set_enabled(false)
-	await Curtain.tell(["Baban Halfdan sonbaharda denize gömüldü.".replace("Halfdan", Hero.father),
-		"Ardından bir balta bıraktı, bir de boş bir ev.", "Bu köyde seni ailenin adıyla tanıyorlar: {name}, %s." % Hero.full_name().get_slice(", ", 1),
+	await get_node("../Funeral").run()
+	_hero.set_enabled(false)
+	_hero.place(HOME * Vector3(-1.5, 0.1, -1.6), PI + 2.1)
+	await Curtain.tell(["Sabah oldu. Ev ilk kez bu kadar sessiz.",
+		"Baban bir balta bıraktı, bir de boş bir ev.", "Bu köyde seni ailenin adıyla tanıyorlar: {name}, %s." % Hero.full_name().get_slice(", ", 1),
 		"Bugün kendi adını kazanmaya başlıyorsun."])
 	Hero.write("Babamın evinde tek başıma uyandım. Ateş sönmek üzereydi.")
 	_hero.set_enabled(true)
+	SaveGame.save()
 	await Curtain.open(1.6)
 	Interactable.hud(self).banner("Babanın evi", "Kapıdan çık, Reis Halvard seni bekliyor")
 

@@ -20,6 +20,9 @@ var outfit: Dictionary = {}
 ## "sword", "axe", "spear" or "knife"; empty means what their side carries.
 var weapon := ""
 var reach := 2.4
+## What sort of fighter: "" the plain kind, "wall" hides behind the shield,
+## "brute" swings a great axe no shield can stop, "archer" keeps away.
+var kind := ""
 var build := Vector3.ONE
 var shield_color := Color(1.3, 1.15, 0.6)
 ## Guards walk between these; the crew follows the hero instead.
@@ -74,6 +77,20 @@ func _ready() -> void:
 	add_child(rig)
 	rig.setup(outfit)
 	rig.scale = build
+	# The weapon says what they are; battles hand those out.
+	if weapon == "wall":
+		weapon = "sword"
+		kind = "wall"
+	elif weapon == "great":
+		kind = "brute"
+	elif weapon == "bow":
+		kind = "archer"
+	if kind == "wall":
+		speed = minf(speed, 3.6)
+	elif kind == "brute":
+		speed = minf(speed, 3.7)
+		build *= Vector3(1.16, 1.09, 1.16)
+		rig.scale = build
 	if weapon == "":
 		weapon = "sword" if side == "saxon" else "axe"
 	match weapon:
@@ -82,8 +99,12 @@ func _ready() -> void:
 			reach = 3.1
 		"knife": rig.hold("hand_r", CharacterRig.make_seax())
 		"axe": rig.hold("hand_r", CharacterRig.make_axe())
+		"great":
+			rig.hold("hand_r", CharacterRig.make_axe("broad"))
+			reach = 2.75
+		"bow": rig.give_bow()
 		_: rig.hold("hand_r", CharacterRig.make_sword())
-	if weapon != "knife":
+	if not weapon in ["knife", "great", "bow"]:
 		rig.hold_shield(CharacterRig.make_shield(shield_color))
 		rig.wear_seax()
 	_mark.position.y = 2.25
@@ -122,6 +143,7 @@ func _around(wish: Vector3, to: Vector3) -> Vector3:
 func _physics_process(delta: float) -> void:
 	rig.visible = Engine.get_process_frames() - int(get_meta("aside", -99)) > 8
 	if state == State.DEAD:
+		_slide(delta)
 		return
 	_cool = maxf(_cool - delta, 0.0)
 	rig.grounded = is_on_floor()
@@ -142,7 +164,10 @@ func _physics_process(delta: float) -> void:
 		State.CHASE:
 			wish = _chase()
 		State.SWING:
-			_swing(delta)
+			if weapon == "bow":
+				_draw(delta)
+			else:
+				_swing(delta)
 			if _lunge and _clip < CLIP_HIT and _target and _flat(_target).length() > 1.6:
 				wish = -global_basis.z * 7.5
 		State.REEL:
@@ -150,9 +175,15 @@ func _physics_process(delta: float) -> void:
 			if _t <= 0.0:
 				_recover()
 	rig.level = move_toward(rig.level, 0.0 if state == State.POST else 1.0, delta * 4.0)
+	if weapon == "bow":
+		rig.aim = move_toward(rig.aim, 1.0 if state in [State.CHASE, State.SWING] else 0.0, delta * 4.0)
+		if is_instance_valid(_target):
+			rig.aim_dir = (_target.global_position + Vector3.UP * 1.1 - global_position - Vector3.UP * 1.45).normalized()
+		if state != State.SWING:
+			rig.pull = 0.0
 	if state != State.SWING:
 		rig.thrust = move_toward(rig.thrust, 0.0, delta * 4.0)
-	rig.guard = move_toward(rig.guard, 1.0 if weapon != "knife" and state == State.CHASE and _target and _flat(_target).length() < 4.0 else 0.0, delta * 5.0)
+	rig.guard = move_toward(rig.guard, 1.0 if not weapon in ["knife", "great", "bow"] and state == State.CHASE and _target and _flat(_target).length() < 4.0 else 0.0, delta * 5.0)
 	# Sidestep around whatever blocks the way.
 	if wish.length() > 0.5 and Vector2(get_real_velocity().x, get_real_velocity().z).length() < wish.length() * 0.3:
 		_stuck += delta
@@ -280,11 +311,15 @@ func _chase() -> Vector3:
 				state = State.POST
 			return Vector3.ZERO
 	var to := _flat(_target)
+	if kind != "" and side == "saxon" and not _target is Fighter and to.length() < 14.0:
+		_introduce()
 	# At most two strike the hero at once; the rest circle.
 	if not _target is Fighter and to.length() < 3.4 and _crowded():
 		_face(to, get_physics_process_delta_time())
 		return to.normalized().rotated(Vector3.UP, 1.5 if get_index() % 2 == 0 else -1.5) * 1.2
 	_face(to, get_physics_process_delta_time())
+	if weapon == "bow":
+		return _keep_off(to)
 	if furious and _cool <= 0.0 and to.length() > 3.2 and to.length() < 7.5:
 		_lunge = true
 		_start_swing(0.62)
@@ -293,22 +328,90 @@ func _chase() -> Vector3:
 		return _around(to.normalized() * (speed if to.length() > 3.0 else speed * 0.6), to)
 	if _cool <= 0.0:
 		_lunge = false
-		_start_swing(0.72 if furious else 0.5)
+		_start_swing(0.72 if furious else 0.36 if kind == "brute" else 0.5)
 	return Vector3.ZERO
 
 
+## An archer wants room: back when pressed, closer when too far, and a shot
+## whenever the way is clear. Cornered, the bow is only a stick.
+func _keep_off(to: Vector3) -> Vector3:
+	var far := to.length()
+	if far < 2.0 and _stuck < 0.0:
+		return Vector3.ZERO
+	if far < 5.5:
+		return -to.normalized() * speed * 0.62
+	if far > 15.0 or not _clear_line(_target):
+		return _around(to.normalized() * speed * 0.8, to)
+	if _cool <= 0.0:
+		state = State.SWING
+		_clip = 0.0
+		_struck = false
+		rig.play("Sword_Idle")
+		Sound.play_at("bow_draw", global_position, -3.0)
+	return Vector3.ZERO
+
+
+const DRAW := 1.15
+
+## The string comes back slowly enough to be seen, and heard.
+func _draw(delta: float) -> void:
+	_clip += delta
+	rig.pull = clampf(_clip / DRAW, 0.0, 1.0) if not _struck else 0.0
+	if is_instance_valid(_target):
+		_face(_flat(_target), delta)
+	if not _struck and _clip >= DRAW:
+		_struck = true
+		if is_instance_valid(_target) and _target.is_alive():
+			var from := global_position + Vector3.UP * 1.45 - global_basis.z * 0.6
+			var at := _target.global_position + Vector3.UP * 1.05
+			var time := from.distance_to(at) / 24.0
+			# Aims where they stand, not where they will be: keep moving.
+			var v := (at - from) / time + Vector3.UP * 0.5 * Arrow.PULL * time
+			var a := Arrow.new()
+			get_parent().add_child(a)
+			a.harm = power
+			a.launch(from, v, 1.0, self)
+			Sound.play_at("bow_shot", global_position, -1.0)
+	if _clip > DRAW + 0.35:
+		state = State.CHASE
+		_cool = randf_range(1.3, 2.4)
+
+
+const FIRST_SIGHT := {
+	"wall": "Kalkanlı: Vur'u basılı tut, kalkanı kır",
+	"brute": "Büyük balta: korunma, yuvarlan",
+	"archer": "Okçu: durma, yana kaç, üstüne koş",
+}
+
+## The first of each sort comes with one line on how to face it.
+func _introduce() -> void:
+	if Hero.has("saw_" + kind):
+		return
+	Hero.flags["saw_" + kind] = true
+	Interactable.hud(self).toast(FIRST_SIGHT[kind])
+
+
 var _windup := 0.5
+## The blow on its way goes through a shield; roll, or meet it just in time.
+var crushing := false
 ## Caught the last blow on the shield.
 var just_blocked := false
 
 
 func _start_swing(windup: float) -> void:
 	_windup = windup
+	crushing = kind == "brute"
+	if crushing:
+		_mark.text = "!"
+		_mark.modulate = Color(1.0, 0.45, 0.12)
+		Sound.play_at("grunt", global_position, -7.0)
 	state = State.SWING
 	_clip = 0.0
 	_struck = false
 	rig.cut_t = 0.0
 	rig.cut = ["side", "back"].pick_random() if weapon != "spear" and randf() < 0.45 else ""
+	if crushing:
+		rig.cut = ""
 	if weapon == "spear" or rig.cut != "":
 		rig.play("Sword_Idle")
 	else:
@@ -345,14 +448,16 @@ func _swing(delta: float) -> void:
 		_face(_flat(_target), delta)
 	if not _struck and _clip >= CLIP_HIT:
 		_struck = true
+		if crushing:
+			_mark.text = ""
 		Sound.play_at("swing0", global_position, -6.0)
 		if is_instance_valid(_target) and _target.is_alive() and _flat(_target).length() < reach and _flat(_target).normalized().dot(-global_basis.z) > 0.4:
-			_target.hit(power, self)
+			_target.hit(power * (1.75 if crushing else 1.0), self)
 	if _clip >= 1.1:
 		rig.cut = ""
 		state = State.CHASE
 		_lunge = false
-		_cool = randf_range(0.3, 0.9) if furious else randf_range(0.7, 1.7)
+		_cool = randf_range(0.3, 0.9) if furious else randf_range(1.5, 2.3) if kind == "brute" else randf_range(0.7, 1.7)
 
 
 func _crowded() -> bool:
@@ -380,16 +485,18 @@ func hit(amount: float, from: Node3D) -> void:
 		Sound.play_at("block", global_position, -6.0)
 		return
 	var by_hero := not from is Fighter
-	just_blocked = by_hero and state == State.CHASE and not broken and randf() < defence
+	just_blocked = by_hero and state == State.CHASE and not broken and randf() < maxf(defence, 0.9 if kind == "wall" else 0.0) and not (kind == "wall" and (from.get("strike") == "low" or _flat(from).normalized().dot(-global_basis.z) < 0.25))
 	if just_blocked and from.get("crushing"):
 		# No shield holds against that.
 		Sound.play_at("block", global_position, 1.0)
+		_sparks(from)
 		_hurt(amount * 0.45, from, by_hero)
 		if is_alive():
 			reel(1.1)
 		return
 	if just_blocked:
 		Sound.play_at("block", global_position, -3.0)
+		_sparks(from)
 		_lunge = false
 		_start_swing(0.85)
 		return
@@ -397,18 +504,20 @@ func hit(amount: float, from: Node3D) -> void:
 
 
 func _hurt(amount: float, from: Node3D, by_hero: bool) -> void:
+	amount *= {"brute": 0.66, "archer": 1.3}.get(kind, 1.0)
 	if broken and by_hero:
 		amount = 60.0 if champion != "" else 999.0
 	elif champion != "" and not by_hero:
 		amount *= 0.3
 	health -= amount * (1.6 if state == State.POST else 1.0)
 	Sound.play_at("hit%d" % (randi() % 2), global_position, -1.0)
-	_burst()
+	_burst(from, amount)
 	if yields:
 		health = maxf(health, 1.0)
 	broken = false
 	_mark.text = ""
-	var push := _flat(from).normalized() * -2.8
+	# Nobody stays where a blow found them; the harder it was, the further back.
+	var push := _flat(from).normalized() * -clampf(1.8 + amount * 0.13, 2.4, 7.0) * (0.35 if kind == "brute" else 1.0)
 	velocity += push
 	rig.jolt(push, 1.0 if amount > 14.0 else 0.6)
 	if health <= 0.0:
@@ -430,6 +539,9 @@ func _hurt(amount: float, from: Node3D, by_hero: bool) -> void:
 		return
 	if by_hero and health < full_health * 0.3:
 		break_guard()
+	elif kind == "brute" and state == State.SWING and amount < 30.0:
+		# A light blow does not stop that axe.
+		pass
 	else:
 		reel(0.42)
 
@@ -439,25 +551,54 @@ func shot(strength: float, height: float, from: Node3D) -> bool:
 	if state == State.DEAD:
 		return false
 	var head := height > 1.45
-	if state != State.POST and weapon != "knife" and not head and randf() < 0.45 and _flat(from).normalized().dot(-global_basis.z) > 0.3:
+	if state != State.POST and not weapon in ["knife", "great", "bow"] and not head and randf() < 0.45 and _flat(from).normalized().dot(-global_basis.z) > 0.3:
 		Sound.play_at("block", global_position, -3.0)
 		return false
 	_hurt((62.0 if head else 32.0) * strength, from, true)
 	return true
 
 
-func _burst() -> void:
-	var p := Structures._particles(Vector3(0, 1.25, 0), 9, 0.4, 0.09, false, [Color(0.75, 0.66, 0.5, 0.9), Color(0.6, 0.45, 0.32, 0.7), Color(0.5, 0.4, 0.3, 0.0)], [1.0, 0.4])
+## Flies away from the blow: dust out of the wool, and a little red.
+func _burst(from: Node3D, amount: float) -> void:
+	var out := -_flat(from).normalized()
+	_spray(Vector3(0, 1.25, 0) - global_basis.inverse() * out * 0.25, 10 if amount < 25.0 else 18, 0.085, false, out + Vector3.UP * 0.5,
+		[Color(0.42, 0.05, 0.03, 0.95), Color(0.40, 0.10, 0.06, 0.75), Color(0.35, 0.22, 0.16, 0.0)], 2.0 + amount * 0.05)
+	_spray(Vector3(0, 1.25, 0), 7, 0.24, false, out + Vector3.UP * 0.3, [Color(0.75, 0.66, 0.5, 0.55), Color(0.65, 0.56, 0.44, 0.35), Color(0.6, 0.5, 0.4, 0.0)], 1.4)
+
+
+## Iron on iron.
+func _sparks(from: Node3D) -> void:
+	var to := _flat(from).normalized()
+	_spray(Vector3(0, 1.25, 0) + global_basis.inverse() * to * 0.5, 14, 0.05, true, to + Vector3.UP * 0.4, [Color(1, 0.9, 0.6, 1.0), Color(1, 0.6, 0.2, 0.9), Color(0.8, 0.2, 0.0, 0.0)], 3.6)
+
+
+func _spray(at: Vector3, amount: int, size: float, bright: bool, along: Vector3, colors: Array, force: float) -> void:
+	var p := Structures._particles(at, amount, 0.38, size, bright, colors, [1.0, 0.4])
 	p.one_shot = true
 	p.preprocess = 0.0
-	p.explosiveness = 0.95
-	p.direction = Vector3.UP
-	p.spread = 70.0
-	p.initial_velocity_min = 1.5
-	p.initial_velocity_max = 3.4
+	p.explosiveness = 0.97
+	p.direction = (global_basis.inverse() * along).normalized()
+	p.spread = 38.0
+	p.initial_velocity_min = force * 0.5
+	p.initial_velocity_max = force * 1.3
 	p.gravity = Vector3(0, -9, 0)
+	p.emitting = true
 	add_child(p)
 	get_tree().create_timer(1.0).timeout.connect(p.queue_free)
+
+
+## The last blow carries the body a step along.
+func _slide(delta: float) -> void:
+	if velocity.length() < 0.15:
+		return
+	velocity = (velocity * Vector3(1, 0, 1)).move_toward(Vector3.ZERO, delta * 11.0)
+	var from := _footing()
+	global_position += velocity * delta
+	global_position.y += _footing() - from
+
+
+func _footing() -> float:
+	return get_node("../../Terrain").get_height(global_position.x, global_position.z)
 
 
 func _die() -> void:

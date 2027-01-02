@@ -18,6 +18,11 @@ var _buttons := {}
 ## Where each finger was last seen. The web build of Godot 4.3 mixes fingers up
 ## in `drag.relative`, which threw the camera around while walking.
 var _last := {}
+## The stick pushed well past its rim runs; no button needed for that.
+const RUN_FROM := 1.45
+const RUN_TO := 1.15
+var _running := false
+var _seen := ""
 
 
 func _ready() -> void:
@@ -43,7 +48,25 @@ func set_playing(on: bool) -> void:
 	_release()
 
 
+## Buttons come and go with what can be done; drawn again only then.
+func _process(_delta: float) -> void:
+	if not _on:
+		return
+	var now := str(_spots().keys(), _running)
+	if now != _seen:
+		_seen = now
+		_canvas.queue_redraw()
+
+
+func _run(on: bool) -> void:
+	if on == _running:
+		return
+	_running = on
+	_press("sprint", on)
+
+
 func _release() -> void:
+	_run(false)
 	_move_id = -1
 	_look_id = -1
 	_last.clear()
@@ -54,37 +77,42 @@ func _release() -> void:
 	get_tree().call_group("player", "touch_move", Vector2.ZERO)
 
 
+## Only what makes sense right now: three or four buttons in a fight.
 func _spots() -> Dictionary:
 	var s := _canvas.size
-	var armed: bool = get_tree().get_first_node_in_group("player").get("armed") == true
-	var rides: bool = get_tree().get_first_node_in_group("player").get("mount") != null
-	var spots := {"interact": [s - Vector2(112, 128), 58.0, "Kullan"], "jump": [s - Vector2(238, 84), 42.0, "Zıpla"], "sprint": [s - Vector2(94, 252), 42.0, "Koş"], "pause": [Vector2(s.x * 0.5, 40), 26.0, "II"], "book": [Vector2(s.x * 0.5 + 72, 40), 26.0, "Saga"]}
-	if not armed:
-		spots["crouch"] = [s - Vector2(352, 84), 36.0, "Eğil"]
-	if armed:
-		spots.erase("book")
-		spots["jump"][2] = "Zıpla" if rides else "Yuvarlan"
-		spots["attack"] = [s - Vector2(112, 128), 58.0, "Vur"]
-		spots["interact"] = [s - Vector2(262, 190), 42.0, "Kullan"]
-		spots["guard"] = [s - Vector2(206, 296), 42.0, "Korun"]
-		spots["crouch"] = [s - Vector2(352, 84), 36.0, "Eğil"]
-		if Hero.bow:
-			spots["bow"] = [s - Vector2(340, 268), 42.0, "Yay"]
-	elif Hero.bow:
-		spots["guard"] = [s - Vector2(238, 200), 48.0, "Yay"]
-		spots["crouch"] = [s - Vector2(352, 84), 36.0, "Eğil"]
+	var hero := get_tree().get_first_node_in_group("player")
 	var map := get_tree().get_first_node_in_group("minimap")
-	if map and map.is_visible_in_tree():
-		if map.big:
-			return {"map": [s * 0.5, 9999.0, ""]}
-	if rides:
-		spots.erase("crouch")
-	if get_tree().get_first_node_in_group("player").get("boat") != null:
-		for a: String in ["crouch", "jump", "guard", "bow", "falcon"]:
-			spots.erase(a)
-		spots["sprint"][2] = "Asıl"
-	if not armed and Hero.has("falcon_out"):
-		spots["falcon"] = [s - Vector2(346, 196), 38.0, "Şahin"]
+	if map and map.is_visible_in_tree() and map.big:
+		return {"map": [s * 0.5, 9999.0, ""]}
+	var spots := {"pause": [Vector2(s.x * 0.5, 40), 26.0, "II"]}
+	# At the steering oar there is nothing to press.
+	if hero and hero.get("armed") != null:
+		var armed: bool = hero.armed
+		var rides: bool = hero.mount != null
+		var usable: bool = Interactable.hud(self).can_use() or _buttons.values().has("interact")
+		if hero.boat != null:
+			spots["sprint"] = [s - Vector2(238, 84), 46.0, "Asıl"]
+			if usable:
+				spots["interact"] = [s - Vector2(112, 128), 58.0, "Kullan"]
+		elif armed:
+			spots["attack"] = [s - Vector2(112, 128), 62.0, "Vur"]
+			spots["guard"] = [s - Vector2(118, 272), 50.0, "Korun"]
+			spots["jump"] = [s - Vector2(258, 92), 50.0, "Zıpla" if rides else "Yuvarlan"]
+			if Hero.bow:
+				spots["bow"] = [s - Vector2(262, 226), 42.0, "Yay"]
+			if usable:
+				spots["interact"] = [s - Vector2(376, 128), 42.0, "Kullan"]
+		else:
+			spots["book"] = [Vector2(s.x * 0.5 + 72, 40), 26.0, "Saga"]
+			if usable:
+				spots["interact"] = [s - Vector2(112, 128), 62.0, "Kullan"]
+			spots["jump"] = [s - Vector2(252, 84), 44.0, "Zıpla"]
+			if not rides:
+				spots["crouch"] = [s - Vector2(372, 84), 38.0, "Kalk" if hero.sneaking else "Eğil"]
+			if Hero.bow:
+				spots["guard"] = [s - Vector2(118, 272), 48.0, "Yay"]
+			if Hero.has("falcon_out"):
+				spots["falcon"] = [s - Vector2(252, 212), 40.0, "Şahin"]
 	for a: String in spots:
 		var corner := s if spots[a][0].y > 60.0 else Vector2(s.x * 0.5, 0)
 		spots[a][0] = corner + (spots[a][0] - corner) * K
@@ -119,6 +147,7 @@ func _input(event: InputEvent) -> void:
 			if touch.index == _move_id:
 				_move_id = -1
 				_stick = Vector2.ZERO
+				_run(false)
 				get_tree().call_group("player", "touch_move", _stick)
 			if touch.index == _look_id:
 				_look_id = -1
@@ -127,6 +156,10 @@ func _input(event: InputEvent) -> void:
 		var moved: Vector2 = drag.position - _last.get(drag.index, drag.position)
 		_last[drag.index] = drag.position
 		if drag.index == _move_id:
+			var far := (drag.position - _origin).length() / R
+			var hero := get_tree().get_first_node_in_group("player")
+			if hero and hero.get("boat") == null:
+				_run(far > (RUN_TO if _running else RUN_FROM))
 			_stick = ((drag.position - _origin) / R).limit_length(1.0)
 			get_tree().call_group("player", "touch_move", _stick if _stick.length() > 0.15 else Vector2.ZERO)
 		elif drag.index == _look_id or _buttons.get(drag.index, "") in ["guard", "bow"]:
@@ -145,7 +178,9 @@ func _press(action: String, down: bool) -> void:
 func _draw_controls() -> void:
 	var c := _origin if _move_id >= 0 else Vector2(122, _canvas.size.y - 122)
 	_button(c, R, "", Color(0, 0, 0, 0.28), 0.5)
-	_button(c + _stick * R, 30.0, "", Color(UI.TEXT, 0.55), 0.0)
+	if _running:
+		_button(c, R * RUN_FROM, "", Color(UI.GOLD, 0.10), 0.7)
+	_button(c + _stick * R * (RUN_FROM if _running else 1.0), 30.0, "", Color(UI.GOLD, 0.7) if _running else Color(UI.TEXT, 0.55), 0.0)
 	var spots := _spots()
 	for a: String in spots:
 		if a == "map":
@@ -157,13 +192,13 @@ func _draw_controls() -> void:
 ## Every button is one picture, made the first time it is needed.
 func _button(at: Vector2, r: float, word: String, fill: Color, rim: float) -> void:
 	# Room for a word that is wider than its button.
-	var half := Vector2(maxf(r, 48.0) if word != "" else r, r) + Vector2(3, 3)
+	var half := Vector2(maxf(r, 54.0) if word != "" else r, r) + Vector2(3, 3)
 	var pic := Stamp.of(self, "button%s%.1f%s" % [word, r, fill], half * 2.0, func(sheet: Control) -> void:
 		sheet.draw_circle(half, r, fill)
 		if rim > 0.0:
 			sheet.draw_arc(half, r, 0, TAU, 48, Color(UI.GOLD, rim), 2.0, true)
 		if word != "":
 			var font: Font = load("res://assets/fonts/AlegreyaSans-Bold.ttf")
-			var w := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-			sheet.draw_string(font, half + Vector2(-w * 0.5, 7), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, UI.TEXT))
+			var w := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+			sheet.draw_string(font, half + Vector2(-w * 0.5, 7), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UI.TEXT))
 	_canvas.draw_texture_rect(pic, Rect2(at - half, half * 2.0), false)

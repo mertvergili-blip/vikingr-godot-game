@@ -9,8 +9,8 @@ const TREES := {
 		"start": {"t": "{name}. Babanın yürüyüşü var sende. Uyandığında evin soğuktu, biliyorum. Ateşi yakacak kimse kalmayınca ev de ölür.", "c": [
 			["Ateşi ben yakarım.", "duty", {"honor": 1}], ["Babam bana ne bıraktı?", "left", {}], ["Ne istiyorsun, Halvard?", "blunt", {"might": 1}]]},
 		"left": {"t": "Bir balta. Bir çatı. Bir de bana verdiği söz: 'Oğlum da kızım da olsa, köye sırtını dönmez.' Sözü tutmak sana kaldı.", "c": [["Tutarım.", "duty", {"honor": 1}], ["Söz karın doyurmaz.", "blunt", {"cunning": 1}]]},
-		"duty": {"t": "İyi. O zaman konuşmayı bırakıp işe başlayalım. Kış kapıda, ambar boş. 20 odun getir. Ormanda ağaç çok.", "c": [["Gidiyorum.", "", {"saga": "Halvard'ın karşısına çıktım ve babamın sözünü üstlendim.", "flag": "met_halvard"}]]},
-		"blunt": {"t": "Dişlerin var demek. Güzel. Steinar'ın da var. Aranızdaki farkı görmek isterim. 20 odun getir, sonra konuşuruz.", "c": [["Görürsün.", "", {"saga": "Halvard'la ilk kez konuştum. Sözlerimi yumuşatmadım.", "flag": "met_halvard"}]]},
+		"duty": {"t": "İyi. O zaman konuşmayı bırakıp işe başlayalım. Kış kapıda, ambar boş. 10 odun getir. Ormanda ağaç çok.", "c": [["Gidiyorum.", "", {"saga": "Halvard'ın karşısına çıktım ve babamın sözünü üstlendim.", "flag": "met_halvard"}]]},
+		"blunt": {"t": "Dişlerin var demek. Güzel. Steinar'ın da var. Aranızdaki farkı görmek isterim. 10 odun getir, sonra konuşuruz.", "c": [["Görürsün.", "", {"saga": "Halvard'la ilk kez konuştum. Sözlerimi yumuşatmadım.", "flag": "met_halvard"}]]},
 	},
 	"bjorn_meet": {
 		"start": {"t": "Elinde babanın baltası. Onu ben dövdüm, {name}. Ağzı körelmiş. Babanınki hiç körelmezdi.", "c": [

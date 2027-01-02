@@ -409,7 +409,7 @@ func _muster() -> void:
 		f.power = 6.5
 		_foes.append(f)
 	for i in HIRED:
-		var f := _fighter("Paralı asker", "saxon", _spot(xs[_foes.size()], -7.2), MEN[i], ["axe", "spear", "sword", "axe"][i])
+		var f := _fighter("Paralı asker", "saxon", _spot(xs[_foes.size()], -7.2), MEN[i], ["axe", "wall", "bow", "great"][i])
 		f.health = 62.0
 		f.full_health = 62.0
 		f.defence = 0.3

@@ -99,9 +99,13 @@ var _charge := 0.0
 var _heavy := false
 var _ran := 9.0
 var _rolled := 9.0
+## Carried towards the foe while the arm is up.
+var _step := Vector3.ZERO
 var _rolling := 0.0
 var _roll_dir := Vector3.ZERO
 var _guarding := 0.0
+## Blows met with the shield so far, for those who teach it.
+var blocked := 0
 var _reel := 0.0
 var _fallen := false
 var _shake := 0.0
@@ -1452,6 +1456,10 @@ func _start_swing() -> void:
 		Sound.play("jump", -6.0)
 	if foe and not mount:
 		face(foe.global_position)
+		var short := _gap(foe) - 1.45
+		if strike != "leap" and short > 0.1 and is_on_floor():
+			# One step into the blow, so it does not fall just short.
+			_step = -rig.global_basis.z.normalized() * minf(short / 0.24, 5.5)
 		# Close in on a beast that is down: that is work for the knife.
 		if foe is Predator and foe.broken and rig.cut == "":
 			_axe.visible = false
@@ -1491,6 +1499,7 @@ func _land_blow() -> void:
 	var blow: Array = BLOWS[strike]
 	var power: float = (Forge.strength() + Hero.might * 1.5) * Perks.damage() * blow[0] * (2.2 if _heavy else 1.0)
 	crushing = _heavy
+	_step = Vector3.ZERO
 	struck_out.emit(strike, _heavy)
 	var mark: Node3D = null
 	if mount:
@@ -1508,7 +1517,8 @@ func _land_blow() -> void:
 			if final:
 				_slow(0.55, 0.25)
 			else:
-				_slow(0.13 if _heavy else 0.07, 0.06)
+				# Third blow of a chain and the held one bite longest.
+				_slow(0.15 if _heavy else 0.12 if strike == "side" else 0.085, 0.05)
 
 
 ## Holds the world for a moment so a blow has weight.
@@ -1538,13 +1548,30 @@ func hit(amount: float, from: Node3D) -> void:
 		return
 	var to := (from.global_position - global_position) * Vector3(1, 0, 1)
 	if _guarding > 0.0 and (mount or to.normalized().dot(-rig.global_basis.z.normalized()) > 0.1):
+		var arrow: bool = from is Fighter and from.weapon == "bow"
+		blocked += 1
 		if _guarding < PARRY:
 			Sound.play_any("clang", 2, -5.0)
-			from.break_guard()
+			_glint(to)
+			if not arrow:
+				from.break_guard()
 			_slow(0.12, 0.08)
 			shake(0.6)
 			return
 		Sound.play("block" if _shield else "clang0", -5.0)
+		_glint(to)
+		velocity -= to.normalized() * clampf(amount * 0.16, 1.0, 4.5)
+		if from.get("crushing") and not mount:
+			# A great axe goes through wood: half the blow, and off balance.
+			_reel = 0.45
+			_guarding = 0.0
+			rig.replay("Hit_Chest")
+			rig.jolt(-to, 1.2)
+			shake(1.0)
+			stamina = maxf(stamina - 0.4, 0.0)
+			Interactable.hud(self).toast(Fighter.FIRST_SIGHT["brute"])
+			Hero.take_damage(amount * 0.5 * (0.7 if Hero.favour("thor") else 1.0))
+			return
 		stamina = maxf(stamina - ((0.09 if Forge.rimmed() else 0.16) if _shield else 0.28), 0.0)
 		amount *= (0.04 if Forge.rimmed() else 0.12) if _shield else 0.5
 		shake(0.4)
@@ -1563,6 +1590,7 @@ func hit(amount: float, from: Node3D) -> void:
 		_reel = 0.35
 		_swing = -1.0
 		_cancel_work()
+		velocity -= to.normalized() * clampf(1.5 + amount * 0.12, 2.0, 5.0)
 		rig.replay("Hit_Chest")
 		rig.jolt(-to, 1.1)
 		Sound.play_any("hit", 2, -3.0)
@@ -1585,6 +1613,23 @@ func _fall() -> void:
 		_slow(0.9, 0.35)
 	else:
 		beaten = true
+
+
+## Sparks off the shield, towards whoever struck it.
+func _glint(to: Vector3) -> void:
+	var way := to.normalized()
+	var p := Structures._particles(Vector3.UP * 1.25 + way * 0.45, 12, 0.34, 0.05, true, [Color(1, 0.9, 0.6, 1.0), Color(1, 0.6, 0.2, 0.9), Color(0.8, 0.2, 0.0, 0.0)], [1.0, 0.4])
+	p.one_shot = true
+	p.preprocess = 0.0
+	p.explosiveness = 0.97
+	p.direction = way + Vector3.UP * 0.5
+	p.spread = 55.0
+	p.initial_velocity_min = 1.8
+	p.initial_velocity_max = 4.2
+	p.gravity = Vector3(0, -9, 0)
+	p.emitting = true
+	add_child(p)
+	get_tree().create_timer(1.0).timeout.connect(p.queue_free)
 
 
 ## On the ground: hammer the key to get up once more.
@@ -1778,6 +1823,11 @@ func _physics_process(delta: float) -> void:
 		if strike == "leap" and not is_on_floor():
 			dir = Vector3(velocity.x, 0, velocity.z).normalized()
 			speed = Vector2(velocity.x, velocity.z).length()
+		elif _step != Vector3.ZERO and _swing < SWING_HIT:
+			dir = _step.normalized()
+			speed = _step.length()
+	else:
+		_step = Vector3.ZERO
 	if _reel > 0.0:
 		speed = 0.0
 	if _rolling > 0.12:
@@ -1824,7 +1874,7 @@ func _physics_process(delta: float) -> void:
 		global_position.y = ground + 0.3
 		velocity.y = 0.0
 
-	var foe := _nearest_foe(6.0) if _guarding > 0.0 else null
+	var foe := _nearest_foe(13.0) if _guarding > 0.0 else null
 	if foe:
 		face(foe.global_position)
 	elif _aim > 0.3:

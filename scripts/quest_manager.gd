@@ -10,17 +10,17 @@ var current_index := 0
 var raid_completed := false
 
 var quests: Array[Dictionary] = [
-	{"title": "Kış Odunu", "needs": {"wood": 20}, "fame": 15,
-		"ask": "Kış kapıda ve ambar boş. Bana 20 odun getir. Ormanda ağaç çok, baltan da yanında.",
+	{"title": "Kış Odunu", "needs": {"wood": 10}, "store": {"wood": 20}, "fame": 15,
+		"ask": "Kış kapıda ve ambar boş. Bana 10 odun getir. Ormanda ağaç çok, baltan da yanında.",
 		"thanks": "İyi odun bu. Ocaklar sönmeyecek."},
-	{"title": "Ekmek ve Bira", "needs": {"wheat": 15}, "fame": 15,
-		"ask": "Şimdi 15 buğday lazım. Doğudaki tarlaları ek, başaklar sararınca biç.",
+	{"title": "Ekmek ve Bira", "needs": {"wheat": 8}, "store": {"wheat": 15}, "fame": 15,
+		"ask": "Şimdi 8 buğday lazım. Doğudaki tarlaları ek, başaklar sararınca biç.",
 		"thanks": "Köy bu kış aç kalmayacak."},
-	{"title": "Denizin Payı", "needs": {"fish": 10}, "fame": 15,
-		"ask": "İskeleye in, 10 balık tut. Şamandıra batınca çek, yoksa kaçırırsın.",
+	{"title": "Denizin Payı", "needs": {"fish": 4}, "store": {"fish": 10}, "fame": 15,
+		"ask": "İskeleye in, 4 balık tut. Şamandıra batınca çek, yoksa kaçırırsın.",
 		"thanks": "Deniz seni sevmiş."},
-	{"title": "Uzun Gemi", "needs": {"wood": 40, "wheat": 15}, "fame": 15,
-		"ask": "Gemiyi sefere hazırlayacağız. 40 odun ve yol azığı için 15 buğday getir.",
+	{"title": "Uzun Gemi", "needs": {"wood": 15, "wheat": 8}, "fame": 15,
+		"ask": "Gemiyi sefere hazırlayacağız. 15 odun ve yol azığı için 8 buğday getir.",
 		"thanks": "Gemi hazır. Adını sen koyarsın."},
 	{"title": "Batıya Sefer", "needs": {}, "manual": true, "fame": 20,
 		"ask": "Batıda taştan evler ve altın dolu sandıklar var. Gemi iskelede, mürettebat hazır. Karnını doyur, kalkanını al ve yelken aç.",
@@ -59,9 +59,10 @@ func turn_in() -> void:
 	var q := current_quest()
 	for res: String in q["needs"]:
 		Inventory.add(res, -q["needs"][res])
-	# The fourth task fits out the ship; the first three fill the store.
-	if current_index < 3:
-		Folk.quest_goods(q["needs"])
+	# The fourth task fits out the ship; the first three fill the store, where
+	# the neighbours lay down their share beside the hero's.
+	if q.has("store"):
+		Folk.quest_goods(q["store"])
 	current_index += 1
 	Fame.add_player_fame(q["fame"])
 	quest_advanced.emit(current_index)

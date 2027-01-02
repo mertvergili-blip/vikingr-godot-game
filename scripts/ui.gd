@@ -35,6 +35,9 @@ static func panel(alpha := 0.72, pad := 12, border := true) -> StyleBoxFlat:
 static func label(text: String, size := 18, color := TEXT, title := false) -> Label:
 	var l := Label.new()
 	l.text = text
+	if size < 26 and touch():
+		# Nothing smaller than a phone's own small print.
+		size = roundi(lerpf(21.0, 26.0, clampf((size - 17) / 9.0, 0.0, 1.0)))
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
@@ -144,7 +147,7 @@ static func button(text: String, primary := false) -> Button:
 static func small_button(text: String, width := 104.0) -> Button:
 	var b := button(text)
 	b.custom_minimum_size = Vector2(width, 46 if touch() else 36)
-	b.add_theme_font_size_override("font_size", 17 if touch() else 15)
+	b.add_theme_font_size_override("font_size", 20 if touch() else 15)
 	b.focus_mode = Control.FOCUS_NONE
 	return b
 

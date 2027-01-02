@@ -342,7 +342,7 @@ func _man(i: int, ship: int, slot: int) -> Fighter:
 		f = _rouse("Steinar", "saxon", Vector3.ZERO)
 		f.power = 8.0
 	else:
-		f = _fighter("Karayelkenli", "saxon", Vector3.ZERO, MEN[i % MEN.size()], ["axe", "spear", "sword"][i % 3])
+		f = _fighter("Karayelkenli", "saxon", Vector3.ZERO, MEN[i % MEN.size()], ["axe", "spear", "wall", "sword", "great", "axe", "bow", "spear", "sword"][i % 9])
 		f.power = 9.0
 	f.health = 82.0
 	f.full_health = 82.0

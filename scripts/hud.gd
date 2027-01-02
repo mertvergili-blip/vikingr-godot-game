@@ -49,7 +49,7 @@ var _whisper: Still
 var _sides: Array[Still] = []
 var _last_title := ""
 ## Lines on the left; the book holds the rest.
-const LISTED := 3
+var LISTED := 2 if UI.touch() else 3
 var _last_fame := 0
 var _panel := ServicePanel.new()
 var _talk := Conversation.new()
@@ -323,6 +323,7 @@ func _process(delta: float) -> void:
 		_update_marker(_sides[i], others[i] if i < others.size() else [], player)
 	_update_barks(delta)
 	_next_toast()
+	_share_the_middle(delta)
 	_pain = move_toward(_pain, 0.0, delta * 0.9)
 	var weak := clampf((35.0 - Hero.health) / 35.0, 0.0, 1.0) * (0.45 + 0.15 * sin(Time.get_ticks_msec() * 0.005))
 	_hurt.modulate.a = maxf(_pain * 0.8, weak) if _root.visible else 0.0
@@ -424,11 +425,23 @@ func _update_barks(delta: float) -> void:
 		b[1].visible = cam != null and not cam.is_position_behind(at) and cam.global_position.distance_to(at) < 26.0
 		if b[1].visible:
 			b[1].position = cam.unproject_position(at) - Vector2(b[1].size.x * 0.5, b[1].size.y)
+			# A speaker at the edge is still heard in full.
+			var room: float = size_of_screen() - b[1].size.x - 12.0
+			b[1].position.x = clampf(b[1].position.x, minf(12.0, room), room)
 			b[1].modulate.a = minf(b[2], 1.0)
+
+
+func size_of_screen() -> float:
+	return get_viewport().get_visible_rect().size.x
 
 
 ## Large words across the screen: a place, a turning point.
 func banner(title: String, sub: String) -> void:
+	if _middle_taken():
+		_waiting = [title, sub]
+		return
+	_shown_banner = [title, sub]
+	_banner_age = 0.0
 	if is_instance_valid(_banner):
 		_banner.queue_free()
 	_banner = VBoxContainer.new()
@@ -453,6 +466,49 @@ func banner(title: String, sub: String) -> void:
 	tw.tween_property(_banner, "modulate:a", 0.0, 1.0)
 	tw.tween_callback(func() -> void: _rumors.modulate.a = 1.0)
 	tw.tween_callback(_banner.queue_free)
+
+
+var _waiting: Array = []
+var _shown_banner: Array = []
+var _banner_age := 0.0
+
+
+## A bar that takes a steady hand owns the middle of the screen.
+func _middle_taken() -> bool:
+	return is_instance_valid(_hold) or is_instance_valid(_struggle)
+
+
+## Large words give way to such a bar and come back when it is gone.
+func _share_the_middle(delta: float) -> void:
+	_banner_age += delta
+	if _middle_taken():
+		if is_instance_valid(_banner):
+			if _banner_age < 2.2:
+				_waiting = _shown_banner
+			_banner.queue_free()
+			_banner = null
+			_rumors.modulate.a = 1.0
+	elif not _waiting.is_empty():
+		var words := _waiting
+		_waiting = []
+		banner(words[0], words[1])
+	# News moves down when a name or a tally stands at the top.
+	_toasts.position.y = 112.0 if is_instance_valid(_champion) or is_instance_valid(_count) else 78.0
+	# Older news stands in the way of large words; it has been read by then.
+	var clear := _middle_taken() or is_instance_valid(_banner)
+	_toasts.visible = not clear
+	if _middle_taken():
+		_rumors.modulate.a = 0.0
+	elif not clear:
+		_rumors.modulate.a = 1.0
+	if clear:
+		for m: Still in [_marker, _whisper] + _sides:
+			m.visible = false
+
+
+## Something is at hand that the use button would do.
+func can_use() -> bool:
+	return _prompt.visible and _prompt_key.visible
 
 
 func close_panel() -> void:
@@ -626,7 +682,8 @@ func set_hold(value: float, title := "", sub := "") -> void:
 	if not is_instance_valid(_hold):
 		_hold = _center_bar(title, sub, 190)
 	(_hold.get_child(0) as Label).text = title
-	(_hold.get_child(2) as Label).text = sub
+	if _hold.get_child_count() > 2:
+		(_hold.get_child(2) as Label).text = sub
 	(_hold.get_node("Bar") as ProgressBar).value = value
 
 
@@ -670,6 +727,10 @@ func caption(who: String, text: String, time: float) -> void:
 	_caption.offset_left = 220
 	_caption.offset_right = -220
 	_caption.offset_top = -130
+	if not solemn:
+		# Spoken while the hands are busy: clear of the prompt and the buttons.
+		_caption.offset_top = -240
+		_caption.offset_bottom = -160
 	_caption.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var tw := _caption.create_tween()
 	tw.tween_interval(time)

@@ -171,7 +171,12 @@ func _guard(at: Vector2, patrol: Array[Vector2], yaw := 0.0) -> Fighter:
 	g.sight_scale = 0.55 if _night else 1.0
 	g.outfit = {"tunic": Color(0.44, 0.36, 0.18), "trim": Color(0.30, 0.10, 0.08), "hair": Color(0.45, 0.33, 0.18), "beard": 0.0, "helmet": true, "armor": 1, "trousers": Color(0.30, 0.28, 0.26)}
 	_armed += 1
-	g.weapon = "spear" if _armed % 2 == 0 and not chief else "sword"
+	# Each corner of the minster is held by another sort.
+	g.weapon = ["sword", "wall", "bow", "spear", "great"][(_armed - 1) % 5] if not chief else "sword"
+	if g.weapon == "bow":
+		g.outfit.merge({"helmet": false, "hood": true, "armor": 0, "tunic": Color(0.24, 0.30, 0.18)}, true)
+	elif g.weapon == "great":
+		g.outfit.merge({"helmet": false, "beard": 1.3, "fur": true, "tunic": Color(0.34, 0.16, 0.12)}, true)
 	if chief:
 		g.outfit = {"tunic": Color(0.13, 0.12, 0.16), "trim": Color(0.66, 0.50, 0.20), "hair": Color(0.5, 0.48, 0.44), "beard": 1.2, "helmet": true, "fur": true, "armor": 2, "leather": Color(0.20, 0.17, 0.17), "trousers": Color(0.16, 0.14, 0.14)}
 		g.build = Vector3(1.14, 1.1, 1.14)
