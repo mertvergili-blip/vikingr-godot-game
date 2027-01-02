@@ -10,6 +10,8 @@ var sneaking := false
 var _yaw := 0.0
 var _pitch := -0.12
 var _touch := 0.0
+## True while the sheet is in hand; the word on the phone button hangs on it.
+var hauling := false
 var _shake := 0.0
 var rig := CharacterRig.new()
 var pivot := Node3D.new()
@@ -75,6 +77,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	hauling = enabled and Input.is_action_pressed("interact")
 	pivot.rotation = Vector3(_pitch, _yaw, 0)
 	_shake = move_toward(_shake, 0.0, delta * 1.8)
 	camera.h_offset = randf_range(-1, 1) * _shake * 0.1

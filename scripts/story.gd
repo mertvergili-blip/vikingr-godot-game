@@ -239,6 +239,14 @@ func _as_king(text: String) -> String:
 
 func meets(needs: Dictionary) -> bool:
 	for res: String in needs:
+		if res == "might":
+			if Hero.might < needs[res]:
+				return false
+			continue
+		if res == "timber":
+			if int(Journey.plan.get("wood", 0)) < needs[res]:
+				return false
+			continue
 		if Inventory.get_amount(res) < needs[res]:
 			return false
 	return true
@@ -282,6 +290,7 @@ func apply(e: Dictionary) -> void:
 			"plot": Uprising.settle(v)
 			"king": Kingdom.settle(v)
 			"kin": Kin.settle(v)
+			"raid": get_tree().call_group("raid", "settle", v)
 			"foe": LongFoe.settle(v)
 			"years": get_tree().call_group.call_deferred("life", "pass_years", v)
 			"council": get_tree().call_group.call_deferred("council", "convene")

@@ -90,6 +90,10 @@ func _due() -> float:
 	return smoothstep(start, start + 0.02, t) * (1.0 - smoothstep(start + 0.16, start + 0.19, t))
 
 
+## A standing fog, as on the eastern coast.
+var mist := 0.0
+
+
 func _process(delta: float) -> void:
 	rain = move_toward(rain, _due(), delta * 0.25)
 	var cam := get_viewport().get_camera_3d()
@@ -102,7 +106,7 @@ func _process(delta: float) -> void:
 	if cam:
 		_flakes.global_position = cam.global_position + Vector3.UP * 5.0 - cam.global_basis.z * 5.0
 		_drops.global_position = cam.global_position + Vector3.UP * 7.0 - cam.global_basis.z * 5.0
-	_env.fog_density = lerpf(0.0038, 0.011, rain) if outside else 0.0
+	_env.fog_density = lerpf(0.0038, 0.011, rain) + mist if outside else 0.0
 	# Ground takes a while to soak and longer to dry.
 	_wet = move_toward(_wet, 0.0 if frozen else rain, delta * (0.12 if rain > _wet else 0.02))
 	RenderingServer.global_shader_parameter_set("wetness", _wet)

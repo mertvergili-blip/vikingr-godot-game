@@ -85,7 +85,6 @@ func _spots() -> Dictionary:
 	if map and map.is_visible_in_tree() and map.big:
 		return {"map": [s * 0.5, 9999.0, ""]}
 	var spots := {"pause": [Vector2(s.x * 0.5, 40), 26.0, "II"]}
-	# At the steering oar there is nothing to press.
 	if hero and hero.get("armed") != null:
 		var armed: bool = hero.armed
 		var rides: bool = hero.mount != null
@@ -113,6 +112,8 @@ func _spots() -> Dictionary:
 				spots["guard"] = [s - Vector2(118, 272), 48.0, "Yay"]
 			if Hero.has("falcon_out"):
 				spots["falcon"] = [s - Vector2(252, 212), 40.0, "Şahin"]
+	elif hero and hero.get("hauling") != null and hero.enabled:
+		spots["interact"] = [s - Vector2(112, 128), 62.0, "Çek"]
 	for a: String in spots:
 		var corner := s if spots[a][0].y > 60.0 else Vector2(s.x * 0.5, 0)
 		spots[a][0] = corner + (spots[a][0] - corner) * K

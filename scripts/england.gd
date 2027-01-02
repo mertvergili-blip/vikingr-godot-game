@@ -16,9 +16,10 @@ const CHESTS := [
 	[Vector2(15.5, -25.5), -1.2, 20, 30, "Ambar sandığı"], [Vector2(27.6, 8.4), -0.9, 14, 22, "Köy sandığı"],
 	[Vector2(-15.6, -25.0), 0.9, 12, 18, "Torvald'ın sandığı"],
 ]
-const CREW := [["Ulf", Color(0.30, 0.20, 0.14), Color(0.45, 0.2, 0.08)], ["Ragnhild", Color(0.20, 0.30, 0.22), Color(0.62, 0.42, 0.18)], ["Freydis", Color(0.16, 0.33, 0.33), Color(0.72, 0.48, 0.20)]]
 const CRIES := ["Arkandayım!", "Solundan geliyor!", "Skjaldborg!", "Bırak bana!"]
 
+var chests: Array = CHESTS
+var title := "Manastır"
 var _terrain: Node
 var _hero: Node3D
 var _opened := 0
@@ -35,6 +36,7 @@ var _monk: Node3D
 var _tick := 0.0
 var _champion: Fighter
 var _armed := 0
+var _helped := false
 
 
 func _enter_tree() -> void:
@@ -44,6 +46,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	add_to_group("raid")
 	_terrain = get_node(terrain_path)
 	_hero = get_tree().get_first_node_in_group("player")
 	_build()
@@ -88,6 +91,17 @@ func _build() -> void:
 		_put(Structures.crate(0.8), p, p.x)
 	for p: Vector2 in [Vector2(-2.9, 3.0), Vector2(2.9, 3.0), Vector2(-2.6, -11.2), Vector2(2.6, -11.2), Vector2(12.0, -18.0), Vector2(23.0, 12.0)]:
 		_torch(p)
+	_beach()
+	for i in chests.size():
+		_chest(i)
+	var rope := _point("Çanın ipini kes", _ground(Vector2(-7.6, -12.0)), 0.8, _cut_rope, 1.2, "Interact")
+	rope.available = func() -> bool: return not _rope_cut
+	_people()
+	Sound.loop_at("amb_fire", self, _ground(Vector2(0, 3)) + Vector3.UP * 2, 12.0, -3.0)
+
+
+## The ship, run up on the sand.
+func _beach() -> void:
 	var s: float = _terrain.shore_z(8.0)
 	var ship := Structures.longship()
 	ship.position = Vector3(8.0, -0.05, s + 3.5)
@@ -95,12 +109,6 @@ func _build() -> void:
 	add_child(ship)
 	Structures.keep_dry(ship, _terrain.get_node("Water").material_override)
 	_ship = _point("Gemiye bin", _ground(Vector2(5.2, s - 1.6)), 1.6, _board)
-	for i in CHESTS.size():
-		_chest(i)
-	var rope := _point("Çanın ipini kes", _ground(Vector2(-7.6, -12.0)), 0.8, _cut_rope, 1.2, "Interact")
-	rope.available = func() -> bool: return not _rope_cut
-	_people()
-	Sound.loop_at("amb_fire", self, _ground(Vector2(0, 3)) + Vector3.UP * 2, 12.0, -3.0)
 
 
 func _point(text: String, at: Vector3, radius: float, action: Callable, time := 0.0, clip := "Interact") -> InteractPoint:
@@ -122,9 +130,9 @@ func _torch(p: Vector2) -> void:
 
 
 func _chest(i: int) -> void:
-	var c: Array = CHESTS[i]
+	var c: Array = chests[i]
 	var box := _put(Saxon.chest(), c[0], c[1])
-	if Rect2(-4.2, -30.5, 8.4, 18).has_point(c[0]):
+	if chests == CHESTS and Rect2(-4.2, -30.5, 8.4, 18).has_point(c[0]):
 		box.position.y = _terrain.get_height(0, -21.5) + 0.13
 	var p := _point("%s: aç" % c[4], box.position, 1.0, _open_chest.bind(i, box), 2.0, "Fixing_Kneeling")
 	p.set_meta("open", false)
@@ -142,14 +150,14 @@ func _chest(i: int) -> void:
 
 func _open_chest(i: int, box: Node3D) -> void:
 	(box.get_meta("point") as Node).set_meta("open", true)
-	var c: Array = CHESTS[i]
+	var c: Array = chests[i]
 	var gold := randi_range(c[2], c[3])
 	Journey.add_loot(gold)
 	_opened += 1
 	Sound.play("coin", -4.0)
 	Interactable.hud(self).pop_gain("gold", gold, box.global_position + Vector3.UP)
 	Inventory.add("iron", 2)
-	if i == 4 and not Hero.has("ring_found"):
+	if chests == CHESTS and i == 4 and not Hero.has("ring_found"):
 		Hero.flags["ring_found"] = true
 		Hero.write("Mezarlıktaki sandıkta gümüş bir halka buldum. İçinde çocuk eliyle kazınmış bir çizik var. Torvald'ın.")
 		Interactable.hud(self).banner("Torvald'ın halkası", "Björn'ün kardeşi burada yatıyor")
@@ -200,19 +208,41 @@ func _people() -> void:
 	if not Hero.has("uhtred_fallen"):
 		_champion = chief
 		chief.champion = "Uhtred, Manastırın Kılıcı"
-	for i in CREW.size():
-		if i == 2 and not Perks.allied:
-			continue
-		var c: Array = CREW[i]
-		var woman := i > 0
-		var f := _fighter(c[0], "norse", Vector2(1.0 + i * 1.5, _terrain.shore_z(3.0) - 4.5))
-		f.health = 110.0
-		f.weapon = ["axe", "spear", "sword"][i]
-		f.power = 14.0
+	_crew()
+	_monk = Node3D.new()
+	_monk.set_meta("head", 1.0)
+	_monk.position = Vector3(1.7, _terrain.get_height(0, -21.5) + 0.13, -27.6)
+	_monk.rotation.y = PI
+	add_child(_monk)
+	var rig := CharacterRig.new()
+	_monk.add_child(rig)
+	rig.setup({"tunic": Color(0.20, 0.15, 0.11), "trim": Color(0.16, 0.12, 0.09), "trousers": Color(0.2, 0.15, 0.11), "hair": Color(0.7, 0.68, 0.64), "beard": 0.5, "hood": true})
+	rig.play("Crouch_Idle")
+	var p := _point("Keşişe yaklaş", _monk.position, 0.9, func() -> void: Interactable.hud(self).converse("monk", "Yaşlı keşiş", "Kitapların bekçisi", _monk))
+	p.available = func() -> bool: return not Hero.has("monk_done") and not _fighting_near()
+
+
+## Those who rowed here with the hero.
+func _crew() -> void:
+	var names: Array = Journey.plan["crew"] if not Journey.plan.is_empty() else ["Hakon", "Svala"] + (["Freydis"] if Perks.allied else [])
+	for i in names.size():
+		var who: String = names[i]
+		var c: Dictionary = Raids.CREW.get(who, {})
+		var f := _fighter(Raids.label(who), "norse", Vector2(1.0 + i * 1.5, _terrain.shore_z(3.0) - 4.5))
+		f.set_meta("who", who)
+		f.health = 70.0 if Journey.hungry() else 110.0
+		f.power = 10.0 if Journey.hungry() else 14.0
 		f.speed = 5.2
-		f.shield_color = [Color(0.4, 0.65, 1.0), Color(0.5, 0.75, 0.5), Color(1.5, 1.05, 0.4)][i]
-		f.outfit = {"tunic": c[1], "hair": c[2], "beard": 0.0 if woman else 1.1, "long_hair": woman, "helmet": i == 0, "fur": i == 0, "armor": 2 if i == 0 else 1, "braid": not woman}
-		f.build = Vector3(0.88, 0.95, 0.9) if woman else Vector3(1.05, 1.03, 1.05)
+		f.shield_color = [Color(0.4, 0.65, 1.0), Color(0.5, 0.75, 0.5), Color(1.5, 1.05, 0.4), Color(0.9, 0.5, 0.4)][i % 4]
+		if c.is_empty():
+			# One of the hero's own children, grown.
+			f.outfit = Kin.look(who)
+			f.weapon = "sword"
+			f.build = Vector3.ONE * Folk.growth(Folk.age(who))
+		else:
+			f.outfit = c["look"].duplicate()
+			f.weapon = c["weapon"]
+			f.build = c["build"]
 		f.died.connect(_on_crew_fell)
 		add_child(f)
 	# A king does not sail with his own village alone.
@@ -226,17 +256,18 @@ func _people() -> void:
 		f.outfit = {"tunic": d["tunic"], "trim": d["trim"], "hair": Color(0.42, 0.28, 0.15), "beard": 0.9, "helmet": true, "armor": 1}
 		f.died.connect(_on_crew_fell)
 		add_child(f)
-	_monk = Node3D.new()
-	_monk.set_meta("head", 1.0)
-	_monk.position = Vector3(1.7, _terrain.get_height(0, -21.5) + 0.13, -27.6)
-	_monk.rotation.y = PI
-	add_child(_monk)
-	var rig := CharacterRig.new()
-	_monk.add_child(rig)
-	rig.setup({"tunic": Color(0.20, 0.15, 0.11), "trim": Color(0.16, 0.12, 0.09), "trousers": Color(0.2, 0.15, 0.11), "hair": Color(0.7, 0.68, 0.64), "beard": 0.5, "hood": true})
-	rig.play("Crouch_Idle")
-	var p := _point("Keşişe yaklaş", _monk.position, 0.9, func() -> void: Interactable.hud(self).converse("monk", "Yaşlı keşiş", "Kitapların bekçisi", _monk))
-	p.available = func() -> bool: return not Hero.has("monk_done") and not _fighting_near()
+
+
+## Svala binds the worst of it, once.
+func _help_hero() -> void:
+	if _helped or Hero.health > 45.0 or not "Svala" in Journey.plan.get("crew", []):
+		return
+	for f: Node in get_tree().get_nodes_in_group("norse"):
+		if f is Fighter and f.get_meta("who", "") == "Svala" and f.is_alive() and f.global_position.distance_to(_hero.global_position) < 6.0:
+			_helped = true
+			Hero.health = minf(Hero.health + 40.0, Hero.MAX_HEALTH)
+			Wounds.tend()
+			Interactable.hud(self).bark(f, "Kıpırdama. Bağladım. Devam!", 3.0)
 
 
 func _fighting_near() -> bool:
@@ -326,6 +357,8 @@ func _check_calm() -> void:
 
 
 func _on_crew_fell(who: Fighter) -> void:
+	if who.has_meta("who"):
+		Journey.fallen.append(who.get_meta("who"))
 	Interactable.hud(self).toast("%s yaralandı, gemiye çekiliyor" % who.fighter_name)
 	get_tree().create_timer(3.0).timeout.connect(who.queue_free)
 
@@ -365,6 +398,7 @@ func _process(delta: float) -> void:
 	if _tick <= 0.0:
 		_tick = 0.5
 		_refresh()
+		_help_hero()
 	if is_instance_valid(_champion) and _champion.is_alive() and _champion.state != Fighter.State.POST:
 		Interactable.hud(self).set_champion(_champion.champion, _champion.health / _champion.full_health)
 	if _hero.beaten:
@@ -373,7 +407,7 @@ func _process(delta: float) -> void:
 
 
 func _refresh() -> void:
-	var rows: Array = [["Sandıklar  %d / %d" % [_opened, CHESTS.size()], _opened == CHESTS.size()], ["Ganimet  %d altın" % Journey.loot, Journey.loot > 0]]
+	var rows: Array = [["Sandıklar  %d / %d" % [_opened, chests.size()], _opened == chests.size()], ["Ambar  %d / %d altın" % [Journey.loot, Journey.hold()], Journey.loot > 0]]
 	if _rope_cut:
 		rows.append(["Çan susturuldu", true])
 	elif _riders_in > 0.0:
@@ -383,7 +417,7 @@ func _refresh() -> void:
 	if _opened > 0:
 		rows.append(["Gemiye dön, ya da daha fazlasını al", false])
 	var hud := Interactable.hud(self)
-	hud.set_mission("Manastır", rows)
+	hud.set_mission(title, rows)
 	var best: Node3D = null
 	for c: Node3D in get_tree().get_nodes_in_group("chest"):
 		if not c.get_meta("open") and (best == null or c.global_position.distance_to(_hero.global_position) < best.global_position.distance_to(_hero.global_position)):

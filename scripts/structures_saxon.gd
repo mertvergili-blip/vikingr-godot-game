@@ -196,3 +196,77 @@ static func chest() -> Node3D:
 	root.add_child(lid)
 	Structures._solid(root, Vector3(0.95, 0.8, 0.6), Vector3(0, 0.3, 0))
 	return root
+
+
+## A wall of pointed trunks between two ground points.
+static func palisade(a: Vector3, b: Vector3, height := 3.4) -> Node3D:
+	var root := Node3D.new()
+	var kit := MeshKit.new()
+	var bark := Mats.textured("bark", Color(1.15, 1.0, 0.85))
+	var long := a.distance_to(b)
+	var n := maxi(int(long / 0.44), 1)
+	for i in n:
+		var p := a.lerp(b, (i + 0.5) / n)
+		var h := height + 0.22 * sin(i * 2.3) + 0.12 * sin(i * 5.1)
+		var lean := Vector3(0.05 * sin(i * 1.7), 0, 0.05 * cos(i * 3.1))
+		kit.tube(bark, [p - Vector3.UP * 0.5, p + lean + Vector3.UP * (h - 0.45), p + lean + Vector3.UP * h], [0.235, 0.215, 0.02], 6)
+	for y: float in [1.1, 2.4]:
+		kit.beam(_dark(), a + Vector3.UP * y, b + Vector3.UP * y, 0.56)
+	root.add_child(Mats.instance(kit.commit()))
+	Structures._solid(root, Vector3(0.6, height + 3.0, long), (a + b) * 0.5 + Vector3.UP * height * 0.5, atan2(b.x - a.x, b.z - a.z))
+	return root
+
+
+## Two barred leaves, 4 m wide, standing across X.
+static func gate() -> Node3D:
+	var root := Node3D.new()
+	for s: float in [-1.0, 1.0]:
+		var leaf := Node3D.new()
+		leaf.name = "Left" if s < 0.0 else "Right"
+		leaf.position.x = s * 2.0
+		var kit := MeshKit.new()
+		for i in 5:
+			kit.box(_dark(), Transform3D(Basis(), Vector3(-s * (0.2 + i * 0.4), 1.5, 0)), Vector3(0.38, 3.2, 0.14), 1)
+		for y: float in [0.6, 2.4]:
+			kit.box(Structures._iron(), Transform3D(Basis(), Vector3(-s * 1.0, y, 0.09)), Vector3(1.9, 0.13, 0.04), 0)
+		leaf.add_child(Mats.instance(kit.commit()))
+		root.add_child(leaf)
+	Structures._solid(root, Vector3(4.0, 6.0, 0.5), Vector3(0, 2.0, 0))
+	return root
+
+
+## A cage of stakes, 3 by 3 m, its door towards +Z.
+static func cage() -> Node3D:
+	var root := Node3D.new()
+	var kit := MeshKit.new()
+	for i in 24:
+		var k := i % 6 * 0.5 - 1.5
+		var at: Vector3 = [Vector3(k, 0, -1.5), Vector3(1.5, 0, k), Vector3(-k, 0, 1.5), Vector3(-1.5, 0, -k)][i / 6]
+		kit.tube(Mats.textured("bark"), [at - Vector3.UP * 0.3, at + Vector3.UP * 2.0], [0.05, 0.045], 6)
+	for y: float in [0.5, 2.0]:
+		for q: Array in [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]:
+			kit.beam(_dark(), Vector3(q[0] * 1.5, y, q[1] * 1.5), Vector3(q[2] * 1.5, y, q[3] * 1.5), 0.09)
+	root.add_child(Mats.instance(kit.commit()))
+	Structures._solid(root, Vector3(3.1, 2.4, 3.1), Vector3(0, 1.0, 0))
+	return root
+
+
+## A round house of dry stone under turf, as the windy islands build.
+static func roundhouse(r := 3.0) -> Node3D:
+	var root := Node3D.new()
+	var kit := MeshKit.new()
+	var n := 18
+	for i in n:
+		var a := (i + 0.5) / n * TAU
+		if absf(wrapf(a - PI * 0.5, -PI, PI)) < 0.2:
+			continue
+		for row in 4:
+			var at := Vector3(cos(a) * r, 0.05 + row * 0.45, sin(a) * r)
+			kit.box(_stone(Color(0.88, 0.9, 0.9) * (0.9 + 0.12 * sin(i * 3.7 + row * 2.0))), Transform3D(Basis(Vector3.UP, -a + 0.05 * sin(i * 2.0 + row)), at), Vector3(0.66, 0.48, TAU * r / n + 0.05), 1, 1.0)
+	kit.box(_dark(), Transform3D(Basis(), Vector3(0, 0.8, r - 0.1)), Vector3(1.0, 1.7, 0.1), 0)
+	kit.tube(Mats.textured("turf", Color(1.1, 1.1, 0.95)), [Vector3(0, 1.55, 0), Vector3(0, 2.3, 0), Vector3(0, 3.0, 0), Vector3(0, 3.35, 0)], [r + 0.5, r * 0.72, r * 0.3, 0.05], 20)
+	root.add_child(Mats.instance(kit.commit()))
+	root.add_child(Structures.smoke(Vector3(0, 3.5, 0), 0.5))
+	Structures._solid(root, Vector3(r * 1.9, 3.0, r * 1.5), Vector3(0, 1.3, 0))
+	Structures._solid(root, Vector3(r * 1.5, 3.0, r * 1.9), Vector3(0, 1.3, 0))
+	return root

@@ -18,8 +18,8 @@ const STEPS: Array[String] = ["snow", "stone", "mud", "water"]
 ## These also exist as they sound through a wall or from far off.
 const MUFFLED: Array[String] = ["anvil", "bark0", "bark1", "chop0", "chop1", "chop2", "cheer", "clang0", "clang1", "sheep0", "sheep1", "goat", "crow", "cluck0", "cluck1", "neigh", "howl"]
 const SAID := {"greet": 2, "talk": 4, "angry": 1, "alarm": 1}
-const WOMEN: Array[String] = ["Auður", "Audur", "Freydis", "Groa", "Gro", "Ragnhild", "Sigrid", "Dalla", "Tove", "Inga", "Runa", "Yrsa", "Völva", "Thora", "Astrid", "Helga", "Signy"]
-const CHILDREN: Array[String] = ["Ulf", "Tove", "Leif"]
+const WOMEN: Array[String] = ["Auður", "Audur", "Freydis", "Groa", "Gro", "Ragnhild", "Sigrid", "Dalla", "Tove", "Inga", "Runa", "Yrsa", "Völva", "Thora", "Astrid", "Helga", "Signy", "Svala", "Gormla", "Muirne", "Niamh", "Unn", "Laima"]
+const CHILDREN: Array[String] = ["Ulf", "Tove", "Leif", "Niamh"]
 const OLD: Array[String] = ["Torstein", "Halvard", "Groa"]
 const VOICES := 12
 const SILENT := -60.0

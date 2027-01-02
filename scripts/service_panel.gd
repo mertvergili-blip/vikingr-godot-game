@@ -17,6 +17,7 @@ var _rows := VBoxContainer.new()
 
 
 func _ready() -> void:
+	add_to_group("service_panel")
 	add_theme_stylebox_override("panel", UI.carved())
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
@@ -48,7 +49,8 @@ func open(npc: Node) -> void:
 	_role.text = npc.npc_title
 	_refresh()
 	visible = true
-	Sound.say(npc.npc_name, "greet", null, -5.0)
+	if not npc is RaidPlan:
+		Sound.say(npc.npc_name, "greet", null, -5.0)
 
 
 func close() -> void:
@@ -74,7 +76,8 @@ func _make_row(row: Dictionary) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	card.add_child(h)
-	h.add_child(UI.icon(row["icon"], 32))
+	if row["icon"] != "":
+		h.add_child(UI.icon(row["icon"], 32))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", -2)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -52,6 +52,7 @@ func _point(text: String, at: Vector3, radius: float, action: Callable, time := 
 
 
 func _build_points() -> void:
+	add_child(RaidPlan.new())
 	var a := 0.75 + 3 * 1.57
 	var seat := Vector2(cos(a), sin(a)) * 3.1
 	# The log itself carries him: his feet stand before it, his hips above.
@@ -134,7 +135,7 @@ func _arrive() -> void:
 
 
 func _ask_sail() -> void:
-	Interactable.hud(self).converse("sail", "Freydis", "Genç gemici", null)
+	get_tree().get_first_node_in_group("raid_plan").open()
 
 
 # --- The house ----------------------------------------------------------

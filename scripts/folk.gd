@@ -678,6 +678,7 @@ func _winter_day(_day: int) -> void:
 
 
 func _season_turned(day: int) -> void:
+	Raids.season(GameClock.season(day) == GameClock.SPRING)
 	match GameClock.season(day):
 		GameClock.SPRING:
 			_tell("Buzlar çözüldü. %d yaşındasın." % hero_age(), true)

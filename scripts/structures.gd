@@ -290,7 +290,7 @@ static func ship_room(z: float) -> float:
 
 ## The hull comes from the pictures; floor, mast, sail and rigging are added.
 ## The sail is striped in two colours.
-static func longship(dark := Color(0.50, 0.12, 0.09), light := Color(0.88, 0.79, 0.62)) -> Node3D:
+static func longship(dark := Color(0.50, 0.12, 0.09), light := Color(0.88, 0.79, 0.62), loose := false) -> Node3D:
 	var root := Node3D.new()
 	var hull: Node3D = (load("res://assets/props/longship.glb") as PackedScene).instantiate()
 	var key := "longship_hull"
@@ -305,6 +305,8 @@ static func longship(dark := Color(0.50, 0.12, 0.09), light := Color(0.88, 0.79,
 		m.material_override = Mats._cache[key]
 	root.add_child(hull)
 	var kit := MeshKit.new()
+	# At sea the yard turns with its sail, as a piece of its own: "Sail".
+	var rig := MeshKit.new() if loose else kit
 	var rope := Mats.flat(Color(0.30, 0.24, 0.17), 0.95)
 	# Loose floor boards at a height to row from.
 	for i in 27:
@@ -313,7 +315,7 @@ static func longship(dark := Color(0.50, 0.12, 0.09), light := Color(0.88, 0.79,
 	var pole := Mats.textured("bark", Color(1.3, 1.2, 1.1))
 	kit.tube(pole, [Vector3(0, -0.4, 0), Vector3(0, 7.4, 0)], [0.15, 0.09], 8)
 	kit.box(_dark(), Transform3D(Basis(), Vector3(0, 0.30, 0)), Vector3(0.55, 0.24, 1.1), 2)
-	kit.tube(_dark(), [Vector3(-3.05, 6.68, -0.16), Vector3(0, 6.74, -0.16), Vector3(3.05, 6.68, -0.16)], [0.05, 0.085, 0.05], 6)
+	rig.tube(_dark(), [Vector3(-3.05, 6.68, -0.16), Vector3(0, 6.74, -0.16), Vector3(3.05, 6.68, -0.16)], [0.05, 0.085, 0.05], 6)
 	# A striped sail with the wind behind it, reef lines hanging on its face.
 	var red := Mats.textured("cloth", dark, 1.0)
 	var cream := Mats.textured("cloth", light, 1.0)
@@ -335,19 +337,29 @@ static func longship(dark := Color(0.50, 0.12, 0.09), light := Color(0.88, 0.79,
 			uq.reverse()
 			var mat: Material = red if c % 4 < 2 else cream
 			var soil := Color.WHITE.darkened(0.16 * float(r) / rows + 0.05 * absf(sin(c * 2.3 + r)))
-			kit.quad(red_in if c % 4 < 2 else cream_in, p, uv, soil)
-			kit.quad(mat, q, uq, soil)
+			rig.quad(red_in if c % 4 < 2 else cream_in, p, uv, soil)
+			rig.quad(mat, q, uq, soil)
 	for v: float in [0.55, 0.72]:
 		for k in 10:
 			var at := _sail_at((k + 0.5) / 10.0, v) + Vector3(0, 0, 0.02)
-			kit.beam(rope, at, at + Vector3(0.02, -0.42, 0.03), 0.022)
+			rig.beam(rope, at, at + Vector3(0.02, -0.42, 0.03), 0.022)
 	for s: float in [-1.0, 1.0]:
 		kit.beam(rope, Vector3(0, 7.2, 0), Vector3(0, 2.3, s * 6.55), 0.03)
 		for z: float in [-0.9, 0.5, 1.5]:
 			kit.beam(rope, Vector3(0, 7.0, 0), Vector3(s * 1.42, 0.95, z), 0.028)
+		if loose:
+			continue
 		kit.beam(rope, Vector3(s * 3.0, 6.68, -0.16), Vector3(s * 0.95, 1.1, 4.4), 0.022)
 		kit.beam(rope, _sail_at(0.5 + s * 0.5, 1.0), Vector3(s * 1.35, 0.95, 2.2), 0.028)
 	root.add_child(Mats.instance(kit.commit()))
+	if loose:
+		var sail := Node3D.new()
+		sail.name = "Sail"
+		sail.position.y = 6.7
+		var cloth := Mats.instance(rig.commit())
+		cloth.position.y = -6.7
+		sail.add_child(cloth)
+		root.add_child(sail)
 	_solid(root, Vector3(3.0, 2.6, 13.4), Vector3(0, 0.3, 0))
 	return root
 

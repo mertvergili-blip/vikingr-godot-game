@@ -68,7 +68,7 @@ func _ready() -> void:
 
 ## focus may be null: then the current camera is kept.
 func start(tree: String, speaker: String, role: String, focus: Node3D) -> void:
-	_tree = Kin.tree(tree) if tree.begins_with("kin:") else Visitors.tree(tree) if tree.begins_with("back:") else LongFoe.tree(tree) if tree.begins_with("foe:") else Kingdom.tree(tree) if tree.begins_with("king:") else Uprising.tree(tree) if tree.begins_with("plot:") else Crime.tree() if tree == "crime:charge" else Cases.tree(tree) if tree.begins_with("case:") else Allies.tree(tree) if tree.begins_with("ally:") else Tales.TREES[tree]
+	_tree = Raids.tree(tree) if tree.begins_with("raid:") else Kin.tree(tree) if tree.begins_with("kin:") else Visitors.tree(tree) if tree.begins_with("back:") else LongFoe.tree(tree) if tree.begins_with("foe:") else Kingdom.tree(tree) if tree.begins_with("king:") else Uprising.tree(tree) if tree.begins_with("plot:") else Crime.tree() if tree == "crime:charge" else Cases.tree(tree) if tree.begins_with("case:") else Allies.tree(tree) if tree.begins_with("ally:") else Tales.TREES[tree]
 	_name.text = speaker
 	_role.text = role
 	_focus = focus

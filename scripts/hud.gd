@@ -349,6 +349,8 @@ func _process(delta: float) -> void:
 func open_panel(npc: Node) -> void:
 	get_tree().call_group("menu", "open_panel")
 	_root.visible = false
+	if is_instance_valid(_banner):
+		_banner.hide()
 	_panel.open(npc)
 
 
@@ -428,6 +430,8 @@ func _update_barks(delta: float) -> void:
 			continue
 		var at: Vector3 = b[0].global_position + Vector3.UP * 2.15
 		b[1].visible = cam != null and not cam.is_position_behind(at) and cam.global_position.distance_to(at) < 26.0
+		# Large words and the hero's own would lie on each other.
+		b[1].modulate.a = 0.0 if b[0].is_in_group("player") and is_instance_valid(_banner) and _banner.visible else 1.0
 		if b[1].visible:
 			b[1].position = cam.unproject_position(at) - Vector2(b[1].size.x * 0.5, b[1].size.y)
 			# A speaker at the edge is still heard in full.
