@@ -27,8 +27,8 @@ void vertex() {
 void fragment() {
 	float up = clamp((at.y - from) / (to - from), 0.0, 1.0);
 	float n = noise(vec2(at.x * 46.0 + at.z * 30.0, at.y * 11.0)) * 0.65 + noise(at.xy * 90.0) * 0.35;
-	ALBEDO = vec3(0.16, 0.008, 0.006);
+	ALBEDO = vec3(0.20, 0.009, 0.006);
 	ROUGHNESS = 0.28;
 	SPECULAR = 0.5;
-	ALPHA = step(from, at.y) * smoothstep(0.58, 0.70, amount * (0.22 + 0.34 * up) + n * 0.55) * 0.94;
+	ALPHA = step(from, at.y) * smoothstep(0.58, 0.70, amount * (0.30 + 0.34 * max(up, at.x * 5.0)) + n * 0.55) * 0.94;
 }

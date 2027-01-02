@@ -520,6 +520,8 @@ func _hurt(amount: float, from: Node3D, by_hero: bool) -> void:
 	# Nobody stays where a blow found them; the harder it was, the further back.
 	var push := _flat(from).normalized() * -clampf(1.8 + amount * 0.13, 2.4, 7.0) * (0.35 if kind == "brute" else 1.0)
 	velocity += push
+	_last_blow = push * clampf(0.55 + amount * 0.018, 0.7, 1.5)
+	_blow_high = {"low": 0.55, "leap": 1.5, "over": 1.45, "back": 1.3, "side": 1.15}.get(from.get("strike") if by_hero else "", 1.25)
 	rig.jolt(push, 1.0 if amount > 14.0 else 0.6)
 	if health <= 0.0:
 		_die()
@@ -557,6 +559,10 @@ func shot(strength: float, height: float, from: Node3D) -> bool:
 		return false
 	_hurt((62.0 if head else 32.0) * strength, from, true)
 	return true
+
+
+var _last_blow := Vector3.ZERO
+var _blow_high := 1.25
 
 
 ## Flies away from the blow: dust out of the wool, and a little red.
@@ -615,8 +621,15 @@ func _die() -> void:
 	state = State.DEAD
 	rig.cut = ""
 	rig.guard = 0.0
-	rig.drop_spear()
-	rig.replay("Death01", 1.3)
+	rig.let_go(_floor_at)
+	_floor = global_position.y if global_position.y > _footing() + 0.35 else -INF
+	var fall := rig.collapse(velocity * 0.45, _last_blow, _blow_high, _floor_at)
+	if fall:
+		velocity = Vector3.ZERO
+		fall.thud = func(at: Vector3) -> void: Sound.play_at("land", at, -7.0)
+		_wall_behind(fall)
+	else:
+		rig.replay("Death01", 1.3)
 	_mark.text = ""
 	_bleed_out()
 	remove_from_group(side)
@@ -626,6 +639,25 @@ func _die() -> void:
 		_silence.queue_free()
 		_silence = null
 	died.emit(self)
+
+
+## On a deck or a doorstep the boards, otherwise the earth.
+var _floor := -INF
+
+func _floor_at(at: Vector3) -> float:
+	return maxf(get_node("../../Terrain").get_height(at.x, at.z), _floor)
+
+
+func _wall_behind(fall: Fall) -> void:
+	var way := _last_blow * Vector3(1, 0, 1)
+	if way.length() < 0.1:
+		return
+	var from := global_position + Vector3.UP
+	var q := PhysicsRayQueryParameters3D.create(from, from + way.normalized() * 2.0, 1)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit and hit.normal.y < 0.5:
+		fall.against(hit.position, (hit.normal * Vector3(1, 0, 1)).normalized())
 
 
 ## Once down, the ground under the chest slowly turns dark.

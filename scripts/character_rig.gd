@@ -99,6 +99,9 @@ var _aid: Node3D
 var _tool_at := Transform3D.IDENTITY
 ## Where the middle of a closed fist is, in the space of the right hand.
 const FIST := Vector3(-0.042, 0.105, 0.004)
+## How a weapon lies in that fist: slantwise across the palm, out past the
+## thumb, its edge the way the knuckles look.
+const GRIP := Transform3D(Vector3(0, 0.819, -0.574), Vector3(0, 0.574, 0.819), Vector3(1, 0, 0), FIST)
 
 var _bones: Dictionary = {}
 var _legs: Array = []
@@ -156,6 +159,9 @@ func setup(outfit: Dictionary) -> void:
 	toil = ""
 	_toil_k = 0.0
 	_soiled.clear()
+	if _fall:
+		_fall.release()
+	_fall = null
 	_slung = null
 	_spear = null
 	_pole = null
@@ -206,6 +212,8 @@ func shade(on: bool) -> void:
 
 ## Clip names have no "_Loop" suffix: Godot's importer strips it.
 func play(clip: String, speed := 1.0) -> void:
+	if _fall:
+		return
 	anim.speed_scale = speed
 	_warp_to = 1.0
 	if _current == clip and anim.is_playing():
@@ -232,6 +240,7 @@ func travel(clip: String, speed: float) -> void:
 
 
 func replay(clip: String, speed := 1.0) -> void:
+	_get_up()
 	_current = clip
 	_warp_to = 1.0
 	anim.speed_scale = speed
@@ -253,6 +262,12 @@ func jolt(along: Vector3, force: float) -> void:
 
 func _process(delta: float) -> void:
 	if _skin == null or not is_visible_in_tree():
+		return
+	if _fall:
+		if not _fall.done:
+			_fall.step(delta)
+			_blink = -0.08
+			_face()
 		return
 	var cam := get_viewport().get_camera_3d()
 	var off := cam.global_position.distance_to(global_position) if cam else 999.0
@@ -350,7 +365,37 @@ func _face() -> void:
 
 # --- on top of the clip ------------------------------------------------------
 
+## Set once the body falls by its own weight; see Fall.
+var _fall: Fall
+
+
+## Lets go of every muscle. False when too much is going on already: then the
+## clip has to do.
+func collapse(push: Vector3, blow: Vector3, high: float, ground: Callable) -> Fall:
+	if not _near or Fall.busy >= (2 if Mats.plain else 4) or not is_visible_in_tree():
+		return null
+	guard = 0.0
+	cut = ""
+	_legs_loose()
+	anim.stop(true)
+	_fall = Fall.new(_skeleton, push, blow, high, ground)
+	return _fall
+
+
+func _legs_loose() -> void:
+	for l: Dictionary in _legs:
+		l.held = false
+		l.down = false
+
+
+func _exit_tree() -> void:
+	if _fall:
+		_fall.release()
+
+
 func _pose() -> void:
+	if _fall:
+		return
 	_undo()
 	if _head != 1.0:
 		_skeleton.set_bone_pose_scale(_bones["Head"], Vector3.ONE * _head)
@@ -465,6 +510,12 @@ func shoulder(item: Node3D) -> void:
 func _lay_aside() -> void:
 	if _pole:
 		_pole.visible = toil == "" and _burden == null
+
+
+func _get_up() -> void:
+	if _fall:
+		_fall.release()
+		_fall = null
 
 
 func burdened() -> bool:
@@ -715,7 +766,7 @@ func _swing_round() -> void:
 	edge = (edge - point * edge.dot(point)).normalized()
 	var hand: int = _arms[1][2]
 	var now := _skeleton.get_bone_global_pose(hand).basis.get_rotation_quaternion()
-	var want := Basis(edge, point, edge.cross(point)).get_rotation_quaternion()
+	var want := (Basis(edge, point, edge.cross(point)) * GRIP.basis.inverse()).get_rotation_quaternion()
 	_turn_bone(hand, now.slerp(want, w.y) * now.inverse())
 
 
@@ -854,6 +905,43 @@ func drop_spear() -> void:
 	if _spear:
 		_spear.queue_free()
 		_spear = null
+
+
+## The hand opens: what it held falls beside him and stays there as long as
+## he does. `ground` gives the height of the floor under a point.
+func let_go(ground: Callable) -> void:
+	var item: Node3D = _spear
+	_spear = null
+	if item == null:
+		for at in _skeleton.get_children():
+			if at is BoneAttachment3D and at.bone_name == "hand_r" and at.get_child_count() > 0:
+				item = at.get_child(0) as Node3D
+	if item == null or not item.is_visible_in_tree():
+		return
+	var from := item.global_transform
+	item.get_parent().remove_child(item)
+	# Under the one it belongs to, so it is cleared away with the body.
+	get_parent().add_child(item)
+	item.global_transform = from
+	var size := from.basis.get_scale()
+	var long := (from.basis.y * Vector3(1, 0, 1)).normalized()
+	if long.length() < 0.5:
+		long = Vector3(sin(_time), 0, cos(_time))
+	long = long.rotated(Vector3.UP, randf_range(-0.7, 0.7))
+	var land := from.origin + long * 0.25 + Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2))
+	var a: float = ground.call(land)
+	var b: float = ground.call(land + long * 0.5)
+	land.y = a + 0.035
+	long = (long * 0.5 + Vector3.UP * (b - a)).normalized()
+	# Flat on its side.
+	var across := Vector3.UP.cross(long).normalized()
+	var end := Basis(across, long, across.cross(long)).get_rotation_quaternion()
+	var begin := from.basis.get_rotation_quaternion()
+	var time := clampf(sqrt(maxf(from.origin.y - land.y, 0.05) * 2.0 / 9.8), 0.1, 0.8)
+	var fly := item.create_tween()
+	fly.tween_method(func(t: float) -> void:
+		item.global_transform = Transform3D(Basis(begin.slerp(end, minf(t * 1.25, 1.0))).scaled(size), Vector3(lerpf(from.origin.x, land.x, t), lerpf(from.origin.y, land.y, t * t), lerpf(from.origin.z, land.z, t))), 0.0, 1.0, time)
+	fly.tween_callback(func() -> void: Sound.play_at("clang%d" % (randi() % 2), land, -17.0))
 
 
 ## Upright at the side while walking, level at the hip to fight.
@@ -1153,6 +1241,8 @@ func hold(bone: String, item: Node3D) -> void:
 	_skeleton.add_child(at)
 	at.bone_name = bone
 	at.add_child(item)
+	if bone == "hand_r":
+		item.transform = GRIP * item.transform
 
 
 ## Straps a shield to the left arm so it faces forward when the arm is up.
@@ -1300,17 +1390,7 @@ static func make_axe(kind := "") -> Node3D:
 		return _prop("axe_bearded")
 	if kind != "":
 		return _war_axe(true)
-	var kit := MeshKit.new()
-	var steel := Mats.flat(Color(0.5, 0.51, 0.53), 0.35, 0.8)
-	kit.tube(Mats.textured("bark", Color(1.6, 1.3, 1.0)), [Vector3(0, -0.22, 0), Vector3(0, 0.5, 0)], [0.016, 0.018], 6)
-	kit.box(steel, Transform3D(Basis(), Vector3(0.03, 0.43, 0)), Vector3(0.12, 0.07, 0.035))
-	var tip := [Vector3(0.09, 0.465, 0.012), Vector3(0.2, 0.53, 0), Vector3(0.2, 0.31, 0), Vector3(0.09, 0.395, 0.012)]
-	var back: Array = tip.map(func(p: Vector3) -> Vector3: return p * Vector3(1, 1, -1))
-	back.reverse()
-	var uv := [Vector2.ZERO, Vector2.ONE, Vector2.ONE, Vector2.ZERO]
-	kit.quad(steel, tip, uv)
-	kit.quad(steel, back, uv)
-	return Mats.instance(kit.commit())
+	return _war_axe(false)
 
 
 ## A thing modelled from a picture, already the right size with the grip at 0.
@@ -1334,8 +1414,8 @@ static func _prop(file: String) -> Node3D:
 ## hooks downwards; the broad one is a thin crescent with silver let into it.
 static func _war_axe(broad: bool) -> Node3D:
 	var kit := MeshKit.new()
-	var steel := Mats.flat(Color(0.34, 0.35, 0.37), 0.42, 0.8)
-	var bright := Mats.flat(Color(0.74, 0.75, 0.78), 0.2, 0.9)
+	var steel := Mats.flat(Color(0.40, 0.39, 0.37), 0.5, 0.35)
+	var bright := Mats.flat(Color(0.74, 0.74, 0.74), 0.3, 0.55)
 	var inlay := Mats.flat(Color(0.80, 0.66, 0.36) if broad else Color(0.70, 0.71, 0.74), 0.3, 0.9)
 	var ash := Mats.textured("planks", Color(1.15, 0.86, 0.60))
 	var hide := Mats.textured("cloth", Color(0.34, 0.20, 0.12))

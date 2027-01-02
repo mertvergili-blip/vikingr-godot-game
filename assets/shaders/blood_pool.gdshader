@@ -27,8 +27,8 @@ void fragment() {
 	float edge = 1.0 - r - (n - 0.35) * 0.75;
 	float a = smoothstep(0.0, 0.10, edge);
 	float deep = smoothstep(0.05, 0.45, edge);
-	ALBEDO = mix(mix(vec3(0.15, 0.010, 0.002), vec3(0.075, 0.005, 0.001), deep), vec3(0.045, 0.012, 0.007), dry * 0.8);
-	ROUGHNESS = mix(0.42, 0.9, dry);
-	SPECULAR = mix(0.22, 0.05, dry);
+	ALBEDO = mix(mix(vec3(0.20, 0.010, 0.002), vec3(0.115, 0.006, 0.001), deep), vec3(0.045, 0.012, 0.007), dry * 0.8);
+	ROUGHNESS = mix(0.6, 0.95, dry);
+	SPECULAR = mix(0.07, 0.02, dry);
 	ALPHA = a * mix(0.82, 0.97, deep) * fade;
 }

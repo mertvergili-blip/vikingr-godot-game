@@ -46,8 +46,8 @@ func _ready() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = _splash()
-	m.roughness = 0.5
-	m.metallic_specular = 0.2
+	m.roughness = 0.7
+	m.metallic_specular = 0.06
 	m.render_priority = -1
 	quad.material = m
 	_mesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -128,7 +128,7 @@ func drop(at: Vector3, size: float, stretch := Vector3.ZERO) -> void:
 	ahead = n.cross(side).normalized()
 	var long := 1.0 + clampf(stretch.length() * 0.35, 0.0, 1.2)
 	_mesh.set_instance_transform(_next, Transform3D(Basis(side * size, n, -ahead * size * long), Vector3(at.x, y + 0.014 + 0.012 * randf() + size * 0.02, at.z)))
-	var tone := Color(0.105, 0.006, 0.004, randf_range(0.84, 0.97))
+	var tone := Color(0.15, 0.007, 0.004, randf_range(0.84, 0.97))
 	_mesh.set_instance_color(_next, tone)
 	_tone[_next] = tone
 	_age[_next] = 0.0
