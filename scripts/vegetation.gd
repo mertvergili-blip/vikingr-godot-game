@@ -10,12 +10,13 @@ extends Node3D
 
 const ResourceTree := preload("res://scenes/resource_tree.tscn")
 const GRASS_RADIUS := 78.0
-const CHUNK := 18.0
 const SLICES := 8
 ## Distance to the middle of a slice from which plain trees will do.
 const PLAIN_FROM := 62.0
 
 var _rng := RandomNumberGenerator.new()
+## Wider patches on a phone: fewer pieces to draw.
+var CHUNK := 26.0 if Mats.plain else 18.0
 var _terrain: Node
 var _body := StaticBody3D.new()
 
@@ -83,6 +84,7 @@ func _plant_trees() -> void:
 			cs.position = Vector3(p.x, y + 2.0, p.y)
 			_body.add_child(cs)
 	_terrain.shaped = true
+	_undergrowth(placed)
 	for kind in 4:
 		if choppable[kind].is_empty():
 			continue
@@ -99,6 +101,31 @@ func _plant_trees() -> void:
 			# Mostly beyond shadow range; skipping them halves the triangle count.
 			forest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(forest)
+
+
+## Ferns, shrubs and fallen trunks keep to the feet of the trees.
+func _undergrowth(trees: Array[Vector2]) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 5
+	var sets := [[], [], []]
+	for t in trees:
+		if t.length() > 88.0:
+			continue
+		for i in rng.randi_range(1, 4):
+			var kind: int = [0, 0, 0, 0, 1, 1, 2][rng.randi() % 7]
+			if kind == 2 and i > 0:
+				kind = 0
+			var p := t + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.9, 3.2 if kind < 2 else 2.4)
+			var y: float = _terrain.get_height(p.x, p.y)
+			if y < 1.5 or _terrain.path_amount(p.x, p.y) > 0.01 or _terrain.is_cleared(p) or Terrain.settled(p) or _terrain.slope(p.x, p.y) > (0.6 if kind < 2 else 0.22):
+				continue
+			var s := rng.randf_range(0.8, 1.45) if kind < 2 else rng.randf_range(0.8, 1.15)
+			sets[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, y - 0.03, p.y)))
+	for kind in 3:
+		for part: Array in _split(sets[kind], 5 if Mats.plain else SLICES, 200.0):
+			var mi := Flora.multimesh([Flora.fern(), Flora.bush(), Flora.windfall()][kind], part)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
 
 
 ## Phones: full trees only in the nearest ring and only when close; beyond it
@@ -148,8 +175,11 @@ func _place_rocks() -> void:
 			cs.shape = sp
 			cs.position = Vector3(p.x, y, p.y)
 			_body.add_child(cs)
-	for v in 3:
-		for part: Array in _split(sets[v], 4 if Mats.plain else SLICES):
+	if Mats.plain:
+		# One shape, turned and sized so variously that nobody sees it is one.
+		sets = [sets[0] + sets[1] + sets[2]]
+	for v in sets.size():
+		for part: Array in _split(sets[v], 6 if Mats.plain else SLICES):
 			add_child(Flora.multimesh(Flora.rock(v), part))
 
 

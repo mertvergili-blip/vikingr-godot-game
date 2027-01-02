@@ -30,6 +30,7 @@ var patrol: Array[Vector2] = []
 var state := State.POST
 ## Night raids are easier to sneak into.
 var sight_scale := 1.0
+static var _count := 0
 var rig := CharacterRig.new()
 
 ## A named champion: tougher, with a second wind and a charging blow.
@@ -76,6 +77,10 @@ func _ready() -> void:
 	cs.position.y = 0.9
 	add_child(cs)
 	add_child(rig)
+	if not outfit.has("cast"):
+		outfit = outfit.duplicate()
+		outfit["nth"] = _count
+		_count += 1
 	rig.setup(outfit)
 	rig.scale = build
 	# The weapon says what they are; battles hand those out.

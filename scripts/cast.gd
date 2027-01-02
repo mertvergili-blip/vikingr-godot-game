@@ -8,6 +8,51 @@ const FOLDER := "res://assets/characters/cast/"
 
 static var _bodies: Dictionary = {}
 
+## Bodies others may borrow: [height, one cloth takes the dye, no beard].
+## Masks for hair and cloth are in the vertex colours (tools/mask_cast.py).
+const LENT := {
+	"heroine": [1.72, true, true], "ragnhild": [1.68, true, true], "freydis": [1.72, true, true],
+	"groa": [1.66, true, true], "audur": [1.68, true, true], "bjorn": [1.84, false, false], "torstein": [1.74, false, false],
+	"gunnar": [1.80, true, false], "steinar": [1.84, false, false], "halvard": [1.83, true, false],
+}
+
+
+## Whoever has no picture of their own borrows the body that suits them, in
+## other wool and with other hair.
+static func lend(o: Dictionary) -> Dictionary:
+	if o.get("cast", "") != "":
+		return o
+	var years := int(o.get("years", 30))
+	var bald: bool = float(o.get("beard", 1.0)) < 0.15
+	var woman: bool = o.get("woman", false) or (bald and o.get("long_hair", false))
+	var tunic: Color = o.get("tunic", Color(0.3, 0.3, 0.3))
+	var fur: bool = o.get("fur", false) or int(o.get("armor", 0)) > 0
+	var who := "gunnar"
+	if o.get("child", false):
+		who = "freydis" if woman else "heroine"
+	elif woman:
+		who = ("audur" if fur else "groa") if years >= 55 else "heroine" if fur else ["ragnhild", "freydis"][int(tunic.r * 100.0) % 2]
+	elif o.get("apron", false):
+		who = "bjorn"
+	elif years >= 50:
+		who = "halvard" if fur else "torstein"
+	elif o.has("nth") and (fur or o.get("hood", false) or o.get("helmet", false)):
+		# Men who stand in one line are not brothers.
+		who = ["steinar", "gunnar", "steinar", "torstein", "gunnar"][int(o["nth"]) % 5]
+	elif o.get("hood", false) or int(o.get("armor", 0)) > 0:
+		who = "steinar"
+	elif bald:
+		who = "heroine"
+	elif not fur:
+		who = ["gunnar", "bjorn", "steinar"][int(tunic.b * 100.0) % 3]
+	var out := o.duplicate()
+	out["cast"] = who
+	out["dye"] = tunic
+	out["lent"] = true
+	if o.has("nth") and not o.get("leader", false):
+		out["hair"] = [Color(0.45, 0.33, 0.18), Color(0.16, 0.10, 0.06), Color(0.50, 0.24, 0.09), Color(0.30, 0.20, 0.12)][int(o["nth"]) % 4]
+	return out
+
 
 static func has(who: String) -> bool:
 	return who != "" and ResourceLoader.exists(FOLDER + who + ".glb")
@@ -39,6 +84,15 @@ static func _cloth(who: String, options: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("fine", not Mats.plain)
 	if not Mats.plain:
 		m.set_shader_parameter("relief", load(FOLDER + who + "_n.jpg"))
+	if options.get("lent", false):
+		var body: Array = LENT[who]
+		m.set_shader_parameter("beardless", 1.0 if body[2] else 0.0)
+		m.set_shader_parameter("mane", options.get("hair", Color(0.3, 0.2, 0.1)))
+		m.set_shader_parameter("maned", 0.0 if who in ["freydis", "halvard", "torstein"] else 1.0)
+		m.set_shader_parameter("keyed", 1.0 if body[1] else 0.0)
+		m.set_shader_parameter("wash", 0.9 if body[1] else 0.4 if who == "steinar" else 0.7)
+		m.set_shader_parameter("dye", options["dye"])
+		return m
 	if options.has("dye"):
 		m.set_shader_parameter("dye", options["dye"])
 		m.set_shader_parameter("dyed", 1.0)

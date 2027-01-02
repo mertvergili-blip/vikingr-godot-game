@@ -253,7 +253,9 @@ func _land() -> void:
 	_hero.set_enabled(true)
 	await Curtain.open(1.6)
 	var hud := Interactable.hud(self)
-	hud.banner("İngiltere kıyısı", "Gece. Nöbetçiler uzağı görmüyor" if _night else "Gün ağarıyor. Her gölge görünür")
+	# A title over the middle of a fight hides the fight.
+	if not _hero.armed:
+		hud.banner("İngiltere kıyısı", "Gece. Nöbetçiler uzağı görmüyor" if _night else "Gün ağarıyor. Her gölge görünür")
 	await get_tree().create_timer(5.0).timeout
 	hud.bark(_hero, "Eğilirsem beni geç fark ederler.", 6.0)
 

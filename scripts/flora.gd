@@ -63,21 +63,31 @@ static func _bough(kit: MeshKit, mat: Material, at: Vector3, dir: Vector3, l: fl
 	for j in 4:
 		var q := j / 3.0
 		spine.append(at + dir * l * q + Vector3.UP * l * (-0.10 * sin(q * PI) + 0.07 * q * q))
-	for j in 3:
-		var q0 := j / 3.0
-		var q1 := (j + 1) / 3.0
-		var tone := shade * lerpf(0.58, 1.06, (q0 + q1) * 0.5)
-		var c := Color(tone, tone, tone, lerpf(0.3, 1.0, q1))
-		var low := Color(tone * 0.82, tone * 0.82, tone * 0.82, lerpf(0.3, 1.0, q1))
-		var a: Vector3 = spine[j]
-		var b: Vector3 = spine[j + 1]
-		for s: float in [-1.0, 1.0]:
-			# Flat near the spine, hanging at the edge.
-			var half := side * s * w * 0.27 - Vector3.UP * w * 0.05
-			var edge := side * s * w * 0.46 - Vector3.UP * w * 0.24
-			var m := (n + side * s * 0.45).normalized()
-			kit.quad(mat, [a, b, b + half, a + half], [Vector2(0.5, 1.0 - q0), Vector2(0.5, 1.0 - q1), Vector2(0.5 + s * 0.27, 1.0 - q1), Vector2(0.5 + s * 0.27, 1.0 - q0)], c, n)
-			kit.quad(mat, [a + half, b + half, b + edge, a + edge], [Vector2(0.5 + s * 0.27, 1.0 - q0), Vector2(0.5 + s * 0.27, 1.0 - q1), Vector2(0.5 + s * 0.5, 1.0 - q1), Vector2(0.5 + s * 0.5, 1.0 - q0)], low, m)
+	if Mats.plain:
+		# A phone gets the same hang with a third of the pieces.
+		for j in 2:
+			var i0: int = [0, 2][j]
+			var i1: int = [2, 3][j]
+			var tone: float = shade * [0.72, 1.04][j]
+			for s: float in [-1.0, 1.0]:
+				var edge := side * s * w * 0.47 - Vector3.UP * w * 0.20
+				kit.quad(mat, [spine[i0], spine[i1], spine[i1] + edge, spine[i0] + edge], [Vector2(0.5, 1.0 - i0 / 3.0), Vector2(0.5, 1.0 - i1 / 3.0), Vector2(0.5 + s * 0.5, 1.0 - i1 / 3.0), Vector2(0.5 + s * 0.5, 1.0 - i0 / 3.0)], Color(tone, tone, tone, 0.7), (n + side * s * 0.25).normalized())
+	else:
+		for j in 3:
+			var q0 := j / 3.0
+			var q1 := (j + 1) / 3.0
+			var tone := shade * lerpf(0.58, 1.06, (q0 + q1) * 0.5)
+			var c := Color(tone, tone, tone, lerpf(0.3, 1.0, q1))
+			var low := Color(tone * 0.82, tone * 0.82, tone * 0.82, lerpf(0.3, 1.0, q1))
+			var a: Vector3 = spine[j]
+			var b: Vector3 = spine[j + 1]
+			for s: float in [-1.0, 1.0]:
+				# Flat near the spine, hanging at the edge.
+				var half := side * s * w * 0.27 - Vector3.UP * w * 0.05
+				var edge := side * s * w * 0.46 - Vector3.UP * w * 0.24
+				var m := (n + side * s * 0.45).normalized()
+				kit.quad(mat, [a, b, b + half, a + half], [Vector2(0.5, 1.0 - q0), Vector2(0.5, 1.0 - q1), Vector2(0.5 + s * 0.27, 1.0 - q1), Vector2(0.5 + s * 0.27, 1.0 - q0)], c, n)
+				kit.quad(mat, [a + half, b + half, b + edge, a + edge], [Vector2(0.5 + s * 0.27, 1.0 - q0), Vector2(0.5 + s * 0.27, 1.0 - q1), Vector2(0.5 + s * 0.5, 1.0 - q1), Vector2(0.5 + s * 0.5, 1.0 - q0)], low, m)
 	# Twigs that hang straight down, so a bough seen from the side is no sheet.
 	var deep := Color(shade * 0.66, shade * 0.66, shade * 0.66, 0.6)
 	var hang := Vector3.DOWN * w * 0.36
@@ -203,13 +213,77 @@ static func tuft(file: String, size: float, tint: Color, sway := 0.1) -> ArrayMe
 		var uv := [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)]
 		for i: int in [0, 1, 2, 0, 2, 3]:
 			var top := i == 1 or i == 2
-			var s := 1.15 if top else 0.55
+			var s := 1.15 if top else 0.42
 			st.set_normal(Vector3.UP)
 			st.set_uv(uv[i])
 			st.set_color(Color(s, s, s, 1.0 if top else 0.0))
 			st.add_vertex(p[i])
 	_meshes[key] = st.commit()
 	return _meshes[key]
+
+
+## Fronds that rise from one point and bend over.
+static func fern() -> ArrayMesh:
+	if _meshes.has("fern"):
+		return _meshes["fern"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	var kit := MeshKit.new()
+	var mat := Mats.foliage("fern.png", Color(0.95, 1.0, 0.78), 0.05)
+	for i in 9:
+		var a := i * 2.4 + rng.randf_range(-0.25, 0.25)
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := out.cross(Vector3.UP)
+		var l := rng.randf_range(0.62, 0.95)
+		var lift := rng.randf_range(0.42, 0.70) if i < 6 else 0.85
+		var tone := rng.randf_range(0.82, 1.12)
+		var was := Vector3(0, -0.04, 0)
+		for j in 3:
+			var q := (j + 1) / 3.0
+			var now := out * l * q * (0.8 if i < 6 else 0.5) + Vector3.UP * l * (lift * sin(q * 2.1) - 0.10 * q)
+			var w := 0.16
+			var s0 := tone * lerpf(0.45, 1.1, j / 3.0)
+			kit.quad(mat, [was - side * w, now - side * w, now + side * w, was + side * w], [Vector2(0, 1.0 - j / 3.0), Vector2(0, 1.0 - q), Vector2(1, 1.0 - q), Vector2(1, 1.0 - j / 3.0)], Color(s0, s0, s0, q), (Vector3.UP + out * 0.4).normalized())
+			was = now
+	_meshes["fern"] = kit.commit()
+	return _meshes["fern"]
+
+
+## A low juniper-like shrub of leafy twigs.
+static func bush() -> ArrayMesh:
+	if _meshes.has("bush"):
+		return _meshes["bush"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	var kit := MeshKit.new()
+	var leaf := Mats.foliage("leaves.png", Color(0.68, 0.78, 0.58), 0.05)
+	for i in 15:
+		var a := i * 2.4
+		var t := (i + 0.5) / 15.0
+		var c := Vector3(cos(a) * 0.52 * sqrt(1.0 - t * 0.8), 0.18 + 0.62 * t, sin(a) * 0.52 * sqrt(1.0 - t * 0.8))
+		var n := (c - Vector3(0, 0.15, 0)).normalized()
+		var side := n.cross(Vector3.UP).normalized() if absf(n.y) < 0.95 else Vector3.RIGHT
+		var up := side.cross(n).rotated(n, rng.randf() * TAU)
+		side = up.cross(n)
+		var s := rng.randf_range(0.34, 0.48)
+		var sh := lerpf(0.55, 1.15, t) * rng.randf_range(0.9, 1.1)
+		kit.quad(leaf, [c - side * s - up * s, c - side * s + up * s, c + side * s + up * s, c + side * s - up * s], [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)], Color(sh, sh, sh, 0.6), (n + Vector3.UP * 0.4).normalized())
+	_meshes["bush"] = kit.commit()
+	return _meshes["bush"]
+
+
+## A trunk the wind threw years ago, half sunk, with the stubs of its boughs.
+static func windfall() -> ArrayMesh:
+	if _meshes.has("windfall"):
+		return _meshes["windfall"]
+	var kit := MeshKit.new()
+	var bark := Mats.textured("bark", Color(0.86, 0.84, 0.74))
+	kit.tube(bark, [Vector3(-1.9, 0.16, 0), Vector3(-0.7, 0.17, 0.06), Vector3(0.8, 0.13, -0.03), Vector3(2.1, 0.06, 0.05)], [0.25, 0.22, 0.18, 0.13], 9, 0.5)
+	kit.tube(Mats.textured("planks", Color(1.0, 0.80, 0.56)), [Vector3(-1.9, 0.16, 0), Vector3(-1.84, 0.16, 0)], [0.235, 0.02], 9)
+	for b: Array in [[-0.9, 0.5, 0.42, 0.25], [0.1, 0.42, -0.36, 0.5], [1.0, 0.36, 0.28, 0.2]]:
+		kit.tube(bark, [Vector3(b[0], 0.2, 0), Vector3(b[0] + b[3], b[1], b[2])], [0.05, 0.02], 5)
+	_meshes["windfall"] = kit.commit()
+	return _meshes["windfall"]
 
 
 ## A loose clump of small meadow flowers.

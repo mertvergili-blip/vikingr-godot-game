@@ -170,6 +170,7 @@ func setup(outfit: Dictionary) -> void:
 	# The model faces +Z; gameplay code moves characters along -Z.
 	_model.rotation.y = PI
 	add_child(_model)
+	outfit = Cast.lend(outfit)
 	var who := String(outfit.get("cast", ""))
 	_skin = Cast.dress(_model, who, outfit) if Cast.has(who) else Outfit.apply(_model, outfit)
 	var worn := _model.find_children("*", "MeshInstance3D", true, false)
@@ -187,6 +188,8 @@ func setup(outfit: Dictionary) -> void:
 	for l: Array in LEGS:
 		_legs.append({"thigh": _skeleton.find_bone(l[0]), "calf": _skeleton.find_bone(l[1]), "foot": _skeleton.find_bone(l[2]), "ball": _skeleton.find_bone(l[3]),
 			"down": true, "held": false, "lock": Vector3.ZERO, "slip": Vector3.ZERO, "lift": 0.0, "tilt": Vector3.UP})
+	if outfit.get("lent", false) and outfit.get("helmet", false):
+		hold("Head", make_helmet(Cast.LENT[who][0]))
 	_clean.clear()
 	for b: String in ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]:
 		var i := _skeleton.find_bone(b)
@@ -1357,6 +1360,37 @@ static func make_crown(head := "") -> Node3D:
 	band.transform = Transform3D(Basis(Vector3.RIGHT, -0.26), Vector3(0, fit[0], fit[3]))
 	var root := Node3D.new()
 	root.add_child(band)
+	return root
+
+
+## Spangenhelm: four plates under riveted bands, a brow ring and a nose guard.
+static func make_helmet(tall: float) -> Node3D:
+	var kit := MeshKit.new()
+	var iron := Mats.flat(Color(0.27, 0.255, 0.235), 0.55, 0.35)
+	var band := Mats.flat(Color(0.20, 0.17, 0.13), 0.5, 0.5)
+	var w := 0.110
+	var d := 0.134
+	for k in 24:
+		for r in 6:
+			var ring := func(i: int, j: int) -> Vector3:
+				var a := i * TAU / 24.0
+				var q := j / 6.0
+				var out := cos(q * PI * 0.5) if j < 6 else 0.0
+				return Vector3(sin(a) * w * pow(out, 0.8), q * 0.158, cos(a) * d * pow(out, 0.8))
+			var p := [ring.call(k, r), ring.call(k, r + 1), ring.call(k + 1, r + 1), ring.call(k + 1, r)]
+			kit.quad(band if k % 6 in [0, 5] and r < 6 else iron, [p[0], p[1], p[2], p[3]], [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(1, 0)])
+	var brow: Array = []
+	var thick: Array = []
+	for k in 25:
+		var a := k * TAU / 24.0
+		brow.append(Vector3(sin(a) * (w + 0.002), 0.004, cos(a) * (d + 0.002)))
+		thick.append(0.009)
+	kit.tube(band, brow, thick, 6)
+	kit.tube(iron, [Vector3(0, 0.02, d + 0.004), Vector3(0, -0.03, d + 0.012), Vector3(0, -0.068, d + 0.014)], [0.011, 0.011, 0.014], 6)
+	var bowl := Mats.instance(kit.commit())
+	bowl.transform = Transform3D(Basis(Vector3.RIGHT, -0.20), Vector3(0, 0.152 if tall > 1.73 else 0.116, 0.004))
+	var root := Node3D.new()
+	root.add_child(bowl)
 	return root
 
 

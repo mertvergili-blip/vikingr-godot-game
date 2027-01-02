@@ -252,7 +252,7 @@ func _sense_danger(delta: float) -> void:
 		Sound.battle = near
 	if near and not armed:
 		_arm(true)
-	elif armed and not near and _calm > 3.5 and _pull < 0.0 and _swing < 0.0 and not _fallen:
+	elif armed and not near and _calm > 3.5 and _work == null and _pull < 0.0 and _swing < 0.0 and not _fallen:
 		_arm(false)
 
 

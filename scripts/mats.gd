@@ -101,8 +101,8 @@ static func foliage(file: String, tint := Color.WHITE, sway := 0.06) -> ShaderMa
 		m.set_shader_parameter("tex", tex(file))
 		m.set_shader_parameter("tint", tint)
 		m.set_shader_parameter("sway", sway)
-		m.set_shader_parameter("turns", {"leaves.png": 1.0, "tuft.png": 0.6}.get(file, 0.0))
-		m.set_shader_parameter("sinks", 1.0 if file == "tuft.png" else 0.0)
+		m.set_shader_parameter("turns", {"leaves.png": 1.0, "tuft.png": 0.6, "fern.png": 0.55}.get(file, 0.0))
+		m.set_shader_parameter("sinks", 1.0 if file in ["tuft.png", "fern.png"] else 0.0)
 		_cache[key] = m
 	return _cache[key]
 

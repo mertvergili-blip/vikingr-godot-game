@@ -13,6 +13,7 @@ uniform float sinks = 0.0;
 varying float up;
 varying float shade;
 varying float vary;
+varying float veil;
 
 void vertex() {
 	vec3 o = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -28,11 +29,20 @@ void vertex() {
 	vec3 lean = vec3(normalize(away.xz + vec2(0.001)).x, -0.7, normalize(away.xz + vec2(0.001)).y) * near * COLOR.a * 0.38;
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(lean, 0.0)).xyz;
 	shade = COLOR.r;
+	// Leaves between the eye and the hero open up.
+	vec3 line = hero_pos + vec3(0.0, 1.1, 0.0) - CAMERA_POSITION_WORLD;
+	float along = clamp(dot(w - CAMERA_POSITION_WORLD, line) / max(dot(line, line), 0.01), 0.0, 0.92);
+	float off = length(w - CAMERA_POSITION_WORLD - line * along);
+	veil = dot(line, line) < 120.0 ? (1.0 - smoothstep(0.5, 1.5, off)) * (1.0 - sinks) : 0.0;
 	vary = fract(sin(dot(o.xz, vec2(12.99, 78.23))) * 4375.5);
 }
 
 void fragment() {
 	vec4 c = texture(tex, UV);
+	if (veil > 0.02) {
+		float grain = fract(52.9829 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711, 0.00584))));
+		if (grain < veil * 1.15) { discard; }
+	}
 	vec3 col = c.rgb * tint * shade * mix(vec3(0.8, 0.85, 0.8), vec3(1.12, 1.05, 0.92), vary);
 	float grey = dot(c.rgb * tint, vec3(0.35, 0.5, 0.15)) * shade;
 	vec3 gold = mix(vec3(2.1, 1.35, 0.35), vec3(2.2, 0.95, 0.28), vary) * grey;
