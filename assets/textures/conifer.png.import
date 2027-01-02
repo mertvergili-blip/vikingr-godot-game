@@ -2,8 +2,6 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bg0sg1slnn5x8"
-path="res://.godot/imported/conifer.png-b4189cc353041a568dc95507b9aa660e.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,13 +9,12 @@ metadata={
 [deps]
 
 source_file="res://assets/textures/conifer.png"
-dest_files=["res://.godot/imported/conifer.png-b4189cc353041a568dc95507b9aa660e.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

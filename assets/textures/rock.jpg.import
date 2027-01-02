@@ -2,8 +2,6 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dflcpimlvq4x7"
-path="res://.godot/imported/rock.jpg-1c8572bce6e3fbb535b870d9e9396933.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,13 +9,12 @@ metadata={
 [deps]
 
 source_file="res://assets/textures/rock.jpg"
-dest_files=["res://.godot/imported/rock.jpg-1c8572bce6e3fbb535b870d9e9396933.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

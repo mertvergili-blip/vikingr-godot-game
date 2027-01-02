@@ -2,8 +2,6 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0aafgfrefujj"
-path="res://.godot/imported/planks.jpg-b6967a1ba5c2773bb1e2923b52e43d6c.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,13 +9,12 @@ metadata={
 [deps]
 
 source_file="res://assets/textures/planks.jpg"
-dest_files=["res://.godot/imported/planks.jpg-b6967a1ba5c2773bb1e2923b52e43d6c.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
