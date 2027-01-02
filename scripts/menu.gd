@@ -22,6 +22,8 @@ var _music := 0.8
 var _effects := 0.9
 ## Day (unix) of the last backup, and the page's own window for it.
 var _kept := 0
+
+var _calm := false
 var _page: JavaScriptObject
 var _on_code: JavaScriptObject
 
@@ -39,6 +41,10 @@ func _ready() -> void:
 		Blood.shown = cfg.get_value("view", "blood", true)
 		_effects = cfg.get_value("audio", "effects", 0.9)
 		_kept = cfg.get_value("save", "kept", 0)
+		Hero.shaking = cfg.get_value("view", "shaking", 1.0)
+		_calm = cfg.get_value("view", "calm", false)
+		SaveGame.slot = clampi(int(cfg.get_value("save", "slot", 0)), 0, SaveGame.SLOTS - 1)
+	Engine.max_fps = 30 if _calm else 0
 	if OS.has_feature("web"):
 		_page = JavaScriptBridge.get_interface("vikingr")
 	Sound.set_volume("Music", _music)
@@ -130,6 +136,9 @@ func _apply_settings() -> void:
 	cfg.set_value("view", "blood", Blood.shown)
 	cfg.set_value("audio", "effects", _effects)
 	cfg.set_value("save", "kept", _kept)
+	cfg.set_value("save", "slot", SaveGame.slot)
+	cfg.set_value("view", "shaking", Hero.shaking)
+	cfg.set_value("view", "calm", _calm)
 	cfg.save(SETTINGS)
 
 
@@ -210,6 +219,8 @@ func _build(title: bool) -> void:
 		fresh.size_flags_horizontal = side
 		fresh.pressed.connect(_confirm_new.bind(fresh))
 		_box.add_child(fresh)
+	if title:
+		_box.add_child(_slots())
 	if _page:
 		_box.add_child(_backup_row(title, saved, side))
 	var note := ""
@@ -249,6 +260,46 @@ func _backup_row(title: bool, saved: bool, side: int) -> Control:
 			_page.restore(_on_code))
 		row.add_child(back)
 	return row
+
+
+## Three lives side by side; the lit one is played.
+func _slots() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	for i in SaveGame.SLOTS:
+		var who := SaveGame.who(i)
+		var b := _small("%d  ·  %s" % [i + 1, who if who != "" else "boş"], func() -> String:
+			SaveGame.slot = i
+			_apply_settings()
+			_build.call_deferred(true)
+			return "")
+		b.modulate = Color.WHITE if i == SaveGame.slot else Color(1, 1, 1, 0.5)
+		row.add_child(b)
+	return row
+
+
+## A small button that changes something and then says how it stands.
+func _small(text: String, change: Callable) -> Button:
+	var b := UI.button(text)
+	b.custom_minimum_size = Vector2(130, 44 if _touch else 34)
+	b.add_theme_font_size_override("font_size", 15)
+	b.pressed.connect(func() -> void:
+		var now: String = change.call()
+		if now != "":
+			b.text = now)
+	return b
+
+
+func _level_text() -> String:
+	return "Zorluk: " + ["Kolay", "Normal", "Sert"][Hero.level()]
+
+
+func _shake_text() -> String:
+	return "Sarsıntı: " + ("Açık" if Hero.shaking > 0.0 else "Kapalı")
+
+
+func _calm_text() -> String:
+	return "Pil dostu: " + ("Açık" if _calm else "Kapalı")
 
 
 func _put_back(args: Array) -> void:
@@ -342,6 +393,20 @@ func _controls_card(title: bool) -> Control:
 				Blood.clear(self)
 				_player().wipe())
 		r.add_child(blood)
+		var more := HBoxContainer.new()
+		more.add_theme_constant_override("separation", 12)
+		more.add_child(_small(_level_text(), func() -> String:
+			Hero.flags["level"] = (Hero.level() + 1) % 3
+			SaveGame.request()
+			return _level_text()))
+		more.add_child(_small(_shake_text(), func() -> String:
+			Hero.shaking = 0.0 if Hero.shaking > 0.0 else 1.0
+			return _shake_text()))
+		more.add_child(_small(_calm_text(), func() -> String:
+			_calm = not _calm
+			Engine.max_fps = 30 if _calm else 0
+			return _calm_text()))
+		v.add_child(more)
 		var speeds := _speed_report() if _gauge else ""
 		if speeds != "":
 			v.add_child(UI.label(speeds, 17, UI.GOLD))

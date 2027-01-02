@@ -301,18 +301,32 @@ func _build_marker(color: Color) -> Still:
 	return pic
 
 
+## Where to go next is looked up five times a second, not in every frame.
+var _look_in := 0.0
+var _goal_kept := []
+var _hint_kept := []
+var _others_kept := []
+
+
 func _process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var resting: bool = player != null and player.get("seated") == true or solemn
 	_standing.visible = not solemn
-	var goal := _objective(player) if player and not resting else []
+	_look_in -= delta
+	var look := _look_in <= 0.0
+	if look:
+		_look_in = 0.2
+		_goal_kept = _objective(player) if player else []
+		_hint_kept = Story.rumor_goal(get_tree()) if player and not _mission else []
+		_others_kept = Story.side_goals(get_tree()) if player and not _mission else []
+	var goal := _goal_kept if player and not resting else []
 	if is_instance_valid(_banner):
 		goal = []
 	_update_marker(_marker, goal, player)
 	_marker.modulate = Color(1.0, 0.45, 0.35) if _alert else Color.WHITE
-	var hint := Story.rumor_goal(get_tree()) if player and not _mission and not resting else []
+	var hint := _hint_kept if player and not _mission and not resting else []
 	_update_marker(_whisper, hint, player)
-	var others := Story.side_goals(get_tree()) if player and not _mission and not resting and not _alert else []
+	var others := _others_kept.filter(func(g: Array) -> bool: return not g.is_empty() and is_instance_valid(g[0])) if player and not _mission and not resting and not _alert else []
 	_map.goals = others.map(func(g: Array) -> Array: return [g, Color(0.62, 0.72, 0.45)]) + [[hint, Color(0.55, 0.76, 0.92)], [goal, UI.GOLD]]
 	# The map shows them all; in the air only the nearest is named.
 	if player:

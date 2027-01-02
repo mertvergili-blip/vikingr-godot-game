@@ -1778,7 +1778,7 @@ func _slow(time: float, scale: float) -> void:
 
 
 func shake(amount: float) -> void:
-	_shake = maxf(_shake, amount)
+	_shake = maxf(_shake, amount * Hero.shaking)
 
 
 ## A blow aimed at the hero.

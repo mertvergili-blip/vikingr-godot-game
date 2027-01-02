@@ -5,7 +5,7 @@ extends Node
 
 signal loaded()
 
-const PATH := "user://save.json"
+const SLOTS := 3
 const TEMP := "user://save.tmp"
 const VERSION := 1
 const INTERVAL := 10.0
@@ -14,6 +14,8 @@ const CODE := "VIKINGR1."
 
 ## True once a game is under way; nothing is written from the title screen.
 var active := false
+## Which of the three lives is being played.
+var slot := 0
 var _due := INTERVAL
 
 
@@ -34,6 +36,23 @@ func _process(delta: float) -> void:
 ## Save shortly; several changes in a row become one write.
 func request() -> void:
 	_due = minf(_due, 0.5)
+
+
+func path(of := slot) -> String:
+	return "user://save.json" if of == 0 else "user://save%d.json" % (of + 1)
+
+
+## A word or two on who lives in a slot, or nothing.
+func who(of: int) -> String:
+	var now := slot
+	slot = of
+	var data := _read()
+	slot = now
+	if data.is_empty():
+		return ""
+	var hero: Variant = data.get("hero")
+	var called: String = str(hero.get("name", "")) if hero is Dictionary else ""
+	return "%s, %d. gün" % [called if called != "" else "Kahraman", int(data.get("day", 0)) + 1]
 
 
 func has_save() -> bool:
@@ -71,14 +90,14 @@ func save() -> bool:
 		return false
 	file.store_string(JSON.stringify(data))
 	file.close()
-	return DirAccess.rename_absolute(TEMP, PATH) == OK
+	return DirAccess.rename_absolute(TEMP, path()) == OK
 
 
 ## The stored game as a line of text the player can keep anywhere.
 func to_code() -> String:
-	if not FileAccess.file_exists(PATH):
+	if not FileAccess.file_exists(path()):
 		return ""
-	return CODE + Marshalls.raw_to_base64(FileAccess.get_file_as_bytes(PATH).compress(FileAccess.COMPRESSION_GZIP))
+	return CODE + Marshalls.raw_to_base64(FileAccess.get_file_as_bytes(path()).compress(FileAccess.COMPRESSION_GZIP))
 
 
 ## Puts such a line back in place of the stored game; false leaves all as it was.
@@ -92,27 +111,27 @@ func from_code(code: String) -> bool:
 	raw = raw.decompress_dynamic(4_000_000, FileAccess.COMPRESSION_GZIP)
 	if raw.is_empty():
 		return false
-	var before := FileAccess.get_file_as_bytes(PATH)
+	var before := FileAccess.get_file_as_bytes(path())
 	_write(raw)
 	if has_save():
 		return true
 	if before.is_empty():
-		DirAccess.remove_absolute(PATH)
+		DirAccess.remove_absolute(path())
 	else:
 		_write(before)
 	return false
 
 
 func _write(raw: PackedByteArray) -> void:
-	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	var file := FileAccess.open(path(), FileAccess.WRITE)
 	if file:
 		file.store_buffer(raw)
 		file.close()
 
 
 func start_new() -> void:
-	if FileAccess.file_exists(PATH):
-		DirAccess.remove_absolute(PATH)
+	if FileAccess.file_exists(path()):
+		DirAccess.remove_absolute(path())
 	Fame.steinar_fame = 20.0
 	GameClock.time_of_day = GameClock.START_TIME
 	GameClock.day = 0
@@ -179,10 +198,10 @@ func _restore_fields(data: Dictionary) -> void:
 
 ## The stored game, or {} when there is none or it is unreadable.
 func _read() -> Dictionary:
-	if not FileAccess.file_exists(PATH):
+	if not FileAccess.file_exists(path()):
 		return {}
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(PATH)) != OK or not json.data is Dictionary:
+	if json.parse(FileAccess.get_file_as_string(path())) != OK or not json.data is Dictionary:
 		return {}
 	var data: Dictionary = json.data
 	if data.get("version") != float(VERSION):

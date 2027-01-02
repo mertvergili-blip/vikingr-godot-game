@@ -102,7 +102,9 @@ func _process(delta: float) -> void:
 	if _time < 2.0:
 		return
 	var view := get_viewport()
-	if _frames / _time < MIN_FPS and view.scaling_3d_scale > LOWEST:
+	# When only thirty are asked for, thirty are enough.
+	var least := 25.0 if Engine.max_fps == 30 else MIN_FPS
+	if _frames / _time < least and view.scaling_3d_scale > LOWEST:
 		view.scaling_3d_scale = maxf(view.scaling_3d_scale - 0.1, LOWEST)
 		_ceiling = view.scaling_3d_scale
 		_calm = 0
@@ -111,7 +113,7 @@ func _process(delta: float) -> void:
 		if _calm >= 3:
 			_calm = 0
 			view.scaling_3d_scale = minf(view.scaling_3d_scale + 0.1, _ceiling)
-	elif _frames / _time < MIN_FPS * 0.75:
+	elif _frames / _time < least * 0.75:
 		# Then the shadows cast by the sun, and sharpness once more.
 		var sun := get_tree().current_scene.get_node_or_null("Sun") as DirectionalLight3D
 		if sun and sun.shadow_enabled:

@@ -62,7 +62,7 @@ func look(relative: Vector2) -> void:
 
 
 func shake(amount: float) -> void:
-	_shake = maxf(_shake, amount)
+	_shake = maxf(_shake, amount * Hero.shaking)
 
 
 func steer() -> float:

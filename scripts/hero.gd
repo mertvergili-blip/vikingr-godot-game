@@ -17,6 +17,8 @@ const MAX_ARROWS := 24
 const HAIR := [Color(0.36, 0.22, 0.12), Color(0.62, 0.42, 0.18), Color(0.46, 0.17, 0.07), Color(0.09, 0.07, 0.06), Color(0.60, 0.58, 0.54)]
 const CLOTH := [Color(0.20, 0.29, 0.36), Color(0.36, 0.13, 0.10), Color(0.19, 0.27, 0.16), Color(0.33, 0.26, 0.17), Color(0.15, 0.15, 0.17)]
 
+## How much blows rock the picture; a wish of the player, not part of a life.
+var shaking := 1.0
 var hero_name := "Eirik"
 var father := "Halfdan"
 var woman := false
@@ -98,9 +100,15 @@ func build() -> Vector3:
 	return Vector3(0.88, 0.95, 0.9) if woman else Vector3.ONE
 
 
+## How hard life is: 0 for the story, 1 as meant, 2 harsh.
+func level() -> int:
+	return clampi(int(flags.get("level", 1)), 0, 2)
+
+
 func take_damage(amount: float) -> void:
 	if health <= 0.0:
 		return
+	amount *= [0.55, 1.0, 1.45][level()]
 	health = maxf(health - amount, 0.0)
 	hurt.emit(amount)
 	if health <= 0.0:

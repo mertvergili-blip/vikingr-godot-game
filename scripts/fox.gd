@@ -44,10 +44,10 @@ func _build() -> void:
 		bones.set_bone_pose_scale(bones.find_bone("ear_%d" % i), Vector3(1.35, 1.35, 1.35))
 
 
-func _process(delta: float) -> void:
+func _live(delta: float) -> void:
 	if state == State.DOWN:
 		_let_go()
-		super._process(delta)
+		super._live(delta)
 		return
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
 	var far := global_position.distance_to(hero.global_position)
@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 		aim = Aim.NONE
 		prey = null
 		_leap = 0.0
-		super._process(delta)
+		super._live(delta)
 		return
 	_hunger -= delta
 	match aim:
@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 					_mouse_in = randf_range(9.0, 22.0)
 					_leap = 0.001
 					aim = Aim.MOUSE
-			super._process(delta)
+			super._live(delta)
 		Aim.MOUSE:
 			_t += delta
 			visible = far < (64.0 if Mats.plain else 130.0)

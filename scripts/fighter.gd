@@ -161,7 +161,24 @@ func _around(wish: Vector3, to: Vector3) -> Vector3:
 	return wish if aim.length() < 0.05 else Vector3(aim.x, 0, aim.y).normalized() * wish.length()
 
 
+## Friends never pen the hero in: they let them through and step aside.
+func _give_way(delta: float) -> void:
+	if side != "norse" or state == State.DEAD:
+		return
+	var hero := get_tree().get_first_node_in_group("player") as CharacterBody3D
+	if hero == null:
+		return
+	if not hero in get_collision_exceptions():
+		add_collision_exception_with(hero)
+		hero.add_collision_exception_with(self)
+	var off := global_position - hero.global_position
+	if absf(off.y) < 1.5 and Vector2(off.x, off.z).length() < 0.75:
+		off.y = 0.0
+		move_and_collide((off.normalized() if off.length() > 0.05 else hero.global_basis.x) * delta * 2.4)
+
+
 func _physics_process(delta: float) -> void:
+	_give_way(delta)
 	rig.visible = Engine.get_process_frames() - int(get_meta("aside", -99)) > 8
 	if state == State.DEAD:
 		_slide(delta)
@@ -461,7 +478,7 @@ var just_blocked := false
 func _start_swing(windup: float) -> void:
 	breath -= 0.30 if kind == "brute" else 0.23
 	_choose(windup)
-	_windup = windup * {"low": 0.84, "bash": 0.9}.get(move, 1.0)
+	_windup = windup * {"low": 0.84, "bash": 0.9}.get(move, 1.0) * [1.25, 1.0, 0.88][Hero.level()]
 	crushing = kind == "brute" or move in ["low", "bash"]
 	if crushing:
 		_mark.text = "!"
@@ -477,7 +494,7 @@ func _start_swing(windup: float) -> void:
 	elif weapon == "spear" or rig.cut != "":
 		rig.play("Sword_Idle")
 	else:
-		rig.replay("Sword_Attack", windup)
+		rig.replay("Sword_Attack", _windup)
 
 
 ## What they know: the plain blows to begin with, tricks for those who have
