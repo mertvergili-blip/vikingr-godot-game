@@ -116,7 +116,11 @@ var _guarding := 0.0
 ## Blows met with the shield so far, for those who teach it.
 var blocked := 0
 var _reel := 0.0
-var _fallen := false
+var _fallen := false:
+	set(down):
+		_fallen = down
+		if not down and rig:
+			rig.get_up()
 var _shake := 0.0
 var _coil := 0.0
 var _dodged := false
@@ -152,6 +156,7 @@ var _aim := 0.0
 var arena := Vector3.ZERO
 ## Out of the fight for good.
 var beaten := false
+var _floor_y := 0.0
 ## One chance per raid to get back up.
 var _last_stand := true
 var _rise := 0
@@ -1829,7 +1834,16 @@ func _fall() -> void:
 	_cancel_work()
 	_swing = -1.0
 	rig.guard = 0.0
-	rig.replay("Death01")
+	_floor_y = global_position.y
+	# The same loose fall as anyone else, away from the blow.
+	var knock := velocity * Vector3(0.45, 0, 0.45)
+	# While there is still a chance to rise, the body keeps some order.
+	var fall: Fall = null if armed and _last_stand else rig.collapse(knock, knock.normalized() * 3.0 + Vector3.DOWN, 1.2, _ground_at)
+	if fall:
+		velocity = Vector3.ZERO
+		fall.thud = func(at: Vector3) -> void: Sound.play_at("land", at, -5.0)
+	else:
+		rig.replay("Death01")
 	if armed and _last_stand:
 		_last_stand = false
 		_rise = 0
@@ -1837,6 +1851,12 @@ func _fall() -> void:
 		_slow(0.9, 0.35)
 	else:
 		beaten = true
+
+
+## The earth, or the boards of a deck or a floor above it.
+func _ground_at(at: Vector3) -> float:
+	var land: float = get_node("../Terrain").get_height(at.x, at.z)
+	return maxf(land, _floor_y) if _floor_y > land + 0.35 else land
 
 
 ## Sparks off the shield, towards whoever struck it.

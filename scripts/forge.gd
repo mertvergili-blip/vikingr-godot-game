@@ -167,7 +167,7 @@ func spring(at: Vector2, i: int) -> Node3D:
 		kit.tube(stone, [c - Vector3(0, 0.05, 0), c + Vector3(0.02, s * 0.25, 0), c + Vector3(-0.02, s * 0.55, 0.02), c + Vector3(0, s * 0.70, 0)], [s * 0.95, s, s * 0.72, 0.01], 9)
 	root.add_child(Mats.instance(kit.commit()))
 	var wash := InteractPoint.create("Ellerini yıka", 2.6, func() -> void:
-		get_tree().get_first_node_in_group("player").wipe(), 2.2, "PickUp_Table")
+		get_tree().get_first_node_in_group("player").wipe(), 2.2, "Fixing_Kneeling")
 	wash.work_sound = "splash"
 	wash.available = func() -> bool: return get_tree().get_first_node_in_group("player").bloody()
 	root.add_child(wash)

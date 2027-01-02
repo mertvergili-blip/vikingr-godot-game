@@ -243,7 +243,7 @@ func travel(clip: String, speed: float) -> void:
 
 
 func replay(clip: String, speed := 1.0) -> void:
-	_get_up()
+	get_up()
 	_current = clip
 	_warp_to = 1.0
 	anim.speed_scale = speed
@@ -515,7 +515,7 @@ func _lay_aside() -> void:
 		_pole.visible = toil == "" and _burden == null
 
 
-func _get_up() -> void:
+func get_up() -> void:
 	if _fall:
 		_fall.release()
 		_fall = null
