@@ -99,11 +99,17 @@ func _pick_target() -> void:
 
 func _process(delta: float) -> void:
 	_rig.hail = move_toward(_rig.hail, 1.0 if cheering else 0.0, delta * 2.6)
-	position.y = _terrain.get_height(position.x, position.z)
+	if _night == Night.OUT or _night == Night.KNOCK:
+		position.y = _terrain.get_height(position.x, position.z)
+	_show()
+	if _night != Night.OUT and (watching.is_finite() or not _indoors()):
+		_up_and_out()
 	_notice_hero()
 	if watching.is_finite():
 		_turn(watching - Vector2(position.x, position.z), delta)
 		_rig.play("Idle")
+		return
+	if _keep_house(delta):
 		return
 	_maybe_bark(delta)
 	if _talking:
@@ -226,9 +232,217 @@ func _stride(to: Vector2, step: float) -> Vector2:
 func _notice_hero() -> void:
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
 	var near: bool = hero != null and hero.global_position.distance_to(global_position) < 4.5
+	if _rig.asleep:
+		near = false
 	_rig.gaze = hero.global_position + Vector3.UP * 1.62 if near else Vector3.INF
 	_rig.talking = _talking
 	_rig.smile = clampf(Folk.bond(String(name)) / 40.0, -0.4, 0.8) if near and Folk.PEOPLE.has(String(name)) else 0.0
+
+
+# --- home for the night ---------------------------------------------------
+
+enum Night {OUT, KNOCK, ENTER, ABED, LEAVE}
+
+var _night := Night.OUT
+var _house: Dwelling
+var _holding := false
+var _hail := 0.0
+var _cover: MeshInstance3D
+
+
+func can_interact() -> bool:
+	return _rig.visible
+
+
+## Hidden behind a shut door, or stepped out of the hero's picture.
+func _show() -> void:
+	var on: bool = _talking or Engine.get_process_frames() - int(get_meta("aside", -99)) > 8
+	if on and _night != Night.OUT and _house.is_shut() and _in_room():
+		var cam := get_viewport().get_camera_3d()
+		on = cam != null and _house.holds(cam.global_position)
+	_rig.visible = on
+	if _cover:
+		_cover.visible = on and _rig.asleep
+
+
+func _in_room() -> bool:
+	return _house.holds(global_position)
+
+
+## Still in the house or at its door, and not carried off by something else.
+func _indoors() -> bool:
+	if not is_instance_valid(_house):
+		return false
+	var p := _house.to_local(global_position)
+	return absf(p.x) < _house.room.half.x + 0.3 and absf(p.z) < _house.room.out.y + 2.4
+
+
+func _up_and_out() -> void:
+	_night = Night.OUT
+	_hold_door(false)
+	_lie(false)
+	_pick_target()
+
+
+func _hold_door(on: bool) -> void:
+	if on == _holding:
+		return
+	_holding = on
+	if is_instance_valid(_house):
+		_house.guests += 1 if on else -1
+		if on:
+			_house.swing(true)
+
+
+## The sick stay in; children go first. A mother whose son is missing waits up.
+func _abed_by_now() -> bool:
+	var who := String(name)
+	if Folk.is_ill(who):
+		return true
+	var t := GameClock.time_of_day
+	if t > 0.245 and t < (0.83 if tall_as() < 0.9 else 0.96):
+		return false
+	return not (who == "Ragnhild" and Story.pending(who) == "ragnhild_ulf") and not (who == "Ragnhild" and Hero.has("ulf_lost") and not Hero.has("ulf_home"))
+
+
+func tall_as() -> float:
+	return float(get_meta("tall", 1.62)) / 1.62
+
+
+## Goes in, lies down, gets up and comes out. True while it has the say.
+func _keep_house(delta: float) -> bool:
+	if _night == Night.OUT:
+		# Brought back to the bed they were fetched from, and it is day.
+		if is_instance_valid(_house) and _house.holds(global_position) and not _abed_by_now() and not watching.is_finite():
+			global_position = _house.to_global(Vector3(0, 0, _house.room.half.y - 1.2))
+			_night = Night.LEAVE
+			return true
+		if _talking or not visible or _station != Vector3.ZERO or not Homes.BEDS.has(String(name)) or not _abed_by_now():
+			return false
+		if not is_instance_valid(_house):
+			_house = get_tree().get_first_node_in_group("home_" + String(Homes.BEDS[String(name)][0]))
+			if _house == null:
+				return false
+		_sat = 0.0
+		var step := _house.to_global(Vector3(0, 0, _house.room.out.y + 1.75))
+		var hero: Node3D = get_tree().get_first_node_in_group("player")
+		var here := Vector2(position.x, position.z)
+		var unseen: bool = hero == null or Indoors.sealed(hero.global_position) or (hero.global_position.distance_to(global_position) > 40.0 and hero.global_position.distance_to(step) > 40.0)
+		if _house.holds(global_position) or (unseen and not _house.holds(hero.global_position)):
+			_night = Night.ABED
+			_lie(true)
+			return true
+		var to := Vector2(step.x, step.z)
+		if here.distance_to(to) > 0.35:
+			var d := _stride(to, minf(walk_speed * 1.2 * delta, here.distance_to(to)))
+			_turn(d, delta)
+			_rig.travel("Walk", walk_speed * 1.2)
+			return true
+		_night = Night.KNOCK
+	match _night:
+		Night.KNOCK:
+			_hold_door(true)
+			_rig.play("Idle")
+			rotation.y = lerp_angle(rotation.y, _house.global_rotation.y, 1.0 - exp(-7.0 * delta))
+			if _house.open >= 0.95:
+				_night = Night.ENTER
+				_hail = 0.0
+		Night.ENTER:
+			if _cross(Vector3(0, 0, _house.room.half.y - 1.5), delta):
+				_hold_door(false)
+				_rig.play("Idle")
+				_hail += delta
+				# To bed once the door has shut behind them, or after a while
+				# at the fire when there is company.
+				var cam := get_viewport().get_camera_3d()
+				if (_house.is_shut() and not _house.holds(cam.global_position)) or _hail > 4.0:
+					_night = Night.ABED
+					_lie(true)
+		Night.ABED:
+			if _talking and not Folk.is_ill(String(name)):
+				_lie(false)
+				var bed: Vector2 = Homes.BEDS[String(name)][1]
+				global_position = _house.to_global(Vector3(0.95 if bed.x > 0.5 else -0.95, 0, -1.35))
+				var at := _listener.global_position - global_position
+				_turn(Vector2(at.x, at.z), delta)
+				_rig.play("Idle_Talking")
+				if at.length() > 5.0:
+					_end_talk()
+				return true
+			if not _rig.asleep:
+				_lie(true)
+			if not _talking and not _abed_by_now():
+				_lie(false)
+				global_position = _house.to_global(Vector3(0, 0, _house.room.half.y - 1.2))
+				_night = Night.LEAVE
+		Night.LEAVE:
+			_hold_door(true)
+			if _house.open < 0.95:
+				_rig.play("Idle")
+				rotation.y = _house.global_rotation.y + PI
+			elif _cross(Vector3(0, 0, _house.room.out.y + 1.75), delta):
+				_up_and_out()
+	return true
+
+
+## Straight across the floor or over the doorstep; true once there.
+func _cross(spot: Vector3, delta: float) -> bool:
+	var goal := _house.to_global(spot)
+	var to := Vector2(goal.x - global_position.x, goal.z - global_position.z)
+	var step := walk_speed * 1.1 * delta
+	if to.length() > 0.08:
+		var d := to.normalized()
+		global_position.x += d.x * minf(step, to.length())
+		global_position.z += d.y * minf(step, to.length())
+		_turn(d, delta)
+		_rig.travel("Walk", walk_speed * 1.1)
+	# The floor of the house, its doorstep, then the ground.
+	var p := _house.to_local(global_position)
+	var ground: float = _terrain.get_height(global_position.x, global_position.z)
+	global_position.y = lerpf(_house.global_position.y, ground, clampf((p.z - _house.room.out.y) / 1.5, 0.0, 1.0))
+	return to.length() <= 0.08
+
+
+## On the back, head by the headboard, or on the feet again.
+func _lie(down: bool) -> void:
+	_rig.asleep = down
+	_rig.grounded = not down
+	_rig.position = Vector3.ZERO
+	_rig.rotation = Vector3.ZERO
+	remove_meta("head")
+	if _cover:
+		_cover.visible = false
+	if not down:
+		return
+	var bed: Vector2 = Homes.BEDS[String(name)][1]
+	# The head on the pillow, whatever the height: both lie at the same line.
+	var tall := _rig.scale.y
+	global_position = _house.to_global(Vector3(bed.x, 0, -3.42 + 1.53 * tall))
+	global_rotation.y = _house.global_rotation.y + PI
+	_rig.rotation.x = PI * 0.5
+	_rig.position.y = 0.67
+	if _cover == null:
+		_cover = _make_cover(tall)
+		add_child(_cover)
+	_cover.visible = true
+	set_meta("head", 0.75)
+	_rig.play("Idle", 0.5)
+
+
+## A fur drawn up to the chest.
+func _make_cover(tall: float) -> MeshInstance3D:
+	var body := CapsuleMesh.new()
+	body.radius = 0.5
+	body.height = 2.6
+	body.radial_segments = 20
+	body.rings = 6
+	var mi := Mats.instance(body, false)
+	mi.material_override = Mats.textured("fur", Homes.LOOK[String(Homes.BEDS[String(name)][0])][1])
+	mi.rotation.x = PI * 0.5
+	mi.scale = Vector3(0.80, 0.66 * tall, 0.66)
+	# Our own front looks to the foot of the bed.
+	mi.position = Vector3(0, 0.66, 0.49 * tall)
+	return mi
 
 
 static func evening() -> bool:

@@ -1627,7 +1627,9 @@ func _update_camera(delta: float) -> void:
 	var back := minf(_zoom, 2.3) if Indoors.holds(global_position) else lerpf(_zoom + (2.2 if boat or _hull != null else 0.5 if mount else 0.0), 1.75, _aim)
 	# Close behind in a doorway, so that the wall never cuts the view short.
 	back = minf(back, lerpf(back, 1.5, Indoors.tightness(global_position)))
-	arm.spring_length = lerpf(arm.spring_length, back, 1.0 - exp(-9.0 * delta))
+	var open := _clear_of_eaves(back)
+	# In at once, out again gently.
+	arm.spring_length = minf(lerpf(arm.spring_length, back, 1.0 - exp(-9.0 * delta)), open)
 	if is_led() and _vault == null and _led_turn:
 		_yaw = lerp_angle(_yaw, _led_yaw, 1.0 - exp(-5.0 * delta))
 		_pitch = lerpf(_pitch, -0.14, 1.0 - exp(-5.0 * delta))
@@ -1637,6 +1639,71 @@ func _update_camera(delta: float) -> void:
 	# Keep the lens above the waves and the ground.
 	var p := camera.global_position
 	camera.global_position.y = maxf(p.y, maxf(terrain.get_height(p.x, p.z) + 0.25, 0.25))
+	_clear_view()
+
+
+## How far back the lens may go without ending up under somebody's roof,
+## where the boards would fill the picture.
+func _clear_of_eaves(back: float) -> float:
+	if Indoors.holds(global_position) or Indoors.tightness(global_position) > 0.0:
+		return back
+	var from := pivot.global_position
+	var to := from + pivot.global_basis.z * back
+	for n: Node3D in get_tree().get_nodes_in_group("roof") + get_tree().get_nodes_in_group("shelter"):
+		if not n.has_meta("eaves") or n.global_position.distance_to(from) > 18.0:
+			continue
+		var e: Vector2 = n.get_meta("eaves")
+		var a := n.global_transform.affine_inverse() * from
+		var b := n.global_transform.affine_inverse() * to
+		if absf(a.x) < e.x and absf(a.z) < e.y:
+			if n.is_in_group("shelter"):
+				back = _below(a, (b - a) / maxf(back, 0.01), e, back)
+			continue
+		# Where the line crosses the edge of the roof, seen from above.
+		var t0 := 0.0
+		var t1 := 1.0
+		for k: int in [0, 2]:
+			var half := e.x if k == 0 else e.y
+			var d := b[k] - a[k]
+			if absf(d) < 0.001:
+				if absf(a[k]) > half:
+					t1 = -1.0
+				continue
+			t0 = maxf(t0, minf((-half - a[k]) / d, (half - a[k]) / d))
+			t1 = minf(t1, maxf((-half - a[k]) / d, (half - a[k]) / d))
+		if t0 < t1:
+			back = minf(back, maxf(t0 * back, 1.5))
+	return back
+
+
+## Under the open roof of the smithy: as far back as the thatch lets one see.
+func _below(from: Vector3, dir: Vector3, half: Vector2, back: float) -> float:
+	var t := 1.4
+	while t < back:
+		var q := from + dir * t
+		if absf(q.x) > half.x or absf(q.z) > half.y:
+			break
+		if q.y > 3.55 - 0.66 * absf(q.z):
+			return t
+		t += 0.15
+	return back
+
+
+## Somebody between the lens and the hero steps out of the picture.
+func _clear_view() -> void:
+	var eye := camera.global_position
+	var to := global_position + Vector3.UP * 1.2 - eye
+	var far := to.length()
+	for r: CharacterRig in get_tree().get_nodes_in_group("rigs"):
+		var who := r.get_parent() as Node3D
+		if who == null or not (who.is_in_group("villager") or (who is Fighter and (who as Fighter).side == "norse")):
+			continue
+		var off := who.global_position + Vector3.UP * 1.2 - eye
+		var along := off.dot(to) / far
+		var aside := Vector2(off.x, off.z).length() if along < 0.0 else (off - to / far * along).length()
+		var hide: bool = camera.current and ((along > -0.2 and along < far - 0.7 and aside < 0.5) or Vector2(off.x, off.z).length() < 1.6)
+		if hide:
+			who.set_meta("aside", Engine.get_process_frames())
 
 
 func _physics_process(delta: float) -> void:

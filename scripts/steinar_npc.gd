@@ -70,6 +70,9 @@ func _wants_to_steal() -> bool:
 
 
 func _begin() -> void:
+	if _night != Night.OUT:
+		_up_and_out()
+	_rig.visible = true
 	_theft = Theft.SNEAKING
 	_step = 0
 	prompt_text = "Steinar'ı yakala"
@@ -99,7 +102,7 @@ func _richest() -> String:
 
 
 func can_interact() -> bool:
-	return _theft != Theft.FLEEING
+	return _theft != Theft.FLEEING and super()
 
 
 func interact(player: Node) -> void:

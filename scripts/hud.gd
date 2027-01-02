@@ -43,10 +43,13 @@ var _speaker: Label
 var _role: Label
 var _line: Label
 var _toasts: VBoxContainer
+var _news: Array[String] = []
 var _marker: Still
 var _whisper: Still
 var _sides: Array[Still] = []
 var _last_title := ""
+## Lines on the left; the book holds the rest.
+const LISTED := 3
 var _last_fame := 0
 var _panel := ServicePanel.new()
 var _talk := Conversation.new()
@@ -93,8 +96,7 @@ func _ready() -> void:
 	_build_dialogue()
 	_marker = _build_marker(UI.GOLD)
 	_whisper = _build_marker(Color(0.62, 0.78, 0.90))
-	for i in 3:
-		_sides.append(_build_marker(Color(0.80, 0.86, 0.70)))
+	_sides.append(_build_marker(Color(0.80, 0.86, 0.70)))
 	_ignore_mouse()
 	for l: Label in _root.find_children("*", "Label", true, false):
 		_outline(l)
@@ -312,9 +314,15 @@ func _process(delta: float) -> void:
 	_update_marker(_whisper, hint, player)
 	var others := Story.side_goals(get_tree()) if player and not _mission and not resting and not _alert else []
 	_map.goals = others.map(func(g: Array) -> Array: return [g, Color(0.62, 0.72, 0.45)]) + [[hint, Color(0.55, 0.76, 0.92)], [goal, UI.GOLD]]
+	# The map shows them all; in the air only the nearest is named.
+	if player:
+		var here := player.global_position
+		others = others.filter(func(g: Array) -> bool: return not g.is_empty() and is_instance_valid(g[0]))
+		others.sort_custom(func(a: Array, b: Array) -> bool: return a[0].global_position.distance_squared_to(here) < b[0].global_position.distance_squared_to(here))
 	for i in _sides.size():
 		_update_marker(_sides[i], others[i] if i < others.size() else [], player)
 	_update_barks(delta)
+	_next_toast()
 	_pain = move_toward(_pain, 0.0, delta * 0.9)
 	var weak := clampf((35.0 - Hero.health) / 35.0, 0.0, 1.0) * (0.45 + 0.15 * sin(Time.get_ticks_msec() * 0.005))
 	_hurt.modulate.a = maxf(_pain * 0.8, weak) if _root.visible else 0.0
@@ -491,7 +499,8 @@ func _update_marker(m: Still, goal: Array, player: Node3D) -> void:
 	var at: Vector3 = goal[0].global_position + Vector3.UP * 2.5
 	var dist := player.global_position.distance_to(goal[0].global_position)
 	# Nothing outside can be pointed at from inside the house.
-	if dist < 3.5 or dist > (150.0 if m in _sides else 190.0):
+	var roof := Indoors.room(player.global_position)
+	if dist < 3.5 or dist > (150.0 if m in _sides else 190.0) or (roof and not roof.holds(goal[0].global_position)):
 		return
 	m.visible = true
 	# Far off, every fifth metre is enough.
@@ -577,9 +586,9 @@ func _refresh_quest() -> void:
 
 func _refresh_rumors() -> void:
 	var all := Story.rumors() if not _mission else ([] as Array[String])
-	if all.slice(0, 5) == _told:
+	if all.slice(0, LISTED) == _told:
 		return
-	_told = all.slice(0, 5)
+	_told = all.slice(0, LISTED)
 	UI.clear(_rumors)
 	# A long list is only noise; the book holds the rest.
 	for r: String in _told:
@@ -742,7 +751,21 @@ func hide_dialogue() -> void:
 	_dialogue.visible = false
 
 
+## News waits its turn: two lines at a time, the same words only once, and
+## nothing across a banner.
 func toast(text: String) -> void:
+	if text in _news or _toasts.get_children().any(func(c: Node) -> bool: return c.get_meta("text") == text and not c.is_queued_for_deletion()):
+		return
+	_news.append(text)
+	_next_toast()
+
+
+func _next_toast() -> void:
+	if not _news.is_empty() and _toasts.get_child_count() < 2 and not is_instance_valid(_banner):
+		_show_toast(_news.pop_front())
+
+
+func _show_toast(text: String) -> void:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UI.strip(0.72))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -752,6 +775,7 @@ func toast(text: String) -> void:
 	var pic := Still.of(p)
 	pic.side = 0.5
 	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pic.set_meta("text", text)
 	_toasts.add_child(pic)
 	# Its picture is mixed with its own clearness, so all four fade together.
 	pic.modulate = Color.TRANSPARENT

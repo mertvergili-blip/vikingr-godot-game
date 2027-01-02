@@ -29,6 +29,14 @@ const ACROSS := {
 const LODGE := {"half": Vector2(3.4, 5.4), "out": Vector2(3.75, 5.75), "gap": Vector2(1.25, 2.05), "ridge": 4.6, "double": false, "top": 3.4}
 ## Where someone stands who is at home: behind the fire, facing the door.
 const AT_HOME := Vector3(0.1, 0, -1.75)
+## Whose house, and where in it their bed stands.
+const BEDS := {
+	"Torstein": ["Torstein", Vector2(-2.0, -2.75)], "Tove": ["Torstein", Vector2(2.15, -2.95)],
+	"Bjorn": ["Bjorn", Vector2(-1.95, -2.75)], "Steinar": ["Steinar", Vector2(0.0, -2.75)],
+	"Ragnhild": ["Ragnhild", Vector2(-2.0, -2.75)], "Ulf": ["Ragnhild", Vector2(2.15, -2.95)],
+	"Sigrid": ["Sigrid", Vector2(-2.27, -2.75)], "Gunnar": ["Sigrid", Vector2(-1.5, -2.75)], "Leif": ["Sigrid", Vector2(2.15, -2.95)],
+	"Toke": ["Toke", Vector2(-2.3, -2.75)], "Dalla": ["Toke", Vector2(-1.55, -2.75)],
+}
 ## Colour of the boards, of the furs and of the cloth.
 const LOOK := {
 	"Torstein": [Color(0.80, 0.80, 0.78), Color(0.55, 0.52, 0.48), Color(0.30, 0.42, 0.50)],
@@ -37,6 +45,7 @@ const LOOK := {
 	"Ragnhild": [Color(0.96, 0.84, 0.70), Color(0.74, 0.66, 0.54), Color(0.58, 0.24, 0.36)],
 	"Sigrid": [Color(1.0, 0.88, 0.70), Color(0.60, 0.44, 0.28), Color(0.74, 0.56, 0.22)],
 	"Toke": [Color(1.25, 1.08, 0.82), Color(0.66, 0.56, 0.44), Color(0.34, 0.50, 0.36)],
+	"Cabin": [Color(0.82, 0.70, 0.58), Color(0.42, 0.30, 0.20), Color(0.36, 0.30, 0.22)],
 	"Arnkel": [Color(0.86, 0.66, 0.50), Color(0.26, 0.20, 0.16), Color(0.15, 0.26, 0.46)],
 	"Yrsa": [Color(0.90, 0.74, 0.60), Color(0.62, 0.40, 0.22), Color(0.52, 0.14, 0.11)],
 	"Ketil": [Color(1.0, 0.86, 0.66), Color(0.56, 0.46, 0.34), Color(0.66, 0.44, 0.14)],
@@ -53,6 +62,7 @@ const SIGHTS := {
 	"Ragnhild": ["Tezgâha bak", Vector3(-1.5, 0, 0.5), "Yarım bir kumaş. Kenarına küçük kurtlar işlemiş."],
 	"Sigrid": ["El değirmenine bak", Vector3(-1.45, 0, 1.3), "Taşı hâlâ ılık. Az önce un çekilmiş."],
 	"Toke": ["Beşiğe bak", Vector3(-1.2, 0, 0.9), "Yarım bir beşik. Kimseye bir şey söylememişler."],
+	"Cabin": ["Direğe bak", Vector3(-1.7, 0, 1.0), "İki isim kazınmış. Biri Gunnar. Öbürü babanın."],
 	"Arnkel": ["Duvardaki yaya bak", Vector3(-2.1, 0, 2.6), "Yirmi yıldır gerilmemiş. Ama her sabah tozu alınıyor."],
 	"Yrsa": ["Gergideki posta bak", Vector3(-1.5, 0, 0.6), "Ortasında eski bir ok deliği. Dikmiş ama satmamış."],
 	"Ketil": ["Rafa bak", Vector3(1.4, 0, -1.3), "On iki baharat. Yarısının adını o da bilmiyormuş."],
@@ -74,6 +84,7 @@ static func raise(who: String, build: String, into: String) -> Node3D:
 	# Rooms across the water are furnished when someone comes near.
 	var d := Dwelling.create(size, Node3D.new() if ACROSS.has(who) else inside(who), into, "Dışarı çık")
 	root.add_child(d)
+	d.add_to_group("home_" + who)
 	var s: Array = SIGHTS[who]
 	var p := InteractPoint.create(s[0], 0.8, func() -> void: pass)
 	p.action = func() -> void:
@@ -114,6 +125,7 @@ static func inside(who: String) -> Node3D:
 		"Ragnhild": _weaver(root, kit)
 		"Sigrid": _farmer(root, kit)
 		"Toke": _builder(root, kit)
+		"Cabin": _hunter(root, kit)
 		"Arnkel": _lord(root, kit)
 		"Yrsa": _furrier(root, kit)
 		"Ketil": _cook(root, kit)
@@ -298,7 +310,7 @@ static func _light(root: Node3D, at: Vector3) -> void:
 	# Firelight thrown back by wood and cloth: paler than the fire, steady.
 	var fill := OmniLight3D.new()
 	fill.position = at
-	fill.light_color = Color(1.0, 0.84, 0.64)
+	fill.light_color = Color(1.0, 0.92, 0.80)
 	fill.light_energy = 2.3
 	fill.omni_range = 8.5
 	fill.omni_attenuation = 0.8
@@ -648,6 +660,41 @@ static func _furrier(root: Node3D, kit: MeshKit) -> void:
 	_rug(kit, Vector3(0.0, 0, 2.2), Vector2(1.6, 1.7), Mats.textured("fur", Color(0.56, 0.52, 0.47)))
 	_stool(kit, Vector3(1.35, 0, 0.9))
 	_basket(kit, Vector3(2.35, 0, 2.6), 0.3, 0.34)
+
+
+## The cabin in the woods: one bed, hides, antlers and traps.
+static func _hunter(root: Node3D, kit: MeshKit) -> void:
+	_bed(root, kit, "Cabin", Vector3(1.95, 0, -2.75), Vector2(1.5, 2.2))
+	_light(root, Vector3(0.0, 2.0, -0.9))
+	_stretched(kit, 2.3, Color(0.56, 0.38, 0.24))
+	Structures._solid(root, Vector3(0.7, 1.6, 1.5), Vector3(-2.4, 0.7, 2.3))
+	var bark := Mats.textured("bark", Color(1.0, 0.9, 0.8))
+	# The post with the two names.
+	kit.tube(bark, [Vector3(-2.35, 0, 0.9), Vector3(-2.35, WALL + 0.1, 0.9)], [0.13, 0.11], 8)
+	kit.box(Mats.flat(Color(0.80, 0.62, 0.42)), Transform3D(Basis(), Vector3(-2.235, 1.35, 0.9)), Vector3(0.03, 0.42, 0.13), 0)
+	for i in 5:
+		kit.beam(Mats.flat(Color(0.20, 0.13, 0.08)), Vector3(-2.21, 1.20 + i * 0.07, 0.86), Vector3(-2.21, 1.23 + i * 0.07, 0.94 - 0.02 * (i % 2)), 0.012)
+	_table(root, kit, "Cabin", Vector3(2.2, 0, 1.0), Vector2(0.9, 1.5))
+	_cup(kit, Vector3(2.15, 0.76, 0.7), _clay())
+	_cup(kit, Vector3(2.35, 0.76, 1.3), _clay())
+	_jug(kit, Vector3(2.4, 0.76, 1.0), 0.8)
+	_stool(kit, Vector3(1.4, 0, 0.8))
+	_stool(kit, Vector3(1.45, 0, 1.5))
+	_axe(kit, Transform3D(Basis(Vector3.BACK, 0.16), Vector3(-1.2, 0.0, -3.7)))
+	_spear(kit, Vector3(-2.45, 0.0, -3.65), Vector3(-2.0, 2.0, -3.8))
+	_spear(kit, Vector3(-2.15, 0.0, -3.65), Vector3(-1.7, 2.0, -3.8))
+	# Hides over a pole, antlers by the bed.
+	kit.beam(bark, Vector3(-2.72, 1.75, -2.9), Vector3(-2.72, 1.75, -0.4), 0.06)
+	for i in 3:
+		kit.box(Mats.textured("fur", [Color(0.44, 0.30, 0.20), Color(0.60, 0.56, 0.50), Color(0.56, 0.36, 0.20)][i]), Transform3D(Basis(Vector3.BACK, 0.04), Vector3(-2.68, 1.25, -2.5 + i * 0.8)), Vector3(0.05, 1.0 - 0.1 * (i % 2), 0.66))
+	var bone := Mats.flat(Color(0.80, 0.72, 0.58), 0.7)
+	for s: float in [-1.0, 1.0]:
+		kit.tube(bone, [Vector3(s * 0.05, 1.75, -3.86), Vector3(s * 0.30, 1.98, -3.78), Vector3(s * 0.38, 2.28, -3.70)], [0.03, 0.024, 0.01], 6)
+		kit.tube(bone, [Vector3(s * 0.24, 1.93, -3.80), Vector3(s * 0.16, 2.16, -3.66)], [0.02, 0.008], 5)
+	kit.box(Mats.textured("planks", Color(0.6, 0.5, 0.42)), Transform3D(Basis(), Vector3(0, 1.72, -3.90)), Vector3(0.26, 0.34, 0.05))
+	_chest(root, kit, Vector3(-2.35, 0, -1.6))
+	_rug(kit, Vector3(0.0, 0, 2.2), Vector2(1.5, 1.8), Mats.textured("fur", Color(0.40, 0.29, 0.20)))
+	_basket(kit, Vector3(2.4, 0, 2.7), 0.28, 0.34)
 
 
 ## Ketil: sausages, onions, a wall of jars and more pots than he needs.

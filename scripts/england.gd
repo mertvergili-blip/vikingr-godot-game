@@ -250,7 +250,7 @@ func _land() -> void:
 	var hud := Interactable.hud(self)
 	hud.banner("İngiltere kıyısı", "Gece. Nöbetçiler uzağı görmüyor" if _night else "Gün ağarıyor. Her gölge görünür")
 	await get_tree().create_timer(5.0).timeout
-	hud.bark(_hero, "Eğilirsem (C) beni geç fark ederler.", 6.0)
+	hud.bark(_hero, "Eğilirsem beni geç fark ederler.", 6.0)
 
 
 # --- Alarm --------------------------------------------------------------

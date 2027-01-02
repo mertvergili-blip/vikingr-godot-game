@@ -27,6 +27,8 @@ var _bar := StaticBody3D.new()
 var _want := false
 var _passing := false
 var _clear := 0.0
+## People of the house on their way through the door.
+var guests := 0
 var _inside := false
 
 
@@ -107,7 +109,12 @@ func _hang(into: String, out: String) -> void:
 	for s: float in ([-1.0, 1.0] if room.double else [-1.0]):
 		var leaf := Node3D.new()
 		leaf.position = Vector3(s * gap.x * 0.5, 0.0, z)
-		leaf.add_child(Mats.instance(_planks(wide - 0.02, gap.y - 0.03, -s)))
+		var boards := Mats.instance(_planks(wide - 0.02, gap.y - 0.03, -s))
+		if Mats.plain:
+			Joinery.fold(boards)
+			# A door is a few dots from across the water.
+			boards.visibility_range_end = 95.0
+		leaf.add_child(boards)
 		add_child(leaf)
 		_leaves.append(leaf)
 	var cs := CollisionShape3D.new()
@@ -176,7 +183,7 @@ func _process(delta: float) -> void:
 		# Falls shut once nobody stands in its way.
 		var p := to_local(hero.global_position) - Vector3(0, 0, room.half.y)
 		_clear = _clear + delta if Vector2(p.x, p.z).length() > 1.75 else 0.0
-		if _clear > 0.25:
+		if _clear > 0.25 and guests <= 0:
 			swing(false)
 	if is_shut() and now != _inside:
 		_inside = now

@@ -332,6 +332,7 @@ static func house(length: float, width: float, grand := false, build := "", room
 		dh = room.gap.y
 		gap = Vector2(dw, dh + Dwelling.SILL)
 	var front := l + 0.02
+	root.set_meta("eaves", Vector2(w + 1.15, over + 0.2))
 
 	kit.box(sheet("stones"), Transform3D(Basis(), Vector3(0, -0.35, 0)), Vector3(width + 0.3, 1.1, length + 0.3), 1, 1.0)
 	for s: float in [-1.0, 1.0]:

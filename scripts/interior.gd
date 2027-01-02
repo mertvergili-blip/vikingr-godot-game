@@ -188,7 +188,7 @@ static func great_hall() -> Node3D:
 	for z: float in [-4.5, 4.5]:
 		var fill := OmniLight3D.new()
 		fill.position = Vector3(0, 3.2, z)
-		fill.light_color = Color(1.0, 0.80, 0.56)
+		fill.light_color = Color(1.0, 0.88, 0.70)
 		fill.light_energy = 1.5
 		fill.omni_range = 12.0
 		fill.omni_attenuation = 0.8

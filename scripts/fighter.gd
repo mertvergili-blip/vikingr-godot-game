@@ -120,6 +120,7 @@ func _around(wish: Vector3, to: Vector3) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	rig.visible = Engine.get_process_frames() - int(get_meta("aside", -99)) > 8
 	if state == State.DEAD:
 		return
 	_cool = maxf(_cool - delta, 0.0)

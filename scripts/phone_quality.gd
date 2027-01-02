@@ -52,10 +52,15 @@ func _lighten() -> void:
 	var village := scene.get_node_or_null("Village")
 	if village and village.has_method("fixed"):
 		Joinery.join(village, village.fixed())
+		Afar.watch(village, Vector2.ZERO, village.get_children().filter(func(n: Node) -> bool: return n.is_in_group("joined")))
 	var cabin := scene.get_node_or_null("Cabin") as Node3D
 	if cabin:
 		Joinery.join(cabin, [cabin])
 	get_tree().call_group("neighbours", "join_up")
+	for part: String in ["Training", "Forge"]:
+		if scene.has_node(part):
+			for m: MeshInstance3D in scene.get_node(part).find_children("*", "MeshInstance3D", true, false):
+				Joinery.fold(m)
 	# Every other tuft of grass, and only near the hero.
 	var green := scene.get_node_or_null("Vegetation")
 	if green:

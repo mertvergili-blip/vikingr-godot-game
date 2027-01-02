@@ -138,6 +138,8 @@ static func boat() -> Node3D:
 ## Open-sided smithy.
 static func smithy() -> Node3D:
 	var root := Node3D.new()
+	root.add_to_group("shelter", true)
+	root.set_meta("eaves", Vector2(3.0, 2.7))
 	var kit := MeshKit.new()
 	var snow := MeshKit.new()
 	for x: float in [-2.0, 2.0]:
@@ -389,7 +391,7 @@ static func fire_light(at: Vector3, radius: float, energy: float) -> OmniLight3D
 	l.position = at
 	l.omni_range = radius
 	l.light_energy = energy
-	l.light_color = Color(1.0, 0.58, 0.25)
+	l.light_color = Color(1.0, 0.72, 0.43)
 	return l
 
 

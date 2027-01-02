@@ -3,8 +3,9 @@ extends Node3D
 ## The hunters' cabin up in the woods: nights alone, and the one who comes
 ## for the meat.
 
-const AT := Vector2(-18, -90)
-const YARD := Vector2(-18, -82.5)
+## On the flat of the ridge, the door away from the village.
+const AT := Vector2(-15, -90)
+const YARD := AT + Vector2(0, -7.5)
 
 var _terrain: Node
 var _bear: Predator
@@ -14,22 +15,24 @@ var _busy := false
 func _ready() -> void:
 	add_to_group("cabin")
 	_terrain = get_node("../Terrain")
-	var hut := Structures.longhouse(6.0, 4.4, false, "log")
-	hut.position = _ground(AT) - Vector3.UP * 0.12
+	var hut := Homes.raise("Cabin", "log", "Kulübeye gir")
+	var floor_y := Homes.floor_over(_terrain, Vector3(AT.x, AT.y, PI))
+	hut.position = Vector3(AT.x, floor_y, AT.y)
+	hut.rotation.y = PI
 	add_child(hut)
-	hut.add_child(Structures.smoke(Vector3(0, 4.4, 0), 0.6))
 	var pile := Structures.log_pile()
-	pile.position = _ground(AT + Vector2(3.9, 1.5))
+	pile.position = _ground(AT - Vector2(4.9, 1.5))
 	pile.rotation.y = PI * 0.5
 	add_child(pile)
 	var fire := Structures.campfire()
-	fire.position = _ground(YARD + Vector2(4.2, 1.0))
+	fire.position = _ground(YARD - Vector2(4.2, 1.0))
 	fire.scale = Vector3.ONE * 0.7
 	add_child(fire)
 	add_child(_rack())
 	var door := InteractPoint.create("Kulübede geceyi bekle", 1.6, _wait_out)
 	add_child(door)
-	door.global_position = _ground(AT + Vector2(0, 4.2))
+	# By the bed.
+	door.global_position = hut.position + Vector3(-0.95, 0, 1.35)
 	door.available = func() -> bool: return Hero.has("cabin_started") and not Hero.has("bear_slain") and not _busy
 	door.add_to_group("cabin_door")
 
@@ -50,8 +53,8 @@ func _rack() -> Node3D:
 	kit.box(hide, Transform3D(Basis(), Vector3(-0.42, 1.15, 0)), Vector3(0.72, 1.2, 0.02))
 	kit.box(hide, Transform3D(Basis(), Vector3(0.48, 1.22, 0)), Vector3(0.6, 1.0, 0.02))
 	var n := Mats.instance(kit.commit())
-	n.position = _ground(AT + Vector2(-5.2, 3.5))
-	n.rotation.y = 0.9
+	n.position = _ground(AT - Vector2(-5.9, 3.9))
+	n.rotation.y = 0.9 + PI
 	return n
 
 
@@ -70,12 +73,12 @@ func _wait_out() -> void:
 	Folk.catch_up()
 	Hero.health = Hero.MAX_HEALTH
 	Hero.food = maxf(Hero.food, 45.0)
-	hero.place(_ground(AT + Vector2(0, 4.6)) + Vector3.UP * 0.1, PI)
-	_bear = get_tree().get_first_node_in_group("hunt").release("bear", YARD + Vector2(-3.0, 9.0), false)
+	hero.place(_ground(AT - Vector2(0, 6.5)) + Vector3.UP * 0.1, 0.0)
+	_bear = get_tree().get_first_node_in_group("hunt").release("bear", YARD - Vector2(-3.0, 9.0), false)
 	_bear.stand_and_fight = true
-	_bear.rotation.y = PI
-	_bear._yaw = PI
-	_bear.home = YARD + Vector2(-3.0, 9.0)
+	_bear.rotation.y = 0.0
+	_bear._yaw = 0.0
+	_bear.home = YARD - Vector2(-3.0, 9.0)
 	_bear.angered.connect(func(_who: Predator) -> void:
 		Interactable.hud(self).banner("Ayı", "Pençesini karşıla, sendelerken bitir")
 		Sound.battle = true)

@@ -81,6 +81,9 @@ func _dock(mid: Vector2, dir: Vector2, length: float) -> void:
 ## For phones: stalls, houses and barrels drawn in a few large pieces.
 func join_up() -> void:
 	Joinery.join(self, get_children().filter(func(n: Node) -> bool: return n is Node3D and not _fine.has(n) and not n is InteractPoint and n.get_script() == null))
+	var all := get_children().filter(func(n: Node) -> bool: return n.is_in_group("joined"))
+	for i in 2:
+		Afar.watch(self, [MARKET, ISLE][i], all.filter(func(m: MeshInstance3D) -> bool: return ((m.global_transform * m.get_aabb()).get_center().x > 0.0) == (i == 0)))
 	for near in _fine:
 		var was := near.visible
 		near.visible = true

@@ -106,6 +106,8 @@ var _jolt := Vector2.ZERO
 var _jolt_v := Vector2.ZERO
 var _look := Vector2.ZERO
 var _blink := randf_range(1.0, 5.0)
+## Eyes shut.
+var asleep := false
 var _time := randf() * 50.0
 var _near := false
 var _dt := 0.016
@@ -301,7 +303,7 @@ func _ration(delta: float, cam: Camera3D, off: float) -> float:
 
 
 func _face() -> void:
-	_blink -= _dt
+	_blink = -0.08 if asleep else _blink - _dt
 	if _blink < -0.16:
 		_blink = 0.12 if randf() < 0.15 else randf_range(2.2, 6.0)
 	var m: ShaderMaterial = _skin.get_surface_override_material(0)
