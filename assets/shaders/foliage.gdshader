@@ -33,7 +33,9 @@ void vertex() {
 	vec3 line = hero_pos + vec3(0.0, 1.1, 0.0) - CAMERA_POSITION_WORLD;
 	float along = clamp(dot(w - CAMERA_POSITION_WORLD, line) / max(dot(line, line), 0.01), 0.0, 0.92);
 	float off = length(w - CAMERA_POSITION_WORLD - line * along);
-	veil = dot(line, line) < 120.0 ? (1.0 - smoothstep(0.5, 1.5, off)) * (1.0 - sinks) : 0.0;
+	veil = dot(line, line) < 120.0 ? (1.0 - smoothstep(1.0, 1.5, off)) * (1.0 - sinks) : 0.0;
+	// A bough right at the lens would hang over the whole picture.
+	veil = max(veil, (1.0 - smoothstep(2.4, 3.2, length(w - CAMERA_POSITION_WORLD))) * (1.0 - sinks));
 	vary = fract(sin(dot(o.xz, vec2(12.99, 78.23))) * 4375.5);
 }
 
