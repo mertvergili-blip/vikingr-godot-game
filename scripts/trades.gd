@@ -63,6 +63,15 @@ func _prop(kit: MeshKit, at: Transform3D, solid := Vector3.ZERO) -> Node3D:
 	return root
 
 
+## The same for what was shaped in Blender.
+func _made(part: String, at: Transform3D) -> void:
+	var mi := Norse.thing(part)
+	mi.transform = at
+	var root := Node3D.new()
+	root.add_child(mi)
+	_village.add_child(root)
+
+
 ## Somebody standing at `from` and looking at `to`.
 static func _facing(from: Vector3, to: Vector3) -> Vector3:
 	return Vector3(from.x, from.z, atan2(from.x - to.x, from.z - to.z))
@@ -134,8 +143,7 @@ const BLOCK := Vector2(-5.9, -4.9)
 func _wood() -> void:
 	var at := _ground(BLOCK.x, BLOCK.y)
 	var kit := MeshKit.new()
-	kit.tube(Mats.textured("bark"), [Vector3(0, -0.2, 0), Vector3(0, 0.40, 0)], [0.36, 0.33], 12)
-	kit.tube(Mats.textured("planks", Color(1.7, 1.45, 1.15)), [Vector3(0, 0.40, 0), Vector3(0, 0.405, 0)], [0.33, 0.01], 12)
+	_made("stump", Transform3D(Basis().scaled(Vector3(1.4, 0.84, 1.4)), at))
 	# What he has split so far lies all about.
 	for i in 11:
 		var a := i * 2.4 + 0.5
@@ -284,10 +292,7 @@ func _nets() -> void:
 
 ## A length of trunk to sit on, as high as a bench.
 func _stool(at: Vector3) -> void:
-	var kit := MeshKit.new()
-	kit.tube(Mats.textured("bark"), [Vector3(0, -0.15, 0), Vector3(0, 0.48, 0)], [0.25, 0.23], 11)
-	kit.tube(Mats.textured("planks", Color(1.7, 1.45, 1.15)), [Vector3(0, 0.48, 0), Vector3(0, 0.485, 0)], [0.23, 0.01], 11)
-	_prop(kit, Transform3D(Basis(), _ground(at.x, at.z)))
+	_made("stump", Transform3D(Basis(), _ground(at.x, at.z)))
 
 
 # --- Sigrid ----------------------------------------------------------------
@@ -298,9 +303,7 @@ func _kitchen() -> void:
 	var at := _ground(POT.x, POT.y)
 	var kit := MeshKit.new()
 	var iron := Mats.flat(Color(0.10, 0.10, 0.105), 0.55, 0.5)
-	for i in 3:
-		var a := TAU * i / 3.0 + 0.5
-		kit.beam(Norse.timber(), Vector3(cos(a) * 0.85, -0.1, sin(a) * 0.85), Vector3(-cos(a) * 0.06, 2.05, -sin(a) * 0.06), 0.07)
+	_made("tripod", Transform3D(Basis(), at))
 	kit.tube(iron, [Vector3(0, 1.92, 0), Vector3(0, 1.08, 0)], [0.011, 0.011], 5)
 	var ring: Array = []
 	for k in 9:
@@ -314,12 +317,6 @@ func _kitchen() -> void:
 		var a := i * 2.4
 		var r := 0.05 + 0.023 * i
 		kit.tube(Mats.flat([Color(0.72, 0.36, 0.12), Color(0.36, 0.15, 0.08), Color(0.55, 0.60, 0.24)][i % 3], 0.5), [Vector3(cos(a) * r, 0.795, sin(a) * r), Vector3(cos(a) * r, 0.815, sin(a) * r), Vector3(cos(a) * r, 0.82, sin(a) * r)], [0.028, 0.024, 0.002], 6)
-	for i in 9:
-		var a := TAU * i / 9.0
-		kit.tube(Mats.textured("rock", Color(0.75, 0.72, 0.68)), [Vector3(cos(a) * 0.52, -0.05, sin(a) * 0.52), Vector3(cos(a) * 0.52, 0.06, sin(a) * 0.52), Vector3(cos(a) * 0.51, 0.13, sin(a) * 0.51)], [0.12, 0.115, 0.03], 7)
-	for i in 4:
-		var a := i * 1.57 + 0.3
-		kit.tube(Mats.textured("bark", Color(0.5, 0.45, 0.4)), [Vector3(cos(a) * 0.40, 0.03, sin(a) * 0.40), Vector3(cos(a) * -0.05, 0.20, sin(a) * -0.05)], [0.05, 0.04], 6)
 	_prop(kit, Transform3D(Basis(), at), Vector3(0.9, 0.9, 0.9))
 	var fire := Structures.flames(at + Vector3(0, 0.10, 0), 0.5)
 	fire.visibility_range_end = 45.0
@@ -336,10 +333,7 @@ func _kitchen() -> void:
 	var feet := _ground(at.x + 0.80, at.z + 0.12)
 	var board := _ground(at.x + 0.75, at.z - 1.25)
 	var table := MeshKit.new()
-	for x: float in [-0.5, 0.5]:
-		for z: float in [-0.2, 0.2]:
-			table.beam(Norse.timber(), Vector3(x, -0.1, z), Vector3(x * 0.92, 0.76, z * 0.8), 0.07)
-	table.box(Norse.timber(true), Transform3D(Basis(), Vector3(0, 0.79, 0)), Vector3(1.25, 0.06, 0.52), 2)
+	_made("table", Transform3D(Basis(), board))
 	for i in 5:
 		var o := Vector3(-0.48 + i * 0.09, 0.86, -0.10 + 0.07 * (i % 2))
 		table.tube(Mats.flat([Color(0.78, 0.36, 0.10), Color(0.80, 0.76, 0.62)][i % 2], 0.7), [o + Vector3(-0.01, 0, -0.11), o, o + Vector3(0, 0.0, 0.09)], [0.004, 0.028, 0.022], 7)

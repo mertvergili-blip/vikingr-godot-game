@@ -426,18 +426,24 @@ static var _made := {}
 ## A part shaped in Blender, hung with the materials of the game. It is left
 ## out of Joinery: whole, it grows simpler by itself with the distance.
 static func made(part: String) -> MeshInstance3D:
-	if _made.is_empty():
-		var scene: Node = (load("res://assets/props/houses.glb") as PackedScene).instantiate()
-		for n: Node in scene.find_children("*", "MeshInstance3D", true, false):
-			var mesh := (n as MeshInstance3D).mesh
-			for i in mesh.get_surface_count():
-				mesh.surface_set_material(i, _dress(mesh.surface_get_material(i).resource_name))
-			_made[String(n.name)] = mesh
-		scene.free()
 	# On phones the plain walls and the roof behind it throw the shadow.
-	var mi := Mats.instance(_made[part], not Mats.plain)
+	var mi := thing(part, not Mats.plain)
 	mi.set_meta("whole", true)
 	return mi
+
+
+## Small things from the same workshop, to be joined with their neighbours.
+static func thing(part: String, shadow := true) -> MeshInstance3D:
+	if _made.is_empty():
+		for file: String in ["houses", "yard"]:
+			var scene: Node = (load("res://assets/props/%s.glb" % file) as PackedScene).instantiate()
+			for n: Node in scene.find_children("*", "MeshInstance3D", true, false):
+				var mesh := (n as MeshInstance3D).mesh
+				for i in mesh.get_surface_count():
+					mesh.surface_set_material(i, _dress(mesh.surface_get_material(i).resource_name))
+				_made[String(n.name)] = mesh
+			scene.free()
+	return Mats.instance(_made[part], shadow)
 
 
 ## Tints as in BASE of the tool; what is darker is so by its own tone.

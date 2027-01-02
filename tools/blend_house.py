@@ -676,18 +676,29 @@ PARTS = {
     "daub": (frame, purlins, stones, doorway, bench), "home": (frame, purlins, stones, doorway, bench),
     "lodge": (staves, purlins, stones, doorway, gable_boards), "hall": (staves, purlins, stones, doorway, gable_boards),
 }
-for kind, makers in PARTS.items():
-    setup(kind)
-    house, count = Part(), []
-    for make in makers:
-        n = sum(len(f) - 2 for f in house.f)
-        make(house)
-        count.append(f"{make.__name__} {sum(len(f) - 2 for f in house.f) - n}")
-    write(house, kind, shade(house, surroundings(house), 1.1))
-    print(kind, "tris", sum(len(f) - 2 for f in house.f), count)
-setup("log")
-for name, make, size in (("smith", smith, ()), ("leaf", leaf, (1.2, 2.0)), ("leaf_wide", leaf, (0.9, 2.45))):
-    part = Part()
-    make(part, *size)
-    write(part, name, shade(part, (part.v, part.f), 0.25))
-bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB", export_yup=True, export_normals=True, export_tangents=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_materials="EXPORT", export_image_format="NONE")
+
+
+def save(path):
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_normals=True, export_tangents=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_materials="EXPORT", export_image_format="NONE")
+
+
+def main():
+    for kind, makers in PARTS.items():
+        setup(kind)
+        house, count = Part(), []
+        for make in makers:
+            n = sum(len(f) - 2 for f in house.f)
+            make(house)
+            count.append(f"{make.__name__} {sum(len(f) - 2 for f in house.f) - n}")
+        write(house, kind, shade(house, surroundings(house), 1.1))
+        print(kind, "tris", sum(len(f) - 2 for f in house.f), count)
+    setup("log")
+    for name, make, size in (("smith", smith, ()), ("leaf", leaf, (1.2, 2.0)), ("leaf_wide", leaf, (0.9, 2.45))):
+        part = Part()
+        make(part, *size)
+        write(part, name, shade(part, (part.v, part.f), 0.25))
+    save(sys.argv[-1])
+
+
+if __name__ == "__main__":
+    main()

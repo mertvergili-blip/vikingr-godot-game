@@ -99,10 +99,7 @@ func _fence(points: Array) -> void:
 
 func _torch(p: Vector2) -> void:
 	var root := Node3D.new()
-	var kit := MeshKit.new()
-	kit.tube(Mats.textured("bark"), [Vector3(0, -0.4, 0), Vector3(0, 1.9, 0)], [0.08, 0.065], 6)
-	kit.tube(Mats.flat(Color(0.2, 0.2, 0.21), 0.6, 0.6), [Vector3(0, 1.8, 0), Vector3(0, 2.08, 0)], [0.08, 0.15], 7)
-	root.add_child(Mats.instance(kit.commit()))
+	root.add_child(Norse.thing("torch"))
 	root.add_child(Structures.flames(Vector3(0, 2.1, 0), 0.42))
 	root.add_child(Structures.fire_light(Vector3(0, 2.5, 0), 7.0, 1.1))
 	_put(root, p.x, p.y, 0.0)

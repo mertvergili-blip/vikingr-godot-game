@@ -71,54 +71,30 @@ static func _roof_y(profile: Array, x: float) -> float:
 
 static func barrel() -> Node3D:
 	var root := Node3D.new()
-	var kit := MeshKit.new()
-	kit.tube(_wood(), [Vector3(0, 0, 0), Vector3(0, 0.25, 0), Vector3(0, 0.5, 0), Vector3(0, 0.75, 0), Vector3(0, 1.0, 0)], [0.29, 0.35, 0.37, 0.35, 0.29], 14, 0.5)
-	kit.tube(Mats.textured("planks", Color(1.3, 1.2, 1.1)), [Vector3(0, 0.96, 0), Vector3(0, 0.965, 0)], [0.28, 0.005], 14)
-	for h: Array in [[0.1, 0.33], [0.32, 0.37], [0.68, 0.37], [0.9, 0.33]]:
-		kit.tube(_iron(), [Vector3(0, h[0] - 0.03, 0), Vector3(0, h[0] + 0.03, 0)], [h[1], h[1]], 14)
-	root.add_child(Mats.instance(kit.commit()))
+	root.add_child(Norse.thing("barrel"))
 	_solid(root, Vector3(0.62, 1.0, 0.62), Vector3(0, 0.5, 0))
 	return root
 
 
 static func crate(size := 0.8) -> Node3D:
 	var root := Node3D.new()
-	var kit := MeshKit.new()
-	var h := size * 0.5
-	kit.box(_wood(), Transform3D(Basis(), Vector3(0, h, 0)), Vector3.ONE * size * 0.94, 1, 0.8)
-	for x: float in [-h, h]:
-		for z: float in [-h, h]:
-			kit.beam(_dark(), Vector3(x, 0, z), Vector3(x, size, z), 0.09)
-	for y: float in [0.03, size]:
-		for s: float in [-h, h]:
-			kit.beam(_dark(), Vector3(-h, y, s), Vector3(h, y, s), 0.085)
-			kit.beam(_dark(), Vector3(s, y, -h), Vector3(s, y, h), 0.085)
-	root.add_child(Mats.instance(kit.commit()))
-	_solid(root, Vector3.ONE * size, Vector3(0, h, 0))
+	var box := Norse.thing("crate")
+	box.scale = Vector3.ONE * size
+	root.add_child(box)
+	_solid(root, Vector3.ONE * size, Vector3(0, size * 0.5, 0))
 	return root
 
 
 static func signpost() -> Node3D:
 	var root := Node3D.new()
-	var kit := MeshKit.new()
-	kit.tube(Mats.textured("bark", Color(1.3, 1.2, 1.1)), [Vector3(0, -0.4, 0), Vector3(0, 2.0, 0)], [0.09, 0.07], 7)
-	kit.box(_wood(), Transform3D(Basis.from_euler(Vector3(0, 0.25, 0.04)), Vector3(0.28, 1.72, 0.04)), Vector3(0.95, 0.24, 0.05), 0, 1.2)
-	kit.box(_wood(), Transform3D(Basis.from_euler(Vector3(0, -0.4, -0.03)), Vector3(-0.26, 1.38, 0.04)), Vector3(0.9, 0.22, 0.05), 0, 1.2)
-	root.add_child(Mats.instance(kit.commit()))
+	root.add_child(Norse.thing("signpost"))
 	_solid(root, Vector3(0.2, 2.0, 0.2), Vector3(0, 1.0, 0))
 	return root
 
 
 static func log_pile() -> Node3D:
 	var root := Node3D.new()
-	var kit := MeshKit.new()
-	for row in 3:
-		for i in 4 - row:
-			var p := Vector3((i - (3 - row) * 0.5) * 0.44, 0.2 + row * 0.38, sin(i * 5.0 + row) * 0.08)
-			kit.tube(Mats.textured("bark"), [p - Vector3(0, 0, 1.0), p + Vector3(0, 0, 1.0)], [0.22, 0.21], 9)
-			for s: float in [-1.0, 1.0]:
-				kit.tube(Mats.textured("planks", Color(1.7, 1.45, 1.15)), [p + Vector3(0, 0, s * 1.0), p + Vector3(0, 0, s * 1.005)], [0.2, 0.01], 9)
-	root.add_child(Mats.instance(kit.commit()))
+	root.add_child(Norse.thing("log_pile"))
 	_solid(root, Vector3(1.8, 1.2, 2.0), Vector3(0, 0.5, 0))
 	return root
 
@@ -144,10 +120,15 @@ static func smithy() -> Node3D:
 	var snow := MeshKit.new()
 	for x: float in [-2.0, 2.0]:
 		for z: float in [-1.6, 1.6]:
-			kit.beam(_dark(), Vector3(x, -0.4, z), Vector3(x, 2.5, z), 0.22)
 			_solid(root, Vector3(0.3, 3, 0.3), Vector3(x, 1.2, z))
-	for z: float in [-1.6, 1.6]:
-		kit.beam(_dark(), Vector3(-2.5, 2.5, z), Vector3(2.5, 2.5, z), 0.2)
+	root.add_child(Norse.made("smithy"))
+	var anvil := Norse.thing("anvil")
+	anvil.position = Vector3(0.8, 0, 0.3)
+	root.add_child(anvil)
+	var tub := Norse.thing("tub")
+	tub.position = Vector3(1.62, 0, -0.72)
+	root.add_child(tub)
+	_solid(root, Vector3(0.6, 1.0, 0.6), tub.position + Vector3(0, 0.4, 0))
 	var drop := Vector3(0, -1.65, 2.5)
 	for s: float in [-1.0, 1.0]:
 		var run := Vector3(0, drop.y, drop.z * s)
@@ -175,19 +156,12 @@ static func smithy() -> Node3D:
 			down.reverse()
 		kit.quad(_dark(), down, uv)
 		snow.quad(Mats.snow(), p.map(func(v: Vector3) -> Vector3: return v + Vector3(0, 0.2, 0)), uv)
-		for x: float in [-2.84, 2.84]:
-			kit.beam(Norse.timber(), Vector3(x, 4.02, 0), Vector3(x, 4.02, 0) + run * 1.03, 0.1, 0.34)
-	kit.beam(_dark(), Vector3(-3.0, 3.95, 0), Vector3(3.0, 3.95, 0), 0.22)
-	kit.box(Norse.sheet("tar", Color(1.3, 1.2, 1.12)), Transform3D(Basis(), Vector3(0, 1.1, -1.65)), Vector3(4.0, 2.4, 0.12), 1, 1.0)
 	_solid(root, Vector3(4.0, 3, 0.3), Vector3(0, 1.2, -1.65))
 	_hearth(kit, Vector3(-0.9, 0, -0.9))
 	_solid(root, Vector3(1.5, 1.6, 1.0), Vector3(-0.9, 0.4, -0.9))
-	kit.tube(Mats.textured("bark"), [Vector3(0.8, -0.1, 0.3), Vector3(0.8, 0.55, 0.3)], [0.3, 0.27], 10)
-	kit.box(_iron(), Transform3D(Basis(), Vector3(0.8, 0.63, 0.3)), Vector3(0.24, 0.16, 0.2))
-	kit.box(_iron(), Transform3D(Basis(), Vector3(0.84, 0.77, 0.3)), Vector3(0.64, 0.14, 0.2))
 	_solid(root, Vector3(0.6, 1.2, 0.6), Vector3(0.8, 0.5, 0.3))
-	for i in 3:
-		shield(kit, Transform3D(Basis(), Vector3(-0.1 + i * 0.85, 1.65, -1.55)), [Color(1.4, 0.5, 0.35), Color(0.5, 0.75, 0.5), Color(0.5, 0.65, 1.0)][i], 0.36)
+	for i in 2:
+		shield(kit, Transform3D(Basis(), Vector3(0.62 + i * 0.85, 1.62, -1.5)), [Color(1.4, 0.5, 0.35), Color(0.5, 0.65, 1.0)][i], 0.36)
 	root.add_child(Mats.instance(kit.commit()))
 	root.add_child(Mats.snow_cap(snow))
 	root.add_child(fire_light(Vector3(-0.9, 1.5, -0.6), 5.0, 1.6))
@@ -195,19 +169,9 @@ static func smithy() -> Node3D:
 	return root
 
 
-## Stone forge: a sooty trough of coals on a mortared base, bellows behind.
+## The coals in the stone forge, and the bellows behind.
 static func _hearth(kit: MeshKit, at: Vector3) -> void:
-	var soot := Mats.textured("rock", Color(0.26, 0.24, 0.23), 0.6, true)
-	kit.box(Norse.sheet("stones"), Transform3D(Basis(), at + Vector3(0, 0.25, 0)), Vector3(1.5, 0.9, 1.0), 1, 1.0)
-	for s: float in [-1.0, 1.0]:
-		kit.tube(soot, [at + Vector3(-0.78, 0.76, s * 0.42), at + Vector3(0, 0.78, s * 0.46), at + Vector3(0.78, 0.76, s * 0.42)], [0.13, 0.15, 0.13], 7)
-		kit.tube(soot, [at + Vector3(s * 0.7, 0.76, -0.45), at + Vector3(s * 0.7, 0.76, 0.45)], [0.14, 0.14], 7)
-	kit.box(Mats.flat(Color(0.95, 0.24, 0.03), 1.0, 0.0, 1.4), Transform3D(Basis(), at + Vector3(0, 0.74, 0)), Vector3(1.1, 0.05, 0.64))
-	for i in 15:
-		var a := i * 2.4
-		var r := 0.09 + 0.026 * i
-		var p := at + Vector3(cos(a) * r * 1.25, 0.79, sin(a) * r * 0.68)
-		kit.box(Mats.flat(Color(0.05, 0.045, 0.045)), Transform3D(Basis.from_euler(Vector3(i * 1.3, a, i * 0.7)), p), Vector3(0.13, 0.07, 0.08))
+	kit.box(Mats.flat(Color(0.95, 0.24, 0.03), 1.0, 0.0, 1.4), Transform3D(Basis(), at + Vector3(0, 0.725, 0)), Vector3(0.95, 0.05, 0.56))
 	# Bellows on their stand.
 	var b := at + Vector3(-1.02, 0.95, 0)
 	var hide := Norse.sheet("hide")
@@ -223,18 +187,7 @@ static func _hearth(kit: MeshKit, at: Vector3) -> void:
 
 static func campfire() -> Node3D:
 	var root := Node3D.new()
-	var kit := MeshKit.new()
-	for i in 6:
-		var a := TAU * i / 6
-		kit.tube(Mats.textured("bark", Color(0.6, 0.55, 0.5)), [Vector3(cos(a) * 0.75, 0.05, sin(a) * 0.75), Vector3(cos(a) * -0.05, 0.55, sin(a) * -0.05)], [0.1, 0.07], 6)
-	root.add_child(Mats.instance(kit.commit()))
-	for i in 11:
-		var a := TAU * i / 11
-		var r := Mats.instance(Flora.rock(i % 3))
-		r.position = Vector3(cos(a) * 1.15, 0.05, sin(a) * 1.15)
-		r.scale = Vector3.ONE * 0.24
-		r.rotation.y = a * 3.0
-		root.add_child(r)
+	root.add_child(Norse.thing("campfire"))
 	root.add_child(flames(Vector3(0, 0.15, 0), 1.0))
 	root.add_child(smoke(Vector3(0, 1.4, 0), 0.7))
 	root.add_child(fire_light(Vector3(0, 1.3, 0), 13.0, 2.2))
@@ -244,11 +197,7 @@ static func campfire() -> Node3D:
 
 static func bench() -> Node3D:
 	var root := Node3D.new()
-	var kit := MeshKit.new()
-	kit.tube(Mats.textured("bark"), [Vector3(-1.1, 0.25, 0), Vector3(1.1, 0.25, 0)], [0.27, 0.25], 9)
-	for s: float in [-1.0, 1.0]:
-		kit.tube(Mats.textured("planks", Color(1.7, 1.5, 1.2)), [Vector3(s * 1.1, 0.25, 0), Vector3(s * 1.105, 0.25, 0)], [0.25, 0.01], 9)
-	root.add_child(Mats.instance(kit.commit()))
+	root.add_child(Norse.thing("bench"))
 	_solid(root, Vector3(2.2, 0.55, 0.5), Vector3(0, 0.25, 0))
 	return root
 

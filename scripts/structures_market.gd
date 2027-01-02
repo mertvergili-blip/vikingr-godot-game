@@ -14,12 +14,7 @@ static func _bark() -> Material: return Mats.textured("bark", Color(1.0, 0.9, 0.
 static func stall(kind: String, color: Color) -> Node3D:
 	var root := Node3D.new()
 	var kit := MeshKit.new()
-	for x: float in [-1.5, 1.5]:
-		kit.tube(_bark(), [Vector3(x, -0.4, 0.75), Vector3(x, 2.15, 0.75)], [0.06, 0.05], 7)
-		kit.tube(_bark(), [Vector3(x, -0.4, -0.95), Vector3(x, 2.65, -0.95)], [0.06, 0.05], 7)
-		kit.beam(_dark(), Vector3(x, 2.1, 0.95), Vector3(x, 2.66, -1.1), 0.07)
-	kit.beam(_dark(), Vector3(-1.7, 2.14, 0.75), Vector3(1.7, 2.14, 0.75), 0.07)
-	kit.beam(_dark(), Vector3(-1.7, 2.62, -0.95), Vector3(1.7, 2.62, -0.95), 0.07)
+	root.add_child(Norse.thing("stall"))
 	# Striped awning that sags between its poles and hangs over in front.
 	var one := Mats.textured("cloth", color, 1.0)
 	var two := Mats.textured("cloth", Color(0.92, 0.84, 0.68), 1.0)
@@ -41,12 +36,6 @@ static func stall(kind: String, color: Color) -> Node3D:
 			var mat := one if c % 2 == 0 else two
 			kit.quad(mat, p, uv)
 			kit.quad(mat, q, uq)
-	# Counter on trestles.
-	kit.box(_wood(), Transform3D(Basis(), Vector3(0, 0.86, 0.45)), Vector3(2.9, 0.06, 0.34), 0)
-	kit.box(_wood(), Transform3D(Basis(), Vector3(0, 0.86, 0.10)), Vector3(2.9, 0.06, 0.34), 0)
-	for x: float in [-1.15, 1.15]:
-		kit.beam(_dark(), Vector3(x, 0.84, 0.28), Vector3(x - 0.1, -0.2, 0.58), 0.07)
-		kit.beam(_dark(), Vector3(x, 0.84, 0.28), Vector3(x + 0.1, -0.2, -0.02), 0.07)
 	match kind:
 		"fur": _furs(kit)
 		"food": _food(kit)

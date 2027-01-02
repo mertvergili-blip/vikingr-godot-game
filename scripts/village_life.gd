@@ -59,42 +59,15 @@ func _build_store() -> void:
 	root.rotation.y = 0.35
 	add_child(root)
 	var kit := MeshKit.new()
-	var dark := Norse.timber()
-	var warm := Norse.timber(true)
-	var stone := Mats.textured("rock", Color(0.8, 0.78, 0.74), 0.8, true)
 	# Mushroom stones: no mouse climbs past the cap.
-	for x: float in [-1.25, 1.25]:
-		for z: float in [-1.25, 1.25]:
-			kit.tube(stone, [Vector3(x, -0.4, z), Vector3(x, 0.34, z), Vector3(x, 0.36, z), Vector3(x, 0.44, z), Vector3(x, 0.54, z), Vector3(x, 0.58, z)], [0.30, 0.2, 0.34, 0.40, 0.33, 0.05], 10)
-	kit.box(dark, Transform3D(Basis(), Vector3(0, 0.66, 0)), Vector3(3.1, 0.18, 3.1), 0)
-	var gap := 0.27
-	for i in 8:
-		var y := 0.88 + i * gap
-		for s: float in [-1.0, 1.0]:
-			if i < 7:
-				Norse.timber_log(kit, Vector3(s * 1.3, y, -1.66), Vector3(s * 1.3, y, 1.66), 0.15, 0.95 + 0.12 * sin(i * 2.3 + s))
-			Norse.timber_log(kit, Vector3(-1.66, y + gap * 0.5, s * 1.3), Vector3(1.66, y + gap * 0.5, s * 1.3), 0.15, 0.95 + 0.12 * sin(i * 3.1 + s))
-	for i in 4:
-		var half := 1.5 - (i + 1) * 0.33
-		for s: float in [-1.0, 1.0]:
-			Norse.timber_log(kit, Vector3(-half, 3.18 + i * gap, s * 1.3), Vector3(half, 3.18 + i * gap, s * 1.3), 0.15)
+	root.add_child(Norse.made("store"))
 	var snow := MeshKit.new()
 	var profile := [Vector2(0, 4.28), Vector2(0.7, 3.73), Vector2(1.4, 3.18), Vector2(2.1, 2.62)]
 	Norse.roof(kit, snow, profile, 1.95, "turf", 4.0)
-	Norse._barge(kit, profile, 1.95, false, 4.28)
 	# Birch bark peeps out under the turf.
 	for s: float in [-1.0, 1.0]:
 		kit.box(Mats.textured("bark", Color(3.2, 2.9, 2.6)), Transform3D(Basis(), Vector3(s * 2.13, 2.36, 0)), Vector3(0.08, 0.09, 3.8), 2)
-		kit.box(warm, Transform3D(Basis(), Vector3(s * 2.13, 2.24, 0)), Vector3(0.1, 0.16, 3.9), 2)
-		kit.beam(warm, Vector3(s * 0.56, 0.75, 1.5), Vector3(s * 0.56, 2.45, 1.5), 0.18)
-		kit.box(Structures._iron(), Transform3D(Basis(), Vector3(-0.08, 1.58 + s * 0.45, 1.53)), Vector3(0.72, 0.06, 0.03))
 	root.add_child(Norse._grass_on(profile, 1.95))
-	kit.box(Norse.sheet("tar", Color(1.25, 0.98, 0.76)), Transform3D(Basis(), Vector3(0, 1.6, 1.46)), Vector3(0.95, 1.6, 0.1), 1, 1.0)
-	kit.box(warm, Transform3D(Basis(), Vector3(0, 2.5, 1.5)), Vector3(1.5, 0.2, 0.22), 0)
-	for i in 3:
-		kit.box(warm, Transform3D(Basis(), Vector3(0, 0.16 + i * 0.2, 2.2 - i * 0.28)), Vector3(1.0, 0.1, 0.3), 0)
-	for s: float in [-1.0, 1.0]:
-		kit.beam(warm, Vector3(s * 0.34, -0.05, 2.3), Vector3(s * 0.34, 0.62, 1.55), 0.1)
 	root.add_child(Mats.instance(kit.commit()))
 	root.add_child(Mats.snow_cap(snow))
 	Structures._solid(root, Vector3(3.3, 4.0, 3.3), Vector3(0, 1.8, 0))
