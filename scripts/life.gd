@@ -65,6 +65,7 @@ func _build_points() -> void:
 			var end := along * (1.65 if (hero - seat).dot(along) > 0.0 else -1.65)
 			way = [_ground(seat + end), _ground(feet + end * 0.8), _ground(feet)]
 		_hero.sit_down(_ground(feet) + Vector3.UP * 0.02, atan2(seat.x, seat.y), way))
+	add_child(Cookfire.over(_ground(Vector2.ZERO), 1.62))
 	var s: float = _terrain.shore_z(3.0)
 	var ship := _point("Yelken aç", Vector3(4.0, 0.62, s + 4.6), 0.9, _ask_sail)
 	ship.available = func() -> bool: return not GameClock.is_winter() and (Hero.raids > 0 or (QuestManager.is_active() and QuestManager.current_quest().has("manual")))
@@ -144,6 +145,7 @@ func _build_room() -> void:
 	add_child(house)
 	_point("Uyu", HOME * Vector3(-2.1, 0, -2.6), 0.9, _sleep)
 	_point("Ocağın başında mevsimi geçir", HOME * Vector3(-1.2, 0, 0.3), 0.7, func() -> void: Interactable.hud(self).converse("wait_season", "Ocak", "Babanın evi", null))
+	add_child(Cookfire.over(HOME * Vector3(-0.1, 0, 0.95), 1.18, HOME.basis * Vector3.LEFT))
 	_point("Babanın kalkanına bak", HOME * Vector3(0, 0, -4.1), 0.8, _look_shield)
 
 
@@ -162,8 +164,8 @@ func _sleep() -> void:
 	if t > 0.5 and Uprising.tonight():
 		get_tree().call_group("uprising", "begin")
 		return
-	_hero.set_enabled(false)
-	await Curtain.close(1.0)
+	await _lie_down()
+	await Curtain.close(1.2)
 	var robbed: bool = get_node("../Steinar").night_passed()
 	if t > 0.5:
 		GameClock.day += 1
@@ -188,9 +190,97 @@ func _sleep() -> void:
 		kinds.append("shame")
 	await Curtain.tell([DREAMS[kinds.pick_random()].pick_random()] + (["Ocak gece yarısı söndü. Titreyerek uyandın. Kışın her gece 2 odun gerek."] if cold else []))
 	SaveGame.save()
-	_hero.set_enabled(true)
+	_hero.rig.asleep = false
 	await Curtain.open(1.4)
+	await _rise()
+	_hero.set_enabled(true)
 	Interactable.hud(self).banner("%s, %d. gün" % [GameClock.SEASONS[GameClock.season()], GameClock.season_day()], "Ambarın kapısı açık kalmış. Steinar!" if robbed else "Yeni bir sabah")
+
+
+var _bed_cam: Camera3D
+var _cover: MeshInstance3D
+const BED := Vector3(-2.42, 0, -2.52)
+const EDGE := Vector3(-1.62, 0, -2.75)
+
+
+## To the edge of the bed, sits, swings the legs up and draws the fur over.
+func _lie_down() -> void:
+	var out := HOME.basis * Vector3.RIGHT
+	var yaw := atan2(-out.x, -out.z)
+	await _hero.sit_down(HOME * (EDGE + Vector3(0, 0.12, 0)), yaw, [HOME * Vector3(-1.1, 0, EDGE.z)])
+	_hero.set_enabled(false)
+	_hero.stand()
+	_hero.set_physics_process(false)
+	if _bed_cam == null:
+		_bed_cam = Camera3D.new()
+		_bed_cam.fov = 52.0
+		add_child(_bed_cam)
+		_bed_cam.look_at_from_position(HOME * Vector3(0.35, 1.95, -1.55), HOME * Vector3(-2.25, 0.75, -3.35))
+	_bed_cam.make_current()
+	var hud := Interactable.hud(self)
+	hud.visible = false
+	_hero.rig.grounded = false
+	_hero.rig.play("Sitting_Idle")
+	await get_tree().create_timer(0.5, false).timeout
+	_hero.rig.play("Idle", 0.5)
+	await _tip(_hero.rig.global_transform, _abed(), 0.95)
+	_cover = _fur()
+	_cover.visible = true
+	await get_tree().create_timer(0.7, false).timeout
+	_hero.rig.asleep = true
+	await get_tree().create_timer(0.9, false).timeout
+
+
+func _abed() -> Transform3D:
+	var size: Vector3 = _hero.rig.scale
+	return Transform3D(HOME.basis * Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(size), HOME * (BED + Vector3(0, 0.74, 0)))
+
+
+func _tip(from: Transform3D, to: Transform3D, time: float) -> void:
+	var a := from.basis.get_rotation_quaternion()
+	var b := to.basis.get_rotation_quaternion()
+	var size: Vector3 = _hero.rig.scale
+	var t := create_tween()
+	t.tween_method(func(k: float) -> void:
+		_hero.rig.global_transform = Transform3D(Basis(a.slerp(b, k)) * Basis.from_scale(size), from.origin.lerp(to.origin, k) + Vector3.UP * 0.10 * sin(k * PI)), 0.0, 1.0, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await t.finished
+
+
+## Eyes open, legs out of bed, up.
+func _rise() -> void:
+	await get_tree().create_timer(0.8, false).timeout
+	_cover.visible = false
+	var out := HOME.basis * Vector3.RIGHT
+	var beside := HOME * Vector3(-1.15, 0.05, -2.3)
+	var up := Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.z)) * Basis.from_scale(_hero.rig.scale), beside)
+	await _tip(_hero.rig.global_transform, up, 1.0)
+	_end_sleep()
+	_hero.place(beside, atan2(-out.x, -out.z))
+
+
+func _end_sleep() -> void:
+	_hero.rig.transform = Transform3D(Basis.from_scale(_hero.rig.scale), Vector3.ZERO)
+	_hero.rig.grounded = true
+	_hero.rig.asleep = false
+	_hero.set_physics_process(true)
+	_hero.camera.make_current()
+	Interactable.hud(self).visible = true
+
+
+## A bear's or a sheep's hide drawn up to the chest.
+func _fur() -> MeshInstance3D:
+	if _cover:
+		return _cover
+	var body := CapsuleMesh.new()
+	body.radius = 0.5
+	body.height = 2.6
+	body.radial_segments = 20
+	body.rings = 6
+	var mi := Mats.instance(body, false)
+	mi.material_override = Mats.textured("fur", Color(0.44, 0.34, 0.27), 3.0)
+	add_child(mi)
+	mi.global_transform = HOME * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(0.88, 0.66, 0.88)), BED + Vector3(0, 0.69, -0.40))
+	return mi
 
 
 ## Sits out the rest of the season; the village lives on meanwhile.

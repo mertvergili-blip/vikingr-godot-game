@@ -205,14 +205,53 @@ static func stick(long: float) -> Node3D:
 	return Mats.instance(kit.commit())
 
 
-## A joint of meat on a stick; `done` runs from raw to roasted.
-static func spit(done := 0.0) -> Node3D:
+## A joint of meat or a fish on a stick; `done` runs from raw to roasted.
+static func spit(what := "meat", done := 0.0) -> Node3D:
 	var root := stick(0.60)
-	var lump := meat(0.085, done)
-	lump.position.y = 0.62
-	lump.name = "Meat"
+	root.add_child(joint(what, done))
+	return root
+
+
+## The same broken off short, for the hand that eats it.
+static func bite(what: String) -> Node3D:
+	var root := stick(0.14)
+	var lump := joint(what, 1.0)
+	lump.position.y = 0.13
 	root.add_child(lump)
 	return root
+
+
+static func joint(what: String, done: float) -> Node3D:
+	var lump := meat(0.085, done) if what == "meat" else fish(done)
+	lump.position.y = 0.62
+	lump.name = "Meat"
+	return lump
+
+
+## Nose up along the stick.
+static func fish(done := 0.0) -> Node3D:
+	var kit := MeshKit.new()
+	var back := Mats.flat(Color(0.30, 0.36, 0.38).lerp(Color(0.30, 0.17, 0.07), done), 0.5)
+	kit.tube(back, [Vector3(0, -0.13, 0), Vector3(0, -0.10, 0), Vector3(0, 0.0, 0), Vector3(0, 0.08, 0), Vector3(0, 0.13, 0)], [0.010, 0.016, 0.040, 0.032, 0.006], 8)
+	for s: float in [-1.0, 1.0]:
+		kit.quad(back, [Vector3(0, -0.12, 0), Vector3(0, -0.20, s * 0.045), Vector3(0, -0.18, 0), Vector3(0, -0.12, 0)], [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], Color.WHITE, Vector3.RIGHT)
+	return Mats.instance(kit.commit())
+
+
+## What goes to the mouth, held at 0 and eaten from the far end.
+static func morsel(res: String) -> Node3D:
+	var kit := MeshKit.new()
+	match res:
+		"milk":
+			var wood := Mats.textured("planks", Color(0.95, 0.78, 0.58), 2.0)
+			kit.tube(wood, [Vector3(0, -0.045, 0), Vector3(0, -0.04, 0), Vector3(0, 0.055, 0), Vector3(0, 0.050, 0)], [0.005, 0.036, 0.042, 0.034], 10)
+			kit.tube(Mats.flat(Color(0.93, 0.90, 0.82), 0.4), [Vector3(0, 0.038, 0), Vector3(0, 0.040, 0)], [0.034, 0.002], 10)
+		"egg":
+			kit.tube(Mats.flat(Color(0.86, 0.76, 0.62), 0.5), [Vector3(0, 0.0, 0), Vector3(0, 0.012, 0), Vector3(0, 0.035, 0), Vector3(0, 0.058, 0), Vector3(0, 0.066, 0)], [0.003, 0.018, 0.024, 0.014, 0.003], 9)
+		_:
+			# A flat round of barley bread, torn on one side.
+			kit.tube(Mats.textured("dirt", Color(1.9, 1.35, 0.85)), [Vector3(0, 0.055, -0.018), Vector3(0, 0.055, -0.014), Vector3(0, 0.055, 0.012), Vector3(0, 0.055, 0.018)], [0.01, 0.070, 0.066, 0.01], 11)
+	return Mats.instance(kit.commit())
 
 
 static func needle() -> Node3D:

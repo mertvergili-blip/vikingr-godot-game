@@ -5,6 +5,7 @@ extends Node
 signal changed()
 signal hurt(amount: float)
 signal fell()
+signal ate(res: String)
 signal wrote(text: String)
 
 const MAX_HEALTH := 100.0
@@ -104,13 +105,15 @@ func take_damage(amount: float) -> void:
 		fell.emit()
 
 
-func eat(res: String) -> void:
+func eat(res: String, roasted := false) -> void:
 	if Inventory.get_amount(res) <= 0:
 		return
 	Inventory.add(res, -1)
-	food = minf(food + MEALS[res][0], 100.0)
-	health = minf(health + MEALS[res][1], MAX_HEALTH)
-	Sound.play("eat", -5.0)
+	food = minf(food + MEALS[res][0] * (1.25 if roasted else 1.0), 100.0)
+	health = minf(health + MEALS[res][1] * (1.5 if roasted else 1.0), MAX_HEALTH)
+	if not roasted:
+		Sound.play("eat", -5.0)
+		ate.emit(res)
 	changed.emit()
 
 

@@ -85,7 +85,7 @@ func _build(mi: MeshInstance3D, o: Dictionary) -> ArrayMesh:
 		_learn(mi.mesh)
 	var mesh := ArrayMesh.new()
 	if o.has("over"):
-		if o.cape.a > 0.0:
+		if o.cape.a > 0.0 and not o.pelt:
 			_cape(o)
 			_flush(mesh, _shader("garment"))
 		if o.pelt:
@@ -306,16 +306,17 @@ func _blob(center: Vector3, shape: Callable, color: Color, w: Array, uv2 := Vect
 
 
 ## Strip of strands through `path`; each normal says which way it faces.
-func _lock(path: Array, normals: Array, width: float, color: Color, weights: Array, loose := 0.0, half := 0) -> void:
+func _lock(path: Array, normals: Array, width: float, color: Color, weights: Array, loose := 0.0, half := 0, tips := 1.0) -> void:
 	var base := _v.size()
 	var shade := _rng.randf_range(0.82, 1.14)
 	for i in path.size():
 		var t := float(i) / (path.size() - 1)
 		var along: Vector3 = path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]
 		var n: Vector3 = normals[i]
-		var side := along.cross(n).normalized() * width * 0.5
+		var side := along.cross(n).normalized() * width * 0.5 * lerpf(1.0, minf(tips, 1.0), t)
 		var w: Array = weights[i] if weights.size() > 1 else weights[0]
-		var c := Color(color.r * shade, color.g * shade, color.b * shade)
+		var lit := shade if tips == 1.0 else shade * lerpf(0.90, 1.04, t)
+		var c := Color(color.r * lit, color.g * lit, color.b * lit)
 		for k in 2:
 			_vertex(path[i] + side * (k * 2 - 1), n, c, w, Vector2(half * 0.5 + 0.02 + k * 0.46, t), Vector2(loose * t, 0))
 	for i in path.size() - 1:
@@ -899,7 +900,7 @@ func _beard(s: Sculpt, o: Dictionary, head: Array) -> void:
 
 ## A bear's hide hung over the shoulders down to the calves, paws and all.
 func _bearskin() -> void:
-	var tone := Color(0.36, 0.245, 0.155)
+	var tone := Color(0.47, 0.375, 0.285)
 	var shape := func(u: float, t: float) -> Vector3:
 		# u: -1..1 around the back, t: shoulder to hem.
 		var a := u * lerpf(2.15, 1.55, smoothstep(0.0, 0.6, t))
@@ -916,19 +917,19 @@ func _bearskin() -> void:
 			var u := k / 10.0 - 1.0
 			var p: Vector3 = shape.call(u, t * 0.97)
 			var w: Array = _near(p * Vector3(0.9, 1, 0.9)) if t < 0.18 else _named([["spine_03", maxf(1.0 - t * 1.15, 0.0)], ["pelvis", minf(t * 1.15, 1.0)]])
-			row.append([p * Vector3(0.97, 1, 0.97), tone * 0.55, w, Vector2(0.28, 0.35), Vector2(smoothstep(0.15, 1.0, t) * 0.8, 0)])
+			row.append([p * Vector3(0.97, 1, 0.97), tone * 0.45, w, Vector2(0.28, 0.35), Vector2(smoothstep(0.15, 1.0, t) * 0.8, 0)])
 		rows.append(row)
 	_grid(rows, false)
-	var rowsn := 13 if Mats.plain else 18
+	var rowsn := 15 if Mats.plain else 20
 	for r in rowsn:
 		var t := float(r) / rowsn
-		var count := 24 if Mats.plain else 34
+		var count := 30 if Mats.plain else 42
 		for k in count:
-			var u := lerpf(-1.0, 1.0, (k + 0.5 * (r % 2)) / (count - 0.5))
+			var u := lerpf(-1.0, 1.0, (k + 0.5 * (r % 2) + _rng.randf_range(-0.3, 0.3)) / (count - 0.5))
 			var root: Vector3 = shape.call(u, t)
 			var below: Vector3 = shape.call(u, minf(t + 0.11, 1.08))
 			var out := Vector3(root.x, 0.06, root.z + 0.03).normalized()
-			var long := (below - root) * _rng.randf_range(0.85, 1.35)
+			var long := (below - root) * _rng.randf_range(1.2, 2.3) + Vector3(_rng.randf_range(-0.035, 0.035), 0, 0)
 			var path: Array = []
 			var face: Array = []
 			for j in 3:
@@ -936,7 +937,7 @@ func _bearskin() -> void:
 				path.append(root + long * q + out * (0.012 + 0.028 * sin(q * 2.2)))
 				face.append(out)
 			var w: Array = _near(root * Vector3(0.9, 1, 0.9)) if t < 0.18 else _named([["spine_03", maxf(1.0 - t * 1.15, 0.0)], ["pelvis", minf(t * 1.15, 1.0)]])
-			_lock(path, face, 0.062, tone.lerp(Color(0.58, 0.42, 0.27), _rng.randf() * 0.45), [w], smoothstep(0.15, 1.0, t) * 0.8, k % 2)
+			_lock(path, face, 0.060, tone.lerp(Color(0.64, 0.52, 0.39), 0.24 + 0.22 * sin(u * 7.0 + t * 9.0) * cos(t * 13.0 - u * 3.0)), [w], smoothstep(0.15, 1.0, t) * 0.8, 1 if _rng.randf() < 0.7 else 0, 0.9)
 	# The ruff folds outward at the neck; two forepaws hang on the chest.
 	for layer in 3:
 		for k in 34:
@@ -952,7 +953,7 @@ func _bearskin() -> void:
 				var q := j / 2.0
 				path.append(root + out * 0.040 * sin(q * 2.0 + 0.5) + Vector3(sin(a) * 0.8, -0.60, cos(a) * 0.7) * 0.105 * q)
 				face.append(out)
-			_lock(path, face, 0.058, tone.lerp(Color(0.62, 0.45, 0.30), _rng.randf() * 0.5), [_near(root)], 0.05, k % 2)
+			_lock(path, face, 0.055, tone.lerp(Color(0.64, 0.52, 0.39), 0.35), [_near(root)], 0.05, 1 if k % 3 else 0, 0.9)
 	for s: float in [-1.0, 1.0]:
 		for k in 9:
 			var a := TAU * k / 9.0
@@ -963,7 +964,7 @@ func _bearskin() -> void:
 				var out := Vector3(sin(a), 0, cos(a))
 				path.append(Vector3(s * lerpf(0.150, 0.125, q), lerpf(1.455, 1.145, q), lerpf(0.105, 0.172, minf(q * 2.0, 1.0))) + out * lerpf(0.040, 0.030, q) * Vector3(1, 1, 0.6))
 				face.append(out)
-			_lock(path, face, 0.050, tone.lerp(Color(0.52, 0.37, 0.24), _rng.randf() * 0.4), [_named([["spine_03", 0.8], ["spine_02", 0.2]])], 0.0, k % 2)
+			_lock(path, face, 0.048, tone.lerp(Color(0.60, 0.48, 0.36), 0.3), [_named([["spine_03", 0.8], ["spine_02", 0.2]])], 0.0, k % 2, 0.7)
 
 
 ## The hide the tufts grow from, open at the throat.

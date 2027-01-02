@@ -19,7 +19,7 @@ static func conifer(variant: int, plain := false) -> ArrayMesh:
 	# Dark upright cards in the heart of the tree, so no sky shows through.
 	for k in 2 if plain else 3:
 		var a := PI * k / (2.0 if plain else 3.0) + 0.4
-		_card(kit, leaf, Vector3(0, h * 0.16, 0), Vector3(0.001, 1, 0), h * 0.82, spread * 0.92, 0.58, 0.3, a)
+		_card(kit, leaf, Vector3(0, h * 0.16, 0), Vector3(0.001, 1, 0), h * 0.82, spread * 0.80, 0.40, 0.3, a)
 	# Boughs wind up the trunk, each a little lower or longer than the next;
 	# set in rings they looked like a pile of umbrellas.
 	var count := 46 if plain else 84
@@ -57,15 +57,31 @@ static func _bough(kit: MeshKit, mat: Material, at: Vector3, dir: Vector3, l: fl
 		_card(kit, mat, at, dir, l, w, shade, 1.0)
 		return
 	var side := dir.cross(Vector3.UP).normalized()
-	var mid := at + dir * l * 0.55 - Vector3.UP * l * 0.05
-	var tip := at + dir * l + Vector3.UP * l * 0.10
 	var n := (Vector3(dir.x, 0, dir.z).normalized() + Vector3.UP * 0.9).normalized()
-	var near := Color(shade * 0.62, shade * 0.62, shade * 0.62, 0.35)
-	var far := Color(shade * 1.12, shade * 1.12, shade * 1.12, 1.0)
-	for s: float in [-1.0, 1.0]:
-		var drop := side * s * w * 0.5 - Vector3.UP * w * 0.17
-		kit.quad(mat, [at, mid, mid + drop, at + drop], [Vector2(0.5, 1), Vector2(0.5, 0.45), Vector2(0.5 + s * 0.5, 0.45), Vector2(0.5 + s * 0.5, 1)], near, n)
-		kit.quad(mat, [mid, tip, tip + drop, mid + drop], [Vector2(0.5, 0.45), Vector2(0.5, 0), Vector2(0.5 + s * 0.5, 0), Vector2(0.5 + s * 0.5, 0.45)], far, n)
+	# Spine: sags on its own weight, then lifts a little where it is light.
+	var spine: Array = []
+	for j in 4:
+		var q := j / 3.0
+		spine.append(at + dir * l * q + Vector3.UP * l * (-0.10 * sin(q * PI) + 0.07 * q * q))
+	for j in 3:
+		var q0 := j / 3.0
+		var q1 := (j + 1) / 3.0
+		var tone := shade * lerpf(0.58, 1.06, (q0 + q1) * 0.5)
+		var c := Color(tone, tone, tone, lerpf(0.3, 1.0, q1))
+		var low := Color(tone * 0.82, tone * 0.82, tone * 0.82, lerpf(0.3, 1.0, q1))
+		var a: Vector3 = spine[j]
+		var b: Vector3 = spine[j + 1]
+		for s: float in [-1.0, 1.0]:
+			# Flat near the spine, hanging at the edge.
+			var half := side * s * w * 0.27 - Vector3.UP * w * 0.05
+			var edge := side * s * w * 0.46 - Vector3.UP * w * 0.24
+			var m := (n + side * s * 0.45).normalized()
+			kit.quad(mat, [a, b, b + half, a + half], [Vector2(0.5, 1.0 - q0), Vector2(0.5, 1.0 - q1), Vector2(0.5 + s * 0.27, 1.0 - q1), Vector2(0.5 + s * 0.27, 1.0 - q0)], c, n)
+			kit.quad(mat, [a + half, b + half, b + edge, a + edge], [Vector2(0.5 + s * 0.27, 1.0 - q0), Vector2(0.5 + s * 0.27, 1.0 - q1), Vector2(0.5 + s * 0.5, 1.0 - q1), Vector2(0.5 + s * 0.5, 1.0 - q0)], low, m)
+	# Twigs that hang straight down, so a bough seen from the side is no sheet.
+	var deep := Color(shade * 0.66, shade * 0.66, shade * 0.66, 0.6)
+	var hang := Vector3.DOWN * w * 0.36
+	kit.quad(mat, [spine[1], spine[3], spine[3] + hang * 0.5, spine[1] + hang], [Vector2(0.5, 0.72), Vector2(0.5, 0.06), Vector2(0.94, 0.06), Vector2(0.94, 0.72)], deep, n)
 
 
 static func birch() -> ArrayMesh:
@@ -124,23 +140,51 @@ static func rock(variant: int, squash := Vector3(1.0, 0.7, 1.0)) -> ArrayMesh:
 		return _meshes[key]
 	var noise := FastNoiseLite.new()
 	noise.seed = variant * 31 + 7
-	noise.frequency = 0.75
-	var sphere := SphereMesh.new()
-	sphere.radius = 1.0
-	sphere.height = 2.0
-	sphere.radial_segments = 14
-	sphere.rings = 8
-	var arr := sphere.get_mesh_arrays()
-	var src: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	noise.frequency = 0.55
+	noise.fractal_octaves = 3
+	noise.fractal_gain = 0.42
+	# A boulder: planes broken off a round stone, every edge worn down since.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = variant * 17 + 3
+	var cuts: Array = []
+	for i in 9:
+		var n := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.25, 1), rng.randf_range(-1, 1)).normalized()
+		cuts.append([n, rng.randf_range(0.58, 0.86)])
+	var across := 18
+	var up := 11
+	var pts: Array = []
+	for r in up + 1:
+		var row: Array = []
+		for k in across:
+			var a := TAU * k / across + 0.17 * r
+			var b := PI * r / up
+			var d := Vector3(sin(b) * cos(a), cos(b), sin(b) * sin(a))
+			var far := 1.0
+			for c: Array in cuts:
+				var into := d.dot(c[0])
+				if into > 0.05:
+					var hit: float = c[1] / into
+					# Soft minimum: the corner between two faces is rounded.
+					var h := clampf(0.5 + 0.5 * (far - hit) / 0.045, 0.0, 1.0)
+					far = lerpf(far, hit, h) - 0.045 * h * (1.0 - h)
+			far *= 1.12 + noise.get_noise_3dv(d * 1.6) * 0.30
+			row.append(d * far * squash)
+		pts.append(row)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	for i: int in arr[Mesh.ARRAY_INDEX]:
-		var v := src[i]
-		v *= 1.0 + noise.get_noise_3dv(v) * 0.75
-		st.add_vertex(Vector3(snappedf(v.x, 0.16), v.y, snappedf(v.z, 0.16)) * squash)
+	st.set_smooth_group(0)
+	for r in up:
+		for k in across:
+			var q := [pts[r][k], pts[r][(k + 1) % across], pts[r + 1][(k + 1) % across], pts[r + 1][k]]
+			for i: int in [0, 2, 1, 0, 3, 2]:
+				var v: Vector3 = q[i]
+				# Lichen and moss where rain lies, damp earth round the foot.
+				var moss := smoothstep(0.30, 0.62, v.y / squash.y + noise.get_noise_3dv(v * 3.0) * 0.5) * 0.38
+				var foot := lerpf(0.58, 1.0, smoothstep(-0.25, 0.30, v.y / squash.y))
+				st.set_color(Color.WHITE.lerp(Color(0.66, 0.74, 0.42), moss) * foot)
+				st.add_vertex(v)
 	st.generate_normals()
-	st.set_material(Mats.textured("rock", Color(0.72, 0.72, 0.70), 0.45, true))
+	st.set_material(Mats.textured("rock", Color(0.95, 0.93, 0.88), 0.62, true))
 	_meshes[key] = st.commit()
 	return _meshes[key]
 

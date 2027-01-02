@@ -175,6 +175,7 @@ func _ready() -> void:
 	_bind_mouse()
 	dress()
 	Hero.fell.connect(_fall)
+	Hero.ate.connect(func(res: String) -> void: _craving = res)
 	rig.stepped.connect(_on_step)
 	var worn := [Hero.armor()]
 	Fame.player_fame_changed.connect(func(_f: int) -> void:
@@ -1402,6 +1403,68 @@ func labour(what: Interactable) -> void:
 	rig.play(Toil.KINDS[what.toil]["clip"])
 
 
+var _craving := ""
+var _meal: Interactable
+
+
+## Eats what is in the hand, bite by bite.
+func munch(item: Node3D, res := "") -> void:
+	_craving = ""
+	if _work or seated or mount or boat or armed or _swimming or _passage != "" or is_led() or not is_on_floor() or not enabled:
+		item.free()
+		return
+	if _meal == null:
+		_meal = Interactable.new()
+		add_child(_meal)
+		_meal.toil = "eat"
+		_meal.stand = func(who: Node3D, _n: int) -> Vector3: return who.global_position
+		_meal.spot = func(_who: Node3D, _n: int) -> Vector3:
+			return global_position + Vector3.UP * 1.55 * rig.scale.y - rig.global_basis.z.normalized() * 0.15
+		_meal.stroke = func(_n: int) -> void: Sound.play("eat", -9.0)
+	_meal.strokes = 4 if res == "roasted" else 2
+	_meal.begun = 0
+	_meal.kit = func() -> Array: return [item, null]
+	labour(_meal)
+	if _work != _meal and is_instance_valid(item):
+		item.free()
+
+
+# --- Carrying ---------------------------------------------------------------
+
+var _laden := 0.0
+
+## Wood on the shoulder, until the hands are wanted for something else or it
+## has come as far as the stack behind the houses.
+func shoulder(_what: String) -> void:
+	if mount or boat or armed:
+		return
+	rig.shoulder(Toil.bundle())
+	_laden = 45.0
+
+
+func _carry(delta: float) -> void:
+	_laden -= delta
+	var home := Vector2(global_position.x + 7.5, global_position.z + 6.8).length() < 2.6
+	if _laden > 0.0 and not home and not (_work or armed or mount or boat or seated or sneaking or _swimming or _fallen or _reel > 0.0 or _rolling > 0.0 or _passage != "" or _vault or _pull >= 0.0 or Indoors.holds(global_position)):
+		return
+	_laden = 0.0
+	rig.shoulder(null)
+	if _swimming or _fallen or Indoors.holds(global_position):
+		return
+	# It lies where it was put down, for a while.
+	var b := Toil.bundle()
+	get_parent().add_child(b)
+	var side := rig.global_basis.x.normalized() * 0.55
+	var at := global_position + side
+	at.y = maxf(terrain.get_height(at.x, at.z), global_position.y - 0.3) + 0.07
+	b.global_transform = Transform3D(Basis(Vector3.UP, rig.global_rotation.y), at + Vector3.UP * 0.9)
+	var t := b.create_tween()
+	t.tween_property(b, "global_position", at, 0.38).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_callback(func() -> void: Sound.play_at("land", at, -8.0))
+	t.tween_interval(70.0)
+	t.tween_callback(b.queue_free)
+
+
 func _tick_toil(delta: float) -> void:
 	var what := _work
 	if not is_instance_valid(what) or _reel > 0.0 or _fallen or mount or boat or _swimming:
@@ -1931,6 +1994,10 @@ func _physics_process(delta: float) -> void:
 	if _vault:
 		_tick_vault(delta)
 		return
+	if _laden > 0.0:
+		_carry(delta)
+	if _craving != "" and enabled and is_on_floor():
+		munch(Toil.morsel(_craving), _craving)
 	var input := Vector2.ZERO
 	if enabled and not _fallen:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back", 0.2)

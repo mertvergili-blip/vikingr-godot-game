@@ -104,6 +104,10 @@ func _bag() -> void:
 			var b := UI.small_button("İç" if res == "milk" else "Ye", 72)
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			b.pressed.connect(func() -> void:
+				if res in ["meat", "fish"] and not Journey.away():
+					close()
+					Interactable.hud(self).toast("Çiğ yenmez. Köy ateşinde ya da evdeki ocakta kızart")
+					return
 				Hero.eat(res)
 				_refresh.call_deferred())
 			h.add_child(b)
