@@ -79,6 +79,9 @@ const SIGHTS := {
 static func raise(who: String, build: String, into: String) -> Node3D:
 	var root := Node3D.new()
 	var size := room(who)
+	if who == "Bjorn":
+		size = size.duplicate()
+		size.fine = true
 	var shell := Structures.longhouse(size.out.y * 2.0, size.out.x * 2.0, size == LODGE, build, size)
 	shell.position.y = -Dwelling.SILL
 	root.add_child(shell)

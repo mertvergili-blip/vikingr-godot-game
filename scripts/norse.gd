@@ -335,10 +335,13 @@ static func house(length: float, width: float, grand := false, build := "", room
 	root.set_meta("eaves", Vector2(w + 1.15, over + 0.2))
 
 	kit.box(sheet("stones"), Transform3D(Basis(), Vector3(0, -0.35, 0)), Vector3(width + 0.3, 1.1, length + 0.3), 1, 1.0)
-	for s: float in [-1.0, 1.0]:
+	# Made in Blender, see tools/blend_house.py: everything but the roof.
+	var fine: bool = room.get("fine", false)
+	for s: float in ([] if fine else [-1.0, 1.0]):
 		stones(kit, Vector3(s * (w + 0.16), 0.14, -l - 0.1), Vector3(s * (w + 0.16), 0.14, l + 0.1), 0.24, length + s)
 		stones(kit, Vector3(s * (w + 0.1), 0.14, l + 0.16), Vector3(s * (dw * 0.5 + 0.3), 0.14, l + 0.16), 0.24, width + s)
-	stones(kit, Vector3(-w, 0.14, -l - 0.16), Vector3(w, 0.14, -l - 0.16), 0.24, 3.0)
+	if not fine:
+		stones(kit, Vector3(-w, 0.14, -l - 0.16), Vector3(w, 0.14, -l - 0.16), 0.24, 3.0)
 
 	roof(kit, snow, profile, over, {"hall": "shingle", "reed": "reed", "log": "turf", "daub": "straw"}[build], length)
 	match build:
@@ -347,8 +350,13 @@ static func house(length: float, width: float, grand := false, build := "", room
 			_gable(kit, timber(), profile, w, -l + 0.02, -1.0, over)
 			_side(kit, timber(), 1.0, w - 0.02, wall, l)
 			_side(kit, timber(), -1.0, w - 0.02, wall, l)
-			_log_walls(kit, profile, w, l, wall, over, gap)
-			_barge(kit, profile, over, false, ridge)
+			if fine:
+				root.add_child(made("house"))
+				# The stacked firewood.
+				Structures._solid(root, Vector3(0.7, 1.2, 2.9), Vector3(w + 0.4, 0.5, -1.97))
+			else:
+				_log_walls(kit, profile, w, l, wall, over, gap)
+				_barge(kit, profile, over, false, ridge)
 			front = l + 0.16
 			for s: float in [-1.0, 1.0]:
 				kit.beam(timber(true), _on(profile, s, 1.0, -over, over) - Vector3(0, 0.24, 0), _on(profile, s, 1.0, over, over) - Vector3(0, 0.24, 0), 0.1, 0.2)
@@ -383,7 +391,10 @@ static func house(length: float, width: float, grand := false, build := "", room
 			kit.beam(timber(), Vector3(0, ridge + 0.5, -over), Vector3(0, ridge + 0.1, -over * 0.45), 0.24)
 			kit.beam(timber(), Vector3(0, ridge + 0.1, -over * 0.45), Vector3(0, ridge + 0.1, over * 0.45), 0.24)
 			kit.beam(timber(), Vector3(0, ridge + 0.1, over * 0.45), Vector3(0, ridge + 0.5, over), 0.24)
-	_door(kit, dw, dh, front, build, grand, room)
+	if fine:
+		kit.box(sheet("stones"), _ramp(front + 0.18), Vector3(gap.x + 1.0, 0.2, RAMP.length()), 1, 1.0)
+	else:
+		_door(kit, dw, dh, front, build, grand, room)
 	if grand:
 		for s: float in [-1.0, 1.0]:
 			Structures.shield(kit, Transform3D(Basis(), Vector3(s * (dw * 0.5 + 1.1), 2.0, l + 0.1)), Color(1.5, 0.45, 0.35) if s < 0.0 else Color(0.4, 0.7, 1.1), 0.46)
@@ -398,6 +409,36 @@ static func house(length: float, width: float, grand := false, build := "", room
 		Structures._solid(root, Vector3(width + 1.9, ridge - wall + 0.6, length + 1.8), Vector3(0, (ridge + wall) * 0.5, 0))
 	root.add_child(Structures.smoke(Vector3(0, ridge + 0.3, 0), 0.8))
 	return root
+
+
+## A part of the house shaped in Blender, hung with the materials of the game.
+static func made(part: String) -> MeshInstance3D:
+	var scene: Node = (load("res://assets/props/log_house.glb") as PackedScene).instantiate()
+	var mi := scene.find_child(part, true, false) as MeshInstance3D
+	var mesh := mi.mesh
+	for i in mesh.get_surface_count():
+		mesh.surface_set_material(i, _dress(mesh.surface_get_material(i).resource_name))
+	scene.free()
+	return Mats.instance(mesh)
+
+
+static func _dress(what: String) -> Material:
+	match what:
+		"log":
+			return Mats.textured("log", Color(0.92, 0.76, 0.62))
+		"logend":
+			return Mats.textured("logend", Color(1.0, 0.82, 0.66))
+		"moss":
+			return Mats.textured("turf", Color(0.95, 0.88, 0.62))
+		"stone":
+			return Mats.textured("rock", Color(0.82, 0.80, 0.77))
+		"carved":
+			return Mats.textured("log", Color(1.15, 0.62, 0.38))
+		"door":
+			return Mats.textured("log", Color(1.05, 0.80, 0.58))
+		"wood":
+			return Mats.textured("log", Color(0.98, 0.80, 0.63))
+	return Structures._iron()
 
 
 ## What years of rain, smoke and mud leave on a house: splashes round the

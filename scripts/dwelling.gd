@@ -115,8 +115,12 @@ func _hang(into: String, out: String) -> void:
 		var leaf := Node3D.new()
 		leaf.position = Vector3(s * gap.x * 0.5, 0.0, z)
 		var boards := Mats.instance(_planks(wide - 0.02, gap.y - 0.03, -s))
-		if Mats.plain:
+		if room.get("fine", false):
+			boards = Norse.made("leaf")
+			boards.scale = Vector3(0.983, 0.983, 1.0)
+		elif Mats.plain:
 			Joinery.fold(boards)
+		if Mats.plain:
 			# A door is a few dots from across the water.
 			boards.visibility_range_end = 95.0
 		leaf.add_child(boards)
