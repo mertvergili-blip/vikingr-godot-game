@@ -143,10 +143,10 @@ static func _frame(kit: MeshKit, tone: Color, size: Dictionary) -> void:
 	var w: float = size.half.x
 	var l: float = size.half.y
 	var ridge: float = size.ridge
-	var wood := Mats.textured("planks", tone)
+	var wood := Interior.plank(tone)
 	var dark := _dark()
 	var thatch := Mats.textured("thatch", Color(0.6, 0.55, 0.48))
-	kit.box(Mats.textured("planks", tone * Color(0.66, 0.62, 0.60)), Transform3D(Basis(), Vector3(0, -0.15, 0)), Vector3(w * 2 + 0.4, 0.3, l * 2 + 0.4), 2)
+	kit.box(Interior.plank(tone * Color(0.66, 0.62, 0.60)), Transform3D(Basis(), Vector3(0, -0.15, 0)), Vector3(w * 2 + 0.4, 0.3, l * 2 + 0.4), 2)
 	var slope := atan2(ridge - WALL, w)
 	for s: float in [-1.0, 1.0]:
 		kit.box(wood, Transform3D(Basis(), Vector3(s * (w + 0.1), WALL * 0.5, 0)), Vector3(0.2, WALL, l * 2))
@@ -183,7 +183,7 @@ static func _hearth(root: Node3D, kit: MeshKit) -> void:
 
 
 static func _dark() -> Material:
-	return Mats.textured("planks", Color(0.5, 0.45, 0.42))
+	return Interior.plank(Color(0.5, 0.45, 0.42))
 
 
 static func _iron() -> Material:
@@ -216,7 +216,7 @@ static func _bed(root: Node3D, kit: MeshKit, who: String, at: Vector3, size := V
 
 ## Top of the board at 0.76.
 static func _table(root: Node3D, kit: MeshKit, who: String, at: Vector3, size: Vector2) -> void:
-	kit.box(Mats.textured("planks", LOOK[who][0]), Transform3D(Basis(), at + Vector3(0, 0.72, 0)), Vector3(size.x, 0.08, size.y), 2)
+	kit.box(Interior.plank(LOOK[who][0]), Transform3D(Basis(), at + Vector3(0, 0.72, 0)), Vector3(size.x, 0.08, size.y), 2)
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			var p := at + Vector3(x * (size.x * 0.5 - 0.1), 0, z * (size.y * 0.5 - 0.14))
@@ -226,7 +226,7 @@ static func _table(root: Node3D, kit: MeshKit, who: String, at: Vector3, size: V
 
 static func _stool(kit: MeshKit, at: Vector3) -> void:
 	kit.tube(Mats.textured("bark"), [at, at + Vector3.UP * 0.44], [0.19, 0.19], 9)
-	kit.tube(Mats.textured("planks", Color(1.2, 1.1, 0.95)), [at + Vector3.UP * 0.44, at + Vector3.UP * 0.447], [0.19, 0.01], 9)
+	kit.tube(Interior.plank(Color(1.2, 1.1, 0.95)), [at + Vector3.UP * 0.44, at + Vector3.UP * 0.447], [0.19, 0.01], 9)
 
 
 static func _shelf(kit: MeshKit, at: Vector3, size: Vector3) -> void:
@@ -259,7 +259,7 @@ static func _rug(kit: MeshKit, at: Vector3, size: Vector2, mat: Material) -> voi
 
 
 static func _axe(kit: MeshKit, xf: Transform3D, high := 0.8) -> void:
-	kit.beam(Mats.textured("planks", Color(0.8, 0.66, 0.5)), xf * Vector3(0, 0, 0), xf * Vector3(0, high, 0), 0.035)
+	kit.beam(Interior.plank(Color(0.8, 0.66, 0.5)), xf * Vector3(0, 0, 0), xf * Vector3(0, high, 0), 0.035)
 	kit.box(_steel(), xf * Transform3D(Basis(), Vector3(0.07, high - 0.07, 0)), Vector3(0.16, 0.09, 0.025))
 	kit.box(_steel(), xf * Transform3D(Basis(), Vector3(0.16, high - 0.08, 0)), Vector3(0.05, 0.19, 0.016))
 
@@ -269,7 +269,7 @@ static func _steel() -> Material:
 
 
 static func _spear(kit: MeshKit, a: Vector3, b: Vector3) -> void:
-	kit.beam(Mats.textured("planks", Color(0.8, 0.66, 0.5)), a, b, 0.035)
+	kit.beam(Interior.plank(Color(0.8, 0.66, 0.5)), a, b, 0.035)
 	var d := (b - a).normalized()
 	kit.tube(_steel(), [b, b + d * 0.08, b + d * 0.28], [0.02, 0.045, 0.004], 4)
 
@@ -283,7 +283,7 @@ static func _put(root: Node3D, n: Node3D, at: Vector3, yaw := 0.0) -> void:
 ## A net over the left wall, with floats along its upper edge.
 static func _net(kit: MeshKit) -> Material:
 	var twine := Mats.textured("bark", Color(1.5, 1.3, 1.0))
-	var pale := Mats.textured("planks", Color(1.3, 1.1, 0.85))
+	var pale := Interior.plank(Color(1.3, 1.1, 0.85))
 	for i in 12:
 		var z := -1.15 + i * 0.22
 		for k in 6:
@@ -329,7 +329,7 @@ static func _fisher(root: Node3D, kit: MeshKit) -> void:
 	kit.tube(_cloth(Color(0.9, 0.82, 0.68)), [Vector3(2.3, 0.67, -3.06), Vector3(2.3, 0.67, -3.0), Vector3(2.3, 0.67, -2.92), Vector3(2.3, 0.67, -2.88)], [0.02, 0.06, 0.055, 0.02], 7)
 	# The boat: hull, mast and sail, on a shelf of its own.
 	_shelf(kit, Vector3(0, 1.18, -3.84), Vector3(1.5, 0.06, 0.34))
-	var pale := Mats.textured("planks", Color(1.3, 1.1, 0.85))
+	var pale := Interior.plank(Color(1.3, 1.1, 0.85))
 	kit.tube(pale, [Vector3(-0.5, 1.46, -3.82), Vector3(-0.36, 1.32, -3.82), Vector3(-0.1, 1.29, -3.82), Vector3(0.14, 1.29, -3.82), Vector3(0.38, 1.32, -3.82), Vector3(0.52, 1.46, -3.82)], [0.01, 0.06, 0.1, 0.1, 0.06, 0.01], 8)
 	kit.beam(pale, Vector3(0, 1.3, -3.82), Vector3(0, 1.95, -3.82), 0.022)
 	kit.box(_cloth(Color(0.86, 0.80, 0.66)), Transform3D(Basis(Vector3.UP, 0.1), Vector3(0, 1.72, -3.80)), Vector3(0.5, 0.36, 0.012))
@@ -441,7 +441,7 @@ static func _weaver(root: Node3D, kit: MeshKit) -> void:
 	_bed(root, kit, "Ragnhild", Vector3(2.15, 0, -2.95), Vector2(1.1, 1.8))
 	_light(root, Vector3(-1.2, 1.9, 1.5))
 	# Warp-weighted loom, leaning on the left wall.
-	var wood := Mats.textured("planks", Color(0.9, 0.74, 0.58))
+	var wood := Interior.plank(Color(0.9, 0.74, 0.58))
 	for z: float in [-0.45, 1.45]:
 		kit.beam(wood, Vector3(-2.05, 0, z), Vector3(-2.55, 2.1, z), 0.1)
 	kit.tube(wood, [Vector3(-2.5, 2.0, -0.6), Vector3(-2.5, 2.0, 1.6)], [0.06, 0.06], 8)
@@ -532,7 +532,7 @@ static func _farmer(root: Node3D, kit: MeshKit) -> void:
 static func _builder(root: Node3D, kit: MeshKit) -> void:
 	_bed(root, kit, "Toke", Vector3(-1.95, 0, -2.75), Vector2(1.6, 2.2))
 	_light(root, Vector3(-1.0, 1.9, 1.4))
-	var fresh := Mats.textured("planks", Color(1.45, 1.22, 0.90))
+	var fresh := Interior.plank(Color(1.45, 1.22, 0.90))
 	# The cradle: two end boards on runners, one side still missing.
 	var c := Vector3(-1.95, 0, 0.9)
 	for z: float in [-0.42, 0.42]:
@@ -570,7 +570,7 @@ static func _builder(root: Node3D, kit: MeshKit) -> void:
 # --- Silfrvik and Hrafney -----------------------------------------------
 
 static func _chest(root: Node3D, kit: MeshKit, at: Vector3, tone := Color(0.5, 0.45, 0.42)) -> void:
-	var box := Mats.textured("planks", tone)
+	var box := Interior.plank(tone)
 	kit.box(box, Transform3D(Basis(), at + Vector3(0, 0.24, 0)), Vector3(0.6, 0.48, 1.0), 2)
 	kit.tube(box, [at + Vector3(0, 0.46, -0.5), at + Vector3(0, 0.46, 0.5)], [0.29, 0.29], 10)
 	for z: float in [-0.34, 0.34]:
@@ -627,7 +627,7 @@ static func _lord(root: Node3D, kit: MeshKit) -> void:
 		_stool(kit, Vector3(1.75, 0, -0.1 + i * 1.0))
 	# The unstrung bow over a bear skin, antlers of old hunts beside it.
 	kit.box(Mats.textured("fur", Color(0.30, 0.20, 0.13)), Transform3D(Basis(Vector3.RIGHT, 0.05), Vector3(-3.32, 1.45, 2.6)), Vector3(0.04, 1.5, 1.5))
-	kit.tube(Mats.textured("planks", Color(1.0, 0.7, 0.42)), [Vector3(-3.26, 1.75, 1.8), Vector3(-3.24, 1.62, 2.2), Vector3(-3.24, 1.58, 2.6), Vector3(-3.24, 1.62, 3.0), Vector3(-3.26, 1.75, 3.4)], [0.012, 0.022, 0.028, 0.022, 0.012], 7)
+	kit.tube(Interior.plank(Color(1.0, 0.7, 0.42)), [Vector3(-3.26, 1.75, 1.8), Vector3(-3.24, 1.62, 2.2), Vector3(-3.24, 1.58, 2.6), Vector3(-3.24, 1.62, 3.0), Vector3(-3.26, 1.75, 3.4)], [0.012, 0.022, 0.028, 0.022, 0.012], 7)
 	var horn := Mats.flat(Color(0.72, 0.64, 0.50), 0.7)
 	for z: float in [0.7, 4.4]:
 		kit.box(_dark(), Transform3D(Basis(), Vector3(-3.35, 1.7, z)), Vector3(0.06, 0.36, 0.28))
@@ -691,7 +691,7 @@ static func _hunter(root: Node3D, kit: MeshKit) -> void:
 	for s: float in [-1.0, 1.0]:
 		kit.tube(bone, [Vector3(s * 0.05, 1.75, -3.86), Vector3(s * 0.30, 1.98, -3.78), Vector3(s * 0.38, 2.28, -3.70)], [0.03, 0.024, 0.01], 6)
 		kit.tube(bone, [Vector3(s * 0.24, 1.93, -3.80), Vector3(s * 0.16, 2.16, -3.66)], [0.02, 0.008], 5)
-	kit.box(Mats.textured("planks", Color(0.6, 0.5, 0.42)), Transform3D(Basis(), Vector3(0, 1.72, -3.90)), Vector3(0.26, 0.34, 0.05))
+	kit.box(Interior.plank(Color(0.6, 0.5, 0.42)), Transform3D(Basis(), Vector3(0, 1.72, -3.90)), Vector3(0.26, 0.34, 0.05))
 	_chest(root, kit, Vector3(-2.35, 0, -1.6))
 	_rug(kit, Vector3(0.0, 0, 2.2), Vector2(1.5, 1.8), Mats.textured("fur", Color(0.40, 0.29, 0.20)))
 	_basket(kit, Vector3(2.4, 0, 2.7), 0.28, 0.34)
@@ -738,7 +738,7 @@ static func _cook(root: Node3D, kit: MeshKit) -> void:
 static func _armourer(root: Node3D, kit: MeshKit) -> void:
 	_bed(root, kit, "Orm", Vector3(1.95, 0, -2.75), Vector2(1.5, 2.2))
 	_light(root, Vector3(-0.2, 2.0, -0.9))
-	var ash := Mats.textured("planks", Color(1.35, 1.12, 0.84))
+	var ash := Interior.plank(Color(1.35, 1.12, 0.84))
 	# One long oar on pegs, others standing in the corner.
 	kit.beam(ash, Vector3(-2.66, 1.62, -0.9), Vector3(-2.66, 1.62, 2.0), 0.05)
 	kit.box(ash, Transform3D(Basis(), Vector3(-2.66, 1.62, 2.4)), Vector3(0.03, 0.17, 0.9), 2)
@@ -830,7 +830,7 @@ static func _elder(root: Node3D, kit: MeshKit) -> void:
 	_bed(root, kit, "Gro", Vector3(2.32, 0, -2.95), Vector2(0.9, 1.9))
 	_light(root, Vector3(-0.2, 2.0, -0.9))
 	# Both brothers' oars crossed above, a wreath of dry heather between.
-	var grey := Mats.textured("planks", Color(0.95, 0.92, 0.86))
+	var grey := Interior.plank(Color(0.95, 0.92, 0.86))
 	for s: float in [-1.0, 1.0]:
 		kit.beam(grey, Vector3(1.83 - s * 0.7, 1.25, -3.93), Vector3(1.83 + s * 0.62, 2.25, -3.93), 0.045)
 		kit.box(grey, Transform3D(Basis(Vector3.BACK, s * -0.9), Vector3(1.83 - s * 0.82, 1.17, -3.93)), Vector3(0.15, 0.42, 0.03))
@@ -876,7 +876,7 @@ static func _netter(root: Node3D, kit: MeshKit) -> void:
 	_put(root, Structures.barrel(), Vector3(-2.35, 0, -2.75), 0.4)
 	_put(root, Structures.crate(0.6), Vector3(-1.5, 0, -3.3), 0.15)
 	kit.tube(_steel(), [Vector3(-2.2, 1.0, 2.9), Vector3(-2.2, 1.2, 2.9), Vector3(-2.2, 1.28, 2.95)], [0.01, 0.01, 0.005], 5)
-	kit.beam(Mats.textured("planks", Color(0.8, 0.66, 0.5)), Vector3(-2.4, 0, 3.1), Vector3(-2.62, 2.0, 3.3), 0.04)
+	kit.beam(Interior.plank(Color(0.8, 0.66, 0.5)), Vector3(-2.4, 0, 3.1), Vector3(-2.62, 2.0, 3.3), 0.04)
 	for k in 3:
 		var ring: Array = []
 		var thick: Array = []

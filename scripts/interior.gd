@@ -11,6 +11,12 @@ const HOME := {"half": Vector2(3.4, 4.9), "out": Vector2(3.75, 5.25), "gap": Vec
 const HALL := {"half": Vector2(4.6, 8.5), "out": Vector2(4.95, 8.85), "gap": Vector2(1.8, 2.45), "ridge": 6.4, "double": true, "top": 4.35}
 
 
+## Boards indoors. The picture of them is red at heart, which daylight hides
+## and firelight does not: here the green and blue are brought back up.
+static func plank(tone: Color) -> Material:
+	return Mats.textured("planks", tone * Color(0.93, 1.13, 1.42))
+
+
 ## End wall with a doorway in it.
 static func _front(kit: MeshKit, mat: Material, room: Dictionary) -> void:
 	var w: float = room.half.x + 0.2
@@ -24,10 +30,10 @@ static func _front(kit: MeshKit, mat: Material, room: Dictionary) -> void:
 static func hall() -> Node3D:
 	var root := Node3D.new()
 	var kit := MeshKit.new()
-	var wood := Mats.textured("planks", Color(0.95, 0.85, 0.75))
-	var dark := Mats.textured("planks", Color(0.5, 0.45, 0.42))
+	var wood := plank(Color(0.95, 0.85, 0.75))
+	var dark := plank(Color(0.5, 0.45, 0.42))
 	var thatch := Mats.textured("thatch", Color(0.6, 0.55, 0.48))
-	kit.box(Mats.textured("planks", Color(0.62, 0.52, 0.45)), Transform3D(Basis(), Vector3(0, -0.15, 0)), Vector3(W * 2 + 0.4, 0.3, L * 2 + 0.4), 2)
+	kit.box(plank(Color(0.62, 0.52, 0.45)), Transform3D(Basis(), Vector3(0, -0.15, 0)), Vector3(W * 2 + 0.4, 0.3, L * 2 + 0.4), 2)
 	for s: float in [-1.0, 1.0]:
 		kit.box(wood, Transform3D(Basis(), Vector3(s * (W + 0.1), WALL * 0.5, 0)), Vector3(0.2, WALL, L * 2))
 		var slope := atan2(RIDGE - WALL, W)
@@ -109,8 +115,8 @@ const HL := 8.5
 static func great_hall() -> Node3D:
 	var root := Node3D.new()
 	var kit := MeshKit.new()
-	var wood := Mats.textured("planks", Color(0.92, 0.80, 0.68))
-	var dark := Mats.textured("planks", Color(0.5, 0.43, 0.38))
+	var wood := plank(Color(0.92, 0.80, 0.68))
+	var dark := plank(Color(0.5, 0.43, 0.38))
 	var thatch := Mats.textured("thatch", Color(0.55, 0.5, 0.43))
 	var wall := 3.0
 	var ridge := 6.4

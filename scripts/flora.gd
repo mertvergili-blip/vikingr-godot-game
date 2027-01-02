@@ -15,27 +15,32 @@ static func conifer(variant: int, plain := false) -> ArrayMesh:
 	var h: float = [8.5, 7.0, 10.5][variant]
 	var spread: float = [2.3, 2.1, 2.5][variant]
 	kit.tube(Mats.textured("bark"), [Vector3(0, -0.4, 0), Vector3(0, 0.3, 0), Vector3(0.05, h * 0.5, 0), Vector3(0, h * 0.96, 0)], [0.34, 0.23, 0.14, 0.02], 3 if plain else 7, 0.3)
-	var leaf := Mats.foliage("conifer.png", Color(1.25, 1.35, 1.1), 0.07)
-	var whorls := 8 if plain else 15
-	for i in whorls:
-		var t := float(i) / (whorls - 1)
-		var y := lerpf(h * 0.24, h * 0.95, pow(t, 0.9))
-		var length := spread * pow(1.0 - t, 0.8) + 0.45
-		var count := 5 if plain else 7 if t < 0.6 else 5
-		for k in count:
-			var a := TAU * k / count + i * 0.9 + rng.randf_range(-0.2, 0.2)
-			var l := length * rng.randf_range(0.82, 1.12)
-			var out := Vector3(cos(a), lerpf(-0.42, 0.25, t), sin(a)).normalized()
-			_card(kit, leaf, Vector3(0, y, 0), out, l, l * (1.15 if plain else 0.72), lerpf(0.62, 1.1, t), 1.0)
-	_card(kit, leaf, Vector3(0, h * 0.88, 0), Vector3(0.02, 1, 0), 1.2, 0.6, 1.1, 1.0)
+	var leaf := Mats.foliage("conifer.png", Color(1.32, 1.28, 0.96), 0.07)
+	# Dark upright cards in the heart of the tree, so no sky shows through.
+	for k in 2 if plain else 3:
+		var a := PI * k / (2.0 if plain else 3.0) + 0.4
+		_card(kit, leaf, Vector3(0, h * 0.16, 0), Vector3(0.001, 1, 0), h * 0.82, spread * 0.92, 0.58, 0.3, a)
+	# Boughs wind up the trunk, each a little lower or longer than the next;
+	# set in rings they looked like a pile of umbrellas.
+	var count := 46 if plain else 84
+	for i in count:
+		var t := (i + rng.randf_range(-0.6, 0.6)) / (count - 1)
+		t = clampf(t, 0.0, 1.0)
+		var y := lerpf(h * 0.17, h * 0.95, pow(t, 0.92))
+		var a := i * 2.39996 + rng.randf_range(-0.3, 0.3)
+		var l := (spread * 1.18 * (1.0 - t) + 0.34) * rng.randf_range(0.78, 1.12)
+		var fall := lerpf(-0.50, 0.35, t) + rng.randf_range(-0.16, 0.16)
+		var out := Vector3(cos(a), fall, sin(a)).normalized()
+		_bough(kit, leaf, Vector3(0, y, 0), out, l, l * (0.95 if plain else 0.74), lerpf(0.72, 1.2, t) * rng.randf_range(0.88, 1.1), plain)
+	_card(kit, leaf, Vector3(0, h * 0.86, 0), Vector3(0.02, 1, 0), 1.4, 0.6, 1.1, 1.0)
 	_meshes[key] = kit.commit()
 	return _meshes[key]
 
 
 ## Branch card split lengthwise along its spine, so it reads from every side.
-static func _card(kit: MeshKit, mat: Material, at: Vector3, dir: Vector3, l: float, w: float, shade: float, sway: float) -> void:
+static func _card(kit: MeshKit, mat: Material, at: Vector3, dir: Vector3, l: float, w: float, shade: float, sway: float, turn := 0.0) -> void:
 	var side := dir.cross(Vector3.UP)
-	side = side.normalized() if side.length() > 0.1 else Vector3.RIGHT
+	side = side.normalized() if side.length() > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, turn)
 	var up := side.cross(dir)
 	var tip := at + dir * l
 	var n := (Vector3(at.x + dir.x, 0, at.z + dir.z).normalized() + Vector3.UP * 0.9).normalized()
@@ -43,6 +48,24 @@ static func _card(kit: MeshKit, mat: Material, at: Vector3, dir: Vector3, l: flo
 		var drop := side * s * w * 0.5 - up * w * 0.16
 		var c := Color(shade, shade, shade, sway)
 		kit.quad(mat, [at, tip, tip + drop, at + drop], [Vector2(0.5, 1), Vector2(0.5, 0), Vector2(0.5 + s * 0.5, 0), Vector2(0.5 + s * 0.5, 1)], c, n)
+
+
+## A bough that hangs from the trunk and lifts again towards its tip. Dark at
+## the trunk, light where the sun reaches it.
+static func _bough(kit: MeshKit, mat: Material, at: Vector3, dir: Vector3, l: float, w: float, shade: float, plain: bool) -> void:
+	if plain:
+		_card(kit, mat, at, dir, l, w, shade, 1.0)
+		return
+	var side := dir.cross(Vector3.UP).normalized()
+	var mid := at + dir * l * 0.55 - Vector3.UP * l * 0.05
+	var tip := at + dir * l + Vector3.UP * l * 0.10
+	var n := (Vector3(dir.x, 0, dir.z).normalized() + Vector3.UP * 0.9).normalized()
+	var near := Color(shade * 0.62, shade * 0.62, shade * 0.62, 0.35)
+	var far := Color(shade * 1.12, shade * 1.12, shade * 1.12, 1.0)
+	for s: float in [-1.0, 1.0]:
+		var drop := side * s * w * 0.5 - Vector3.UP * w * 0.17
+		kit.quad(mat, [at, mid, mid + drop, at + drop], [Vector2(0.5, 1), Vector2(0.5, 0.45), Vector2(0.5 + s * 0.5, 0.45), Vector2(0.5 + s * 0.5, 1)], near, n)
+		kit.quad(mat, [mid, tip, tip + drop, mid + drop], [Vector2(0.5, 0.45), Vector2(0.5, 0), Vector2(0.5 + s * 0.5, 0), Vector2(0.5 + s * 0.5, 0.45)], far, n)
 
 
 static func birch() -> ArrayMesh:
