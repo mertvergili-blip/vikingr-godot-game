@@ -114,12 +114,10 @@ func _hang(into: String, out: String) -> void:
 	for s: float in ([-1.0, 1.0] if room.double else [-1.0]):
 		var leaf := Node3D.new()
 		leaf.position = Vector3(s * gap.x * 0.5, 0.0, z)
-		var boards := Mats.instance(_planks(wide - 0.02, gap.y - 0.03, -s))
-		if room.get("fine", false):
-			boards = Norse.made("leaf")
-			boards.scale = Vector3(0.983, 0.983, 1.0)
-		elif Mats.plain:
-			Joinery.fold(boards)
+		var boards := Norse.made("leaf_wide" if room.double else "leaf")
+		var made := Vector2(0.9, 2.45) if room.double else Vector2(1.2, 2.0)
+		# Shaped to reach right of its hinge; the other one is its mirror.
+		boards.scale = Vector3((wide - 0.02) / made.x * -s, (gap.y - 0.03) / made.y, 1.0)
 		if Mats.plain:
 			# A door is a few dots from across the water.
 			boards.visibility_range_end = 95.0
@@ -140,27 +138,6 @@ func _hang(into: String, out: String) -> void:
 	for p: InteractPoint in [entry, way_out]:
 		p.available = func() -> bool: return not _passing and is_shut()
 		add_child(p)
-
-
-## One leaf with its hinge at the origin, reaching towards `s`.
-static func _planks(wide: float, high: float, s: float) -> ArrayMesh:
-	var kit := MeshKit.new()
-	var wood := Norse.sheet("tar", Color(1.25, 0.98, 0.76))
-	var iron := Structures._iron()
-	kit.box(wood, Transform3D(Basis(), Vector3(s * wide * 0.5, high * 0.5 + 0.015, 0)), Vector3(wide, high, 0.07), 1, 1.0)
-	for f: float in [-1.0, 1.0]:
-		for y: float in [0.2, 0.8]:
-			kit.box(iron, Transform3D(Basis(), Vector3(s * wide * 0.4, high * y, f * 0.045)), Vector3(wide * 0.76, 0.07, 0.025))
-			kit.box(iron, Transform3D(Basis(Vector3.BACK, PI * 0.25), Vector3(s * wide * 0.8, high * y, f * 0.045)), Vector3(0.1, 0.1, 0.025))
-		var ring: Array = []
-		for i in 9:
-			var a := TAU * i / 8.0
-			ring.append(Vector3(s * (wide - 0.14) + sin(a) * 0.065, high * 0.5 + cos(a) * 0.075, f * 0.065))
-		kit.tube(iron, ring, [0.013, 0.013, 0.013, 0.013, 0.013, 0.013, 0.013, 0.013, 0.013], 5)
-	# Cross battens on the inner side.
-	for y: float in [0.32, 0.68]:
-		kit.box(Norse.timber(true), Transform3D(Basis(), Vector3(s * wide * 0.5, high * y, -0.055)), Vector3(wide * 0.92, 0.13, 0.05))
-	return kit.commit()
 
 
 func swing(wide: bool) -> void:

@@ -45,7 +45,7 @@ static func join(host: Node3D, things: Array) -> int:
 	var used := 0
 	for thing: Node3D in things:
 		for m: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
-			if m.get_script() or m.skin or m.material_override or not m.is_visible_in_tree() or not m.mesh is ArrayMesh or m.visibility_range_end > 0.0:
+			if m.has_meta("whole") or m.get_script() or m.skin or m.material_override or not m.is_visible_in_tree() or not m.mesh is ArrayMesh or m.visibility_range_end > 0.0:
 				continue
 			if _in_house(m, thing):
 				continue

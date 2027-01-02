@@ -335,8 +335,16 @@ static func house(length: float, width: float, grand := false, build := "", room
 	root.set_meta("eaves", Vector2(w + 1.15, over + 0.2))
 
 	kit.box(sheet("stones"), Transform3D(Basis(), Vector3(0, -0.35, 0)), Vector3(width + 0.3, 1.1, length + 0.3), 1, 1.0)
-	# Made in Blender, see tools/blend_house.py: everything but the roof.
-	var fine: bool = room.get("fine", false)
+	# Houses with a room are made in Blender, see tools/blend_house.py, all but
+	# the roof and the plain walls behind. Each build comes in the sizes used.
+	var fine := not room.is_empty()
+	var kind := build
+	if fine and grand:
+		kind = "hall" if length > 15.0 else "lodge"
+	elif fine and build == "daub" and length > 9.0:
+		kind = "home"
+	if fine:
+		root.add_child(made(kind))
 	for s: float in ([] if fine else [-1.0, 1.0]):
 		stones(kit, Vector3(s * (w + 0.16), 0.14, -l - 0.1), Vector3(s * (w + 0.16), 0.14, l + 0.1), 0.24, length + s)
 		stones(kit, Vector3(s * (w + 0.1), 0.14, l + 0.16), Vector3(s * (dw * 0.5 + 0.3), 0.14, l + 0.16), 0.24, width + s)
@@ -351,7 +359,6 @@ static func house(length: float, width: float, grand := false, build := "", room
 			_side(kit, timber(), 1.0, w - 0.02, wall, l)
 			_side(kit, timber(), -1.0, w - 0.02, wall, l)
 			if fine:
-				root.add_child(made("house"))
 				# The stacked firewood.
 				Structures._solid(root, Vector3(0.7, 1.2, 2.9), Vector3(w + 0.4, 0.5, -1.97))
 			else:
@@ -367,7 +374,8 @@ static func house(length: float, width: float, grand := false, build := "", room
 			_gable(kit, clay, profile, w, -l, -1.0, over)
 			_side(kit, clay, 1.0, w, wall, l)
 			_side(kit, clay, -1.0, w, wall, l)
-			_frame(kit, profile, w, l, wall, over, dw, dh)
+			if not fine:
+				_frame(kit, profile, w, l, wall, over, dw, dh)
 			_rope_ridge(kit, ridge, over)
 		_:
 			var boards := sheet("tar", Color(1.25, 1.18, 1.12) if grand else Color(1.3, 1.2, 1.12))
@@ -376,7 +384,7 @@ static func house(length: float, width: float, grand := false, build := "", room
 			_side(kit, boards, 1.0, w, wall, l)
 			_side(kit, boards, -1.0, w, wall, l)
 			var posts := int(length / 2.2)
-			for s: float in [-1.0, 1.0]:
+			for s: float in ([] if fine else [-1.0, 1.0]):
 				for i in posts + 1:
 					var z := -l + length * i / posts
 					kit.beam(timber(), Vector3(s * (w + 0.75), -0.4, z), Vector3(s * (w + 0.08), wall + 0.15, z), 0.2)
@@ -387,18 +395,19 @@ static func house(length: float, width: float, grand := false, build := "", room
 				kit.beam(timber(true), Vector3(0, wall + 0.25, e), Vector3(0, _under(profile, 0, l, over), e), 0.2)
 				for side: float in [-1.0, 1.0]:
 					kit.beam(timber(true), Vector3(side * w, 0.1, e), Vector3(side * w, wall + 0.15, e), 0.24)
-			_barge(kit, profile, over, true, ridge)
-			kit.beam(timber(), Vector3(0, ridge + 0.5, -over), Vector3(0, ridge + 0.1, -over * 0.45), 0.24)
-			kit.beam(timber(), Vector3(0, ridge + 0.1, -over * 0.45), Vector3(0, ridge + 0.1, over * 0.45), 0.24)
-			kit.beam(timber(), Vector3(0, ridge + 0.1, over * 0.45), Vector3(0, ridge + 0.5, over), 0.24)
+			if not fine:
+				_barge(kit, profile, over, true, ridge)
+				kit.beam(timber(), Vector3(0, ridge + 0.5, -over), Vector3(0, ridge + 0.1, -over * 0.45), 0.24)
+				kit.beam(timber(), Vector3(0, ridge + 0.1, -over * 0.45), Vector3(0, ridge + 0.1, over * 0.45), 0.24)
+				kit.beam(timber(), Vector3(0, ridge + 0.1, over * 0.45), Vector3(0, ridge + 0.5, over), 0.24)
 	if fine:
 		kit.box(sheet("stones"), _ramp(front + 0.18), Vector3(gap.x + 1.0, 0.2, RAMP.length()), 1, 1.0)
 	else:
 		_door(kit, dw, dh, front, build, grand, room)
 	if grand:
 		for s: float in [-1.0, 1.0]:
-			Structures.shield(kit, Transform3D(Basis(), Vector3(s * (dw * 0.5 + 1.1), 2.0, l + 0.1)), Color(1.5, 0.45, 0.35) if s < 0.0 else Color(0.4, 0.7, 1.1), 0.46)
-			Structures.shield(kit, Transform3D(Basis(), Vector3(s * 0.85, wall + 1.2, l + 0.13)), Color(0.45, 0.75, 1.0) if s < 0.0 else Color(1.5, 0.45, 0.35), 0.4)
+			Structures.shield(kit, Transform3D(Basis(), Vector3(s * (dw * 0.5 + 1.1), 2.0, l + (0.16 if fine else 0.1))), Color(1.5, 0.45, 0.35) if s < 0.0 else Color(0.4, 0.7, 1.1), 0.46)
+			Structures.shield(kit, Transform3D(Basis(), Vector3(s * 0.85, wall + 1.2, l + (0.16 if fine else 0.13))), Color(0.45, 0.75, 1.0) if s < 0.0 else Color(1.5, 0.45, 0.35), 0.4)
 	root.add_child(Mats.instance(kit.commit()))
 	root.add_child(Mats.snow_cap(snow))
 	root.add_child(_years(profile, w, l, wall, over, dw, build))
@@ -411,34 +420,36 @@ static func house(length: float, width: float, grand := false, build := "", room
 	return root
 
 
-## A part of the house shaped in Blender, hung with the materials of the game.
+static var _made := {}
+
+
+## A part shaped in Blender, hung with the materials of the game. It is left
+## out of Joinery: whole, it grows simpler by itself with the distance.
 static func made(part: String) -> MeshInstance3D:
-	var scene: Node = (load("res://assets/props/log_house.glb") as PackedScene).instantiate()
-	var mi := scene.find_child(part, true, false) as MeshInstance3D
-	var mesh := mi.mesh
-	for i in mesh.get_surface_count():
-		mesh.surface_set_material(i, _dress(mesh.surface_get_material(i).resource_name))
-	scene.free()
-	return Mats.instance(mesh)
+	if _made.is_empty():
+		var scene: Node = (load("res://assets/props/houses.glb") as PackedScene).instantiate()
+		for n: Node in scene.find_children("*", "MeshInstance3D", true, false):
+			var mesh := (n as MeshInstance3D).mesh
+			for i in mesh.get_surface_count():
+				mesh.surface_set_material(i, _dress(mesh.surface_get_material(i).resource_name))
+			_made[String(n.name)] = mesh
+		scene.free()
+	# On phones the plain walls and the roof behind it throw the shadow.
+	var mi := Mats.instance(_made[part], not Mats.plain)
+	mi.set_meta("whole", true)
+	return mi
 
 
+## Tints as in BASE of the tool; what is darker is so by its own tone.
 static func _dress(what: String) -> Material:
 	match what:
+		"wood":
+			return Mats.textured("tar", Color(1.75, 1.40, 1.22))
 		"log":
 			return Mats.textured("log", Color(0.92, 0.76, 0.62))
-		"logend":
+		"end":
 			return Mats.textured("logend", Color(1.0, 0.82, 0.66))
-		"moss":
-			return Mats.textured("turf", Color(0.95, 0.88, 0.62))
-		"stone":
-			return Mats.textured("rock", Color(0.82, 0.80, 0.77))
-		"carved":
-			return Mats.textured("log", Color(1.15, 0.62, 0.38))
-		"door":
-			return Mats.textured("log", Color(1.05, 0.80, 0.58))
-		"wood":
-			return Mats.textured("log", Color(0.98, 0.80, 0.63))
-	return Structures._iron()
+	return Mats.textured("rock", Color(0.82, 0.80, 0.77))
 
 
 ## What years of rain, smoke and mud leave on a house: splashes round the
@@ -447,7 +458,7 @@ static func _dress(what: String) -> Material:
 static func _years(profile: Array, w: float, l: float, wall: float, over: float, dw: float, build: String) -> MeshInstance3D:
 	var mat := Mats.grime()
 	var kit := MeshKit.new()
-	var off := LOG + 0.02 if build == "log" else 0.035
+	var off := LOG + 0.02 if build == "log" else 0.075
 	# A strip of the picture: 0 mud, 1 soot, 2 moss, 3 streaks.
 	var strip := func(row: int, a: Vector3, b: Vector3, low: float, high: float, n: Vector3, strong: float) -> void:
 		var u0 := (a.x + a.z) * 0.31
