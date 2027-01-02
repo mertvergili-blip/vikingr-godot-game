@@ -32,6 +32,9 @@ jobs:
           presets_to_export: "Web"
           cache: true
 
+      - name: Finish the web build
+        run: python3 tools/finish_web.py "${{ steps.export.outputs.build_directory }}/Web"
+
       - name: Smoke test
         run: |
           godot=$(find ~/.local/share/godot -type f -name 'Godot_v*x86_64' | head -1)

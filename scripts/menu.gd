@@ -20,6 +20,10 @@ var _invert := false
 var _gauge := false
 var _music := 0.8
 var _effects := 0.9
+## Day (unix) of the last backup, and the page's own window for it.
+var _kept := 0
+var _page: JavaScriptObject
+var _on_code: JavaScriptObject
 
 
 func _ready() -> void:
@@ -34,6 +38,9 @@ func _ready() -> void:
 		_music = cfg.get_value("audio", "music", 0.8)
 		Blood.shown = cfg.get_value("view", "blood", true)
 		_effects = cfg.get_value("audio", "effects", 0.9)
+		_kept = cfg.get_value("save", "kept", 0)
+	if OS.has_feature("web"):
+		_page = JavaScriptBridge.get_interface("vikingr")
 	Sound.set_volume("Music", _music)
 	Sound.set_volume("Effects", _effects)
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -122,6 +129,7 @@ func _apply_settings() -> void:
 	cfg.set_value("audio", "music", _music)
 	cfg.set_value("view", "blood", Blood.shown)
 	cfg.set_value("audio", "effects", _effects)
+	cfg.set_value("save", "kept", _kept)
 	cfg.save(SETTINGS)
 
 
@@ -202,6 +210,8 @@ func _build(title: bool) -> void:
 		fresh.size_flags_horizontal = side
 		fresh.pressed.connect(_confirm_new.bind(fresh))
 		_box.add_child(fresh)
+	if _page:
+		_box.add_child(_backup_row(title, saved, side))
 	var note := ""
 	if not OS.is_userfs_persistent():
 		note = "Bu tarayıcı kayda izin vermiyor; ilerlemen sayfa kapanınca silinir."
@@ -215,6 +225,38 @@ func _build(title: bool) -> void:
 		_box.add_child(l)
 	_box.add_child(_controls_card(title))
 	play.grab_focus()
+
+
+## Safari may clear what a site has stored after a week without a visit, so the
+## save can be taken out of the browser and put back.
+func _backup_row(title: bool, saved: bool, side: int) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.size_flags_horizontal = side
+	if saved or not title:
+		var days := (int(Time.get_unix_time_from_system()) - _kept) / 86400
+		var keep := UI.button("Kaydını yedekle" + ("" if days < 3 else "  (hiç yedeğin yok)" if _kept == 0 else "  (son yedek %d gün önce)" % days))
+		keep.pressed.connect(func() -> void:
+			_page.backup(SaveGame.to_code())
+			_kept = int(Time.get_unix_time_from_system())
+			keep.text = "Kaydını yedekle"
+			_apply_settings())
+		row.add_child(keep)
+	if title:
+		var back := UI.button("Yedeği geri yükle")
+		back.pressed.connect(func() -> void:
+			_on_code = JavaScriptBridge.create_callback(_put_back)
+			_page.restore(_on_code))
+		row.add_child(back)
+	return row
+
+
+func _put_back(args: Array) -> void:
+	if not SaveGame.from_code(str(args[0])):
+		_page.say("Bu kod okunamadı. Tamamını yapıştırdığından emin ol.")
+		return
+	_page.shut()
+	_build(true)
 
 
 func _slider(text: String, from: float, to: float, value: float, changed: Callable) -> Control:
@@ -300,7 +342,15 @@ func _controls_card(title: bool) -> Control:
 				Blood.clear(self)
 				_player().wipe())
 		r.add_child(blood)
+		var speeds := _speed_report() if _gauge else ""
+		if speeds != "":
+			v.add_child(UI.label(speeds, 17, UI.GOLD))
 	return card
+
+
+func _speed_report() -> String:
+	var g := get_tree().get_first_node_in_group("gauge")
+	return g.report() if g else ""
 
 
 func _blood_text() -> String:

@@ -321,6 +321,7 @@ func _process(delta: float) -> void:
 		others.sort_custom(func(a: Array, b: Array) -> bool: return a[0].global_position.distance_squared_to(here) < b[0].global_position.distance_squared_to(here))
 	for i in _sides.size():
 		_update_marker(_sides[i], others[i] if i < others.size() else [], player)
+	_make_room(player, delta)
 	_update_barks(delta)
 	_next_toast()
 	_share_the_middle(delta)
@@ -437,7 +438,7 @@ func size_of_screen() -> float:
 
 ## Large words across the screen: a place, a turning point.
 func banner(title: String, sub: String) -> void:
-	if _middle_taken():
+	if _middle_taken() or is_instance_valid(_banner) and _banner_age < 2.4 and _shown_banner != [title, sub]:
 		_waiting = [title, sub]
 		return
 	_shown_banner = [title, sub]
@@ -468,6 +469,27 @@ func banner(title: String, sub: String) -> void:
 	tw.tween_callback(_banner.queue_free)
 
 
+## 0 in peace, 1 in a fight: everything that is not the fight steps aside.
+var _fight := 0.0
+
+
+func _make_room(player: Node3D, delta: float) -> void:
+	var hot: bool = player != null and player.get("armed") == true and Sound.battle
+	_fight = move_toward(_fight, 1.0 if hot else 0.0, delta * (4.0 if hot else 1.0))
+	var rest := 1.0 - _fight
+	_purse.modulate.a = rest
+	# A raid's own list stays; the village's affairs do not.
+	_rumors.visible = _fight < 0.5
+	_quest_title.visible = _mission or _fight < 0.5
+	_quest_rows.visible = _quest_title.visible
+	_clock.modulate.a = rest
+	_blessing.modulate.a = rest
+	if _fight > 0.5:
+		_whisper.visible = false
+		for m in _sides:
+			m.visible = false
+
+
 var _waiting: Array = []
 var _shown_banner: Array = []
 var _banner_age := 0.0
@@ -488,7 +510,7 @@ func _share_the_middle(delta: float) -> void:
 			_banner.queue_free()
 			_banner = null
 			_rumors.modulate.a = 1.0
-	elif not _waiting.is_empty():
+	elif not _waiting.is_empty() and not (is_instance_valid(_banner) and _banner_age < 2.4):
 		var words := _waiting
 		_waiting = []
 		banner(words[0], words[1])
@@ -812,7 +834,7 @@ func hide_dialogue() -> void:
 	_dialogue.visible = false
 
 
-## News waits its turn: two lines at a time, the same words only once, and
+## News waits its turn: one line at a time, the same words only once, and
 ## nothing across a banner.
 func toast(text: String) -> void:
 	if text in _news or _toasts.get_children().any(func(c: Node) -> bool: return c.get_meta("text") == text and not c.is_queued_for_deletion()):
@@ -822,7 +844,8 @@ func toast(text: String) -> void:
 
 
 func _next_toast() -> void:
-	if not _news.is_empty() and _toasts.get_child_count() < 2 and not is_instance_valid(_banner):
+	# One at a time, and in a fight only the latest: the rest is read later.
+	if not _news.is_empty() and _toasts.get_child_count() == 0 and not is_instance_valid(_banner):
 		_show_toast(_news.pop_front())
 
 
@@ -842,8 +865,8 @@ func _show_toast(text: String) -> void:
 	pic.modulate = Color.TRANSPARENT
 	var tw := pic.create_tween()
 	tw.tween_property(pic, "modulate", Color.WHITE, 0.2)
-	tw.tween_interval(2.4)
-	tw.tween_property(pic, "modulate", Color(0, 0, 0, 0), 0.5)
+	tw.tween_interval(2.4 if _news.is_empty() else 1.5)
+	tw.tween_property(pic, "modulate", Color(0, 0, 0, 0), 0.3)
 	tw.tween_callback(pic.queue_free)
 
 

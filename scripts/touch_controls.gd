@@ -98,7 +98,7 @@ func _spots() -> Dictionary:
 			spots["attack"] = [s - Vector2(112, 128), 62.0, "Vur"]
 			spots["guard"] = [s - Vector2(118, 272), 50.0, "Korun"]
 			spots["jump"] = [s - Vector2(258, 92), 50.0, "Zıpla" if rides else "Yuvarlan"]
-			if Hero.bow:
+			if Hero.bow and Hero.arrows > 0:
 				spots["bow"] = [s - Vector2(262, 226), 42.0, "Yay"]
 			if usable:
 				spots["interact"] = [s - Vector2(376, 128), 42.0, "Kullan"]

@@ -9,6 +9,8 @@ const PATH := "user://save.json"
 const TEMP := "user://save.tmp"
 const VERSION := 1
 const INTERVAL := 10.0
+## Every backup code begins like this.
+const CODE := "VIKINGR1."
 
 ## True once a game is under way; nothing is written from the title screen.
 var active := false
@@ -70,6 +72,42 @@ func save() -> bool:
 	file.store_string(JSON.stringify(data))
 	file.close()
 	return DirAccess.rename_absolute(TEMP, PATH) == OK
+
+
+## The stored game as a line of text the player can keep anywhere.
+func to_code() -> String:
+	if not FileAccess.file_exists(PATH):
+		return ""
+	return CODE + Marshalls.raw_to_base64(FileAccess.get_file_as_bytes(PATH).compress(FileAccess.COMPRESSION_GZIP))
+
+
+## Puts such a line back in place of the stored game; false leaves all as it was.
+func from_code(code: String) -> bool:
+	code = code.replace("\n", "").replace("\r", "").replace(" ", "")
+	if not code.begins_with(CODE):
+		return false
+	var raw := Marshalls.base64_to_raw(code.trim_prefix(CODE))
+	if raw.size() < 20:
+		return false
+	raw = raw.decompress_dynamic(4_000_000, FileAccess.COMPRESSION_GZIP)
+	if raw.is_empty():
+		return false
+	var before := FileAccess.get_file_as_bytes(PATH)
+	_write(raw)
+	if has_save():
+		return true
+	if before.is_empty():
+		DirAccess.remove_absolute(PATH)
+	else:
+		_write(before)
+	return false
+
+
+func _write(raw: PackedByteArray) -> void:
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	if file:
+		file.store_buffer(raw)
+		file.close()
 
 
 func start_new() -> void:

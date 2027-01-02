@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+<title>$GODOT_PROJECT_NAME</title>
+<meta name="theme-color" content="#0d0f14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vikingr">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.json">
+<style>
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+body { color: #ece4d4; background: #0d0f14; overflow: hidden; touch-action: none; font: 17px/1.45 Georgia, 'Times New Roman', serif; }
+#canvas { display: block; }
+#canvas:focus { outline: none; }
+#status { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: radial-gradient(ellipse at 50% 120%, #4a2a1c 0, #171a22 55%, #0d0f14 100%); }
+#status h1 { margin: 0; font-size: clamp(40px, 11vh, 84px); letter-spacing: .16em; text-indent: .16em; font-weight: 400; }
+#status p { margin: 0; max-width: 34em; min-height: 2.9em; color: #cdbf9f; }
+#bar { width: min(340px, 70vw); height: 6px; background: #ffffff22; }
+#bar i { display: block; width: 0; height: 100%; background: #d6a64b; }
+#much { font-size: 15px; color: #a79c84; }
+#paper { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #000b; z-index: 5; }
+#paper.open { display: flex; }
+#paper div { width: min(560px, 90vw); max-height: 92vh; overflow: auto; box-sizing: border-box; padding: 18px 20px; background: #1a1d25; border: 1px solid #6c5730; }
+#paper h2 { margin: 0 0 6px; font-size: 24px; font-weight: 400; }
+#paper p { margin: 0 0 10px; }
+#paper textarea { width: 100%; height: 74px; box-sizing: border-box; font: 16px monospace; color: #ece4d4; background: #0d0f14; border: 1px solid #6c5730; -webkit-user-select: text; user-select: text; }
+#paper button, #paper label { display: inline-block; box-sizing: border-box; min-height: 44px; margin: 10px 8px 0 0; padding: 9px 16px; font: 17px/24px Georgia, serif; color: #ece4d4; background: #33291a; border: 1px solid #a37f3c; cursor: pointer; }
+#paper input { display: none; }
+#said { min-height: 1.45em; margin-top: 10px !important; color: #e0b75f; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas">Tarayıcın bu oyunu çalıştıramıyor.</canvas>
+<noscript>Oyun için JavaScript açık olmalı.</noscript>
+<div id="status"><h1>VIKINGR</h1><p id="line"></p><div id="bar"><i></i></div><span id="much">Yükleniyor</span></div>
+<div id="paper" role="dialog" aria-modal="true"><div>
+<h2 id="head"></h2><p id="about"></p>
+<textarea id="code" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Yedek kodu"></textarea>
+<button id="copy">Kopyala</button><button id="keep">Dosya olarak sakla</button><button id="load">Geri yükle</button><label id="pick">Dosya seç<input id="file" type="file"></label><button id="shut">Kapat</button>
+<p id="said" role="status"></p></div></div>
+<script src="$GODOT_URL"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const LINES = ['Babanın teknesi hâlâ ters duruyor. Onu onaracak tek kişi sensin.', 'Ormanda eğilirsen izleri görürsün. Yavaş yürürsen geyik duymaz.', 'Köy unutmaz. İyiliği de, dönülen sözü de.', 'Duran kılıç paslanır. Duran insan da.', 'Büyük baltayı kalkanla karşılama. Yuvarlan.'];
+$('line').textContent = LINES[Math.floor(Math.random() * LINES.length)];
+
+// The save as a code the player keeps elsewhere: Safari may clear a site's
+// storage after a week without a visit.
+window.vikingr = (() => {
+	let done = null;
+	const show = (head, about, code, saving) => {
+		$('head').textContent = head;
+		$('about').textContent = about;
+		$('code').value = code;
+		$('code').readOnly = saving;
+		$('said').textContent = '';
+		for (const id of ['copy', 'keep']) $(id).style.display = saving ? '' : 'none';
+		for (const id of ['load', 'pick']) $(id).style.display = saving ? 'none' : '';
+		$('paper').className = 'open';
+	};
+	const shut = () => { $('paper').className = ''; $('code').blur(); $('canvas').focus(); };
+	$('shut').onclick = shut;
+	$('copy').onclick = async () => {
+		try { await navigator.clipboard.writeText($('code').value); } catch (e) { $('code').focus(); $('code').setSelectionRange(0, 1e7); document.execCommand('copy'); }
+		$('said').textContent = 'Kopyalandı. Notlar’a yapıştırıp sakla.';
+	};
+	$('keep').onclick = async () => {
+		const file = new File([$('code').value], 'vikingr-kayit.txt', { type: 'text/plain' });
+		if (navigator.canShare && navigator.canShare({ files: [file] })) {
+			try { await navigator.share({ files: [file] }); $('said').textContent = 'Tamam.'; } catch (e) { $('said').textContent = 'Saklanmadı.'; }
+			return;
+		}
+		const a = document.createElement('a');
+		a.href = URL.createObjectURL(file);
+		a.download = file.name;
+		a.click();
+		$('said').textContent = 'Dosya indirildi.';
+	};
+	$('file').onchange = async (e) => { if (e.target.files[0]) $('code').value = await e.target.files[0].text(); e.target.value = ''; };
+	$('load').onclick = () => { if (done) done($('code').value); };
+	return {
+		backup: (code) => show('Kaydını sakla', 'Bu kod bütün ilerlemen. Kopyala ya da dosya olarak sakla. Telefonun silse bile oyuna geri koyarsın.', code, true),
+		restore: (then) => { done = then; show('Yedeği geri yükle', 'Sakladığın kodu yapıştır ya da dosyayı seç. Şu anki kaydın yerine geçer.', '', false); },
+		say: (text) => { $('said').textContent = text; },
+		shut,
+	};
+})();
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+const GODOT_CONFIG = $GODOT_CONFIG;
+const engine = new Engine(GODOT_CONFIG);
+const fail = (why) => { console.error(why); $('line').textContent = 'Oyun açılamadı. Sayfayı yenile, olmazsa öteki sekmeleri kapatıp bir daha dene.'; $('much').textContent = (why && why.message) || String(why); };
+const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+if (missing.length) fail(missing.join(', '));
+else engine.startGame({ onProgress: (now, all) => {
+	if (!(now > 0 && all > 0)) return;
+	$('bar').firstChild.style.width = (now / all * 100) + '%';
+	$('much').textContent = now < all ? `%${Math.floor(now / all * 100)}  ·  ${Math.round(now / 1e6)} / ${Math.round(all / 1e6)} MB` : 'Köy kuruluyor';
+} }).then(() => $('status').remove(), fail);
+</script>
+</body>
+</html>
