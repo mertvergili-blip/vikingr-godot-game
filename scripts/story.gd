@@ -8,6 +8,11 @@ var _last_bark := -10.0
 ## Tree waiting with this villager, or "".
 func pending(who: String) -> String:
 	var h := Hero
+	if who == "Sigvald":
+		return LongFoe.pending()
+	var back := Visitors.pending(who)
+	if back != "":
+		return back
 	var plot := Uprising.pending(who)
 	if plot != "":
 		return plot
@@ -135,7 +140,7 @@ func rumors() -> Array[String]:
 		out.append("Dağdaki kulübede tek başına gecele")
 	if h.nick != "" and h.tattoo == "" and not h.has("tattoo_refused"):
 		out.append("Auður seni görmek istiyor")
-	for line: String in Steading.rumors() + Companions.rumors() + Training.rumors() + Forge.rumors() + Rowboat.rumors() + Neighbours.rumors():
+	for line: String in Steading.rumors() + Companions.rumors() + Kin.rumors() + Visitors.rumors() + LongFoe.rumors() + Training.rumors() + Forge.rumors() + Rowboat.rumors() + Neighbours.rumors():
 		out.push_front(line)
 	if Errands.wild_horse():
 		out.push_front("Batı çayırında yabani bir at var")
@@ -202,7 +207,7 @@ func side_goals(tree: SceneTree) -> Array:
 	var friends := tree.get_first_node_in_group("companions")
 	if friends:
 		out = friends.goals() + out
-	for g: String in ["training", "forge", "rowboat", "neighbours", "high_seat", "uprising", "kingdom"]:
+	for g: String in ["training", "forge", "rowboat", "neighbours", "high_seat", "uprising", "kingdom", "visitors", "long_foe"]:
 		var place := tree.get_first_node_in_group(g)
 		if place and not place.goal().is_empty():
 			out.append(place.goal())
@@ -276,6 +281,9 @@ func apply(e: Dictionary) -> void:
 			"crime": Crime.settle(v)
 			"plot": Uprising.settle(v)
 			"king": Kingdom.settle(v)
+			"kin": Kin.settle(v)
+			"foe": LongFoe.settle(v)
+			"years": get_tree().call_group.call_deferred("life", "pass_years", v)
 			"council": get_tree().call_group.call_deferred("council", "convene")
 			"sail": Journey.set_sail.call_deferred()
 			_: Inventory.add(key, v)

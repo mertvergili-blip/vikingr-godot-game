@@ -291,7 +291,7 @@ const TREES := {
 		"hens": {"t": "Yuvada iki yumurta bırakırsan biri sabaha civciv olur. Bir kulüben varsa sana da iki tavukla horoz veririm.", "c": [["Aklımda.", "", {"flag": "met_dalla"}]]}},
 	"wait_season": {
 		"start": {"t": "Ocağın başına otur. Dışarıda günler geçer, mevsim döner. Ambarda ne varsa köy onunla yaşar, sen de heybendekiyle.", "c": [
-			["Mevsim dönene kadar kal", "", {"season": true}], ["Vazgeç", "", {}]]}},
+			["Mevsim dönene kadar kal", "", {"season": true}], ["Bir yıl geçsin", "", {"years": 1}], ["Beş yıl geçsin", "", {"years": 5}], ["Vazgeç", "", {}]]}},
 	"sail": {
 		"start": {"t": "Kürekler hazır, rüzgâr batıya esiyor. Açılırsak geri dönüş yok, ta ki ganimetle ya da onsuz dönene kadar. Hazır mısın {name}?", "c": [["Yelken aç!", "", {"sail": true}], ["Henüz değil.", "", {}]]}},
 }

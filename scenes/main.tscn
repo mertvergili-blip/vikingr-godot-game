@@ -1,10 +1,13 @@
-[gd_scene load_steps=41 format=3]
+[gd_scene load_steps=44 format=3]
 
 [ext_resource type="Script" path="res://scripts/trades.gd" id="trades"]
 [ext_resource type="Script" path="res://scripts/rites.gd" id="rites_gd"]
 [ext_resource type="Script" path="res://scripts/great_feast.gd" id="great_feast_gd"]
 [ext_resource type="Script" path="res://scripts/uprising.gd" id="uprising_gd"]
 [ext_resource type="Script" path="res://scripts/funeral.gd" id="funeral_gd"]
+[ext_resource type="Script" path="res://scripts/kin.gd" id="kin_gd"]
+[ext_resource type="Script" path="res://scripts/visitors.gd" id="visitors_gd"]
+[ext_resource type="Script" path="res://scripts/long_foe.gd" id="long_foe_gd"]
 [ext_resource type="Script" path="res://scripts/first_blood.gd" id="first_blood_gd"]
 [ext_resource type="Script" path="res://scripts/kingdom.gd" id="kingdom_gd"]
 [ext_resource type="Script" path="res://scripts/troubles.gd" id="troubles_gd"]
@@ -255,6 +258,15 @@ script = ExtResource("uprising_gd")
 
 [node name="Kingdom" type="Node3D" parent="."]
 script = ExtResource("kingdom_gd")
+
+[node name="Kin" type="Node3D" parent="."]
+script = ExtResource("kin_gd")
+
+[node name="Visitors" type="Node3D" parent="."]
+script = ExtResource("visitors_gd")
+
+[node name="LongFoe" type="Node3D" parent="."]
+script = ExtResource("long_foe_gd")
 
 [node name="Funeral" type="Node3D" parent="."]
 script = ExtResource("funeral_gd")

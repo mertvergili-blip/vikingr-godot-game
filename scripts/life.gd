@@ -166,6 +166,12 @@ func _sleep() -> void:
 		return
 	await _lie_down()
 	await Curtain.close(1.2)
+	if t > 0.5 and Kin.st().has("fading"):
+		if _cover:
+			_cover.visible = false
+		_end_sleep()
+		await get_tree().get_first_node_in_group("kin").succeed("yaşlılık")
+		return
 	var robbed: bool = get_node("../Steinar").night_passed()
 	if t > 0.5:
 		GameClock.day += 1
@@ -194,7 +200,7 @@ func _sleep() -> void:
 	await Curtain.open(1.4)
 	await _rise()
 	_hero.set_enabled(true)
-	Interactable.hud(self).banner("%s, %d. gün" % [GameClock.SEASONS[GameClock.season()], GameClock.season_day()], "Ambarın kapısı açık kalmış. Steinar!" if robbed else "Yeni bir sabah")
+	Interactable.hud(self).banner("%s, %d. gün" % [GameClock.SEASONS[GameClock.season()], GameClock.season_day()], "Ambarın kapısı açık kalmış. Steinar!" if robbed else Kin.morning() if Kin.morning() != "" else "Yeni bir sabah")
 
 
 var _bed_cam: Camera3D
@@ -233,7 +239,7 @@ func _lie_down() -> void:
 
 func _abed() -> Transform3D:
 	var size: Vector3 = _hero.rig.scale
-	return Transform3D(HOME.basis * Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(size), HOME * (BED + Vector3(0, 0.74, 0)))
+	return Transform3D(HOME.basis * Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(size), HOME * (BED + Vector3(Kin.side(), 0.74, 0)))
 
 
 func _tip(from: Transform3D, to: Transform3D, time: float) -> void:
@@ -311,6 +317,47 @@ func pass_season() -> void:
 	_hero.set_enabled(true)
 	await Curtain.open(1.4)
 	Interactable.hud(self).banner(GameClock.SEASONS[GameClock.season()], "%d. yıl  ·  %d yaşındasın" % [GameClock.year(), Folk.hero_age()])
+
+
+## Years in one breath: the village looks after itself, children grow, and
+## this may be how a life ends.
+func pass_years(years: int) -> void:
+	_hero.set_enabled(false)
+	await Curtain.close(1.2)
+	var gone := let_go(years)
+	var lines: Array = ["Kışlar geldi, kışlar gitti." if years > 1 else "Bir yıl, dört mevsim, sayısız akşam."]
+	lines.append_array(Folk.untold.filter(func(l: String) -> bool: return not l.begins_with("Buzlar") and not l.begins_with("Kar yağdı") and not l.begins_with("Ambarda")).slice(-6))
+	Folk.untold.clear()
+	Hero.food = 75.0
+	Hero.health = Hero.MAX_HEALTH
+	_hero.dress()
+	await Curtain.tell(lines)
+	if gone:
+		await get_tree().get_first_node_in_group("kin").succeed("yaşlılık")
+		return
+	SaveGame.save()
+	_hero.set_enabled(true)
+	await Curtain.open(1.4)
+	Interactable.hud(self).banner("%d. yıl" % GameClock.year(), "%d yaşındasın" % Folk.hero_age())
+
+
+## Stops short at the spring the hero does not outlive; says whether it did.
+func let_go(years: int, young := false) -> bool:
+	Folk.skipping = true
+	var gone := false
+	for y in years:
+		for d in GameClock.YEAR_DAYS:
+			GameClock.day += 1
+			Folk.catch_up()
+		if young:
+			continue
+		Kin.quiet_year()
+		if Kin.st().has("fading"):
+			gone = true
+			break
+	Folk.skipping = false
+	GameClock.time_of_day = 0.29
+	return gone
 
 
 # --- Small stories ------------------------------------------------------

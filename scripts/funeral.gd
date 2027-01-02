@@ -14,6 +14,8 @@ const PATIENCE := 32.0
 
 var _terrain: Node
 var _busy := false
+## Who lies in the boat when it is not the first father: see Kin.succeed.
+var _whose := {}
 var _boat: Node3D
 var _t := 0.0
 var _afloat := false
@@ -37,7 +39,8 @@ func _hero() -> Node3D:
 
 
 ## Runs with the curtain closed and leaves it closed.
-func run() -> void:
+func run(whose := {}) -> void:
+	_whose = whose
 	_busy = true
 	Sound.set_mood(self, "mourn")
 	# The bow is only lent: nothing of this evening is written down.
@@ -51,7 +54,7 @@ func run() -> void:
 	_build(s)
 	_gather(s)
 	hero.place(_ground(X + 0.3, s - 6.0) + Vector3.UP * 0.1, PI)
-	await Curtain.tell(["Baban {father} son seferinden yaralı döndü. Üç gün dayandı.", "Bu akşam bütün köy kıyıda."])
+	await Curtain.tell(whose.get("lines", ["Baban {father} son seferinden yaralı döndü. Üç gün dayandı.", "Bu akşam bütün köy kıyıda."]))
 	hero.look_aside(PI, -0.2)
 	await Curtain.open(1.4)
 	hero.set_enabled(true)
@@ -93,7 +96,7 @@ func _rows(step: int) -> void:
 	var rows := []
 	for i in mini(step + 1, 3):
 		rows.append([all[i], i < step])
-	Interactable.hud(self).set_mission("Babanın cenazesi", rows)
+	Interactable.hud(self).set_mission(_whose.get("title", "Babanın cenazesi"), rows)
 	if step == 2:
 		Interactable.hud(self).set_goal(_boat, "Kayık")
 
@@ -122,7 +125,7 @@ func _build(s: float) -> void:
 	_boat.add_child(Mats.instance(kit.commit()))
 	var father := CharacterRig.new()
 	_boat.add_child(father)
-	father.setup({"tunic": Color(0.24, 0.27, 0.33), "trim": Color(0.52, 0.42, 0.24), "hair": Color(0.56, 0.53, 0.49), "beard": 1.3, "long_hair": true, "fur": true, "years": 55})
+	father.setup(_whose["look"] if _whose.has("look") else {"tunic": Color(0.24, 0.27, 0.33), "trim": Color(0.52, 0.42, 0.24), "hair": Color(0.56, 0.53, 0.49), "beard": 1.3, "long_hair": true, "fur": true, "years": 55})
 	# On his back along the keel, head to the bow, arms at his sides.
 	father.anim.play("Idle", 0)
 	father.anim.seek(0.2, true)
@@ -289,7 +292,7 @@ func _end() -> void:
 	GameClock.time_changed.emit(GameClock.START_TIME)
 	GameClock.set_process(true)
 	SaveGame.active = true
-	Hero.write("Babamı denize verdik. Oku ben attım.")
+	Hero.write(Story.fill(_whose.get("saga", "Babamı denize verdik. Oku ben attım.")))
 
 
 # --- The village ------------------------------------------------------------

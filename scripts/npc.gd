@@ -77,7 +77,7 @@ func _dress() -> void:
 		tall = Folk.growth(Folk.age(who))
 		look["years"] = Folk.age(who) / 5 * 5
 		look["child"] = Folk.age(who) < 16
-		if Folk.PEOPLE[who]["age"] < 18 and Folk.age(who) >= 19:
+		if Folk.PEOPLE[who]["age"] < 18 and Folk.age(who) >= 19 and not outfit.get("long_hair", false):
 			look["beard"] = 0.5
 	_rig.setup(look)
 	# Free people do not go unarmed.
@@ -519,8 +519,10 @@ func _company(delta: float) -> bool:
 	var to := Vector2(mate.position.x - position.x, mate.position.z - position.z)
 	if not _hosting and not arrived:
 		if to.length() > _gap:
-			_turn(_stride(Vector2(mate.position.x, mate.position.z), walk_speed * 1.1 * delta), delta)
-			_rig.travel("Walk", walk_speed * 1.1)
+			# Keeps up with whoever they walk with.
+			var pace := walk_speed * 1.1 if to.length() < 3.2 or not mate.is_in_group("player") else 3.8
+			_turn(_stride(Vector2(mate.position.x, mate.position.z), pace * delta), delta)
+			_rig.travel("Walk" if pace < 2.4 else "Jog_Fwd", pace)
 			return true
 		arrived = true
 	_turn(to, delta)
@@ -761,13 +763,16 @@ func _lie(down: bool) -> void:
 	var bed: Vector2 = Homes.BEDS[String(name)][1]
 	# The head on the pillow, whatever the height: both lie at the same line.
 	var tall := _rig.scale.y
-	global_position = _house.to_global(Vector3(bed.x, 0, -3.42 + 1.53 * tall))
+	global_position = _house.to_global(Vector3(bed.x, 0, -3.42 + 1.53 * tall + (float(Homes.BEDS[String(name)][2]) if Homes.BEDS[String(name)].size() > 2 else 0.0)))
 	global_rotation.y = _house.global_rotation.y + PI
 	_rig.rotation.x = PI * 0.5
-	_rig.position.y = 0.67
+	# The hero's bed is a taller one.
+	var lift := 0.15 if Homes.BEDS[String(name)][0] == "Hero" else 0.0
+	_rig.position.y = 0.67 + lift
 	if _cover == null:
 		_cover = _make_cover(tall)
 		add_child(_cover)
+	_cover.position.y = 0.66 + lift * 0.6
 	_cover.visible = true
 	set_meta("head", 0.75)
 	_rig.play("Idle", 0.5)
@@ -858,7 +863,7 @@ func _spoken() -> String:
 		if mind != "" and randf() < 0.6:
 			_opening = mind
 		else:
-			_opening = Story.fill(Street.fresh(dialogue_lines + Tales.BARKS.get(who, {}).get("day", []) + Street.HELLO[Street.hour()]))
+			_opening = Story.fill(Street.fresh(Kin.words(who) if not Kin.words(who).is_empty() else dialogue_lines + Tales.BARKS.get(who, {}).get("day", []) + Street.HELLO[Street.hour()]))
 		if not w.is_empty():
 			_opening += "\n" + w[2]
 	return _opening

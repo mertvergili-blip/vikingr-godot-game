@@ -30,7 +30,7 @@ const LODGE := {"half": Vector2(3.4, 5.4), "out": Vector2(3.75, 5.75), "gap": Ve
 ## Where someone stands who is at home: behind the fire, facing the door.
 const AT_HOME := Vector3(0.1, 0, -1.75)
 ## Whose house, and where in it their bed stands.
-const BEDS := {
+static var BEDS := {
 	"Torstein": ["Torstein", Vector2(-2.0, -2.75)], "Tove": ["Torstein", Vector2(2.15, -2.95)],
 	"Bjorn": ["Bjorn", Vector2(-1.95, -2.75)], "Steinar": ["Steinar", Vector2(0.0, -2.75)],
 	"Ragnhild": ["Ragnhild", Vector2(-2.0, -2.75)], "Ulf": ["Ragnhild", Vector2(2.15, -2.95)],
@@ -45,6 +45,7 @@ const LOOK := {
 	"Ragnhild": [Color(0.96, 0.84, 0.70), Color(0.74, 0.66, 0.54), Color(0.58, 0.24, 0.36)],
 	"Sigrid": [Color(1.0, 0.88, 0.70), Color(0.60, 0.44, 0.28), Color(0.74, 0.56, 0.22)],
 	"Toke": [Color(1.25, 1.08, 0.82), Color(0.66, 0.56, 0.44), Color(0.34, 0.50, 0.36)],
+	"Hero": [Color(0.80, 0.70, 0.60), Color(0.60, 0.46, 0.34), Color(0.55, 0.16, 0.12)],
 	"Cabin": [Color(0.82, 0.70, 0.58), Color(0.42, 0.30, 0.20), Color(0.36, 0.30, 0.22)],
 	"Arnkel": [Color(0.86, 0.66, 0.50), Color(0.26, 0.20, 0.16), Color(0.15, 0.26, 0.46)],
 	"Yrsa": [Color(0.90, 0.74, 0.60), Color(0.62, 0.40, 0.22), Color(0.52, 0.14, 0.11)],

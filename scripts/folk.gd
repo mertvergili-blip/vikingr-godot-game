@@ -9,7 +9,7 @@ signal aged()
 signal changed()
 
 ## like: what pleases them; make: what they give back to a friend.
-const PEOPLE := {
+const FOLK := {
 	"Halvard": {"n": "Halvard", "age": 61, "like": "milk", "make": "wood", "core": true},
 	"Bjorn": {"n": "Björn", "age": 44, "like": "fish", "make": "gold", "core": true},
 	"Audur": {"n": "Auður", "age": 58, "like": "milk", "make": "milk", "core": true},
@@ -26,6 +26,9 @@ const PEOPLE := {
 	"Toke": {"n": "Toke", "age": 29, "like": "fish", "make": "wood", "needs": "house_folk"},
 	"Dalla": {"n": "Dalla", "age": 26, "like": "wheat", "make": "egg", "needs": "house_folk"},
 }
+
+## Everyone above and those who came or were born since; see Kin.
+var PEOPLE: Dictionary = FOLK.duplicate()
 
 ## own: said by the one it happened to; heard: by those who were told. {o} is
 ## the one it happened to. who: what it means to them; spread: to the others.
@@ -90,6 +93,7 @@ const DEEDS := {
 	"struck": {"own": "Bana durduk yere vurdun", "heard": "{o} adlı komşuna el kaldırmışsın", "who": {"Halvard": -3}, "self": -10, "spread": -4},
 	"atoned": {"own": "Suçunun bedelini ödedin", "heard": "", "who": {"Halvard": 4}, "self": 6, "spread": 0},
 	"defied": {"own": "Köyün yasasına sırt çevirdin", "heard": "Halvard'ın hükmünü tanımamışsın", "who": {"Halvard": -8, "Audur": -4, "Bjorn": -3, "Steinar": 2}, "spread": -3},
+	"wedded": {"own": "Bana söz verdin, ben de sana", "heard": "", "who": {"Halvard": 2, "Audur": 2}, "self": 12, "spread": 0},
 	"met": {"own": "Halimi hatırımı sordun", "heard": "", "who": {}, "self": 1, "spread": 0},
 }
 const FLAGS := {"ring_returned": "ring", "stranger_saved": "stranger_saved", "stranger_sold": "stranger_sold", "monk_spared": "monk_spared",
@@ -159,6 +163,8 @@ var feuds: Dictionary = {}
 var noticed: Dictionary = {}
 ## Things to be told once the hero can listen.
 var untold: Array = []
+## While whole years are let go by the village looks after itself.
+var skipping := false
 
 
 func _ready() -> void:
@@ -195,11 +201,19 @@ func years_passed(at := -1) -> int:
 
 
 func age(who: String) -> int:
-	return PEOPLE[who]["age"] + years_passed()
+	var years: int = int(PEOPLE[who]["age"]) + years_passed()
+	# The old ones the village cannot do without carry their years lightly.
+	return mini(years, 84) if PEOPLE[who].has("core") else years
+
+
+func join(who: String) -> void:
+	PEOPLE[who] = Kin.people()[who]
+	if not memory.has(who):
+		memory[who] = []
 
 
 func hero_age() -> int:
-	return 18 + years_passed()
+	return int(Hero.flags.get("born", 18)) + years_passed()
 
 
 static func greyed(hair: Color, years: int) -> Color:
@@ -208,6 +222,8 @@ static func greyed(hair: Color, years: int) -> Color:
 
 ## How tall someone of this age stands.
 static func growth(years: int) -> float:
+	if years < 10:
+		return lerpf(0.46, 0.72, clampf((years - 2) / 8.0, 0.0, 1.0))
 	return lerpf(0.72, 1.0, clampf((years - 11) / 7.0, 0.0, 1.0))
 
 
@@ -449,6 +465,7 @@ func rows(npc: Node) -> Array:
 	var out: Array = []
 	if Crime.shunned(who):
 		return [{"icon": "honor", "title": "Seninle alışveriş yok", "detail": "Halvard'a git, suçunun bedelini öde.", "buttons": []}]
+	out.append_array(Kin.rows(npc))
 	_make_peace_rows(npc, out)
 	if is_ill(who):
 		out.append({"icon": "milk", "title": "Hastaya sıcak süt ver", "detail": "2 süt. Sabaha ayağa kalkar.",
@@ -608,7 +625,9 @@ func _day_passed(day: int) -> void:
 		_tell(healing)
 		get_tree().call_group("player", "dress")
 	for who: String in promises.keys():
-		if day > promises[who][2]:
+		if skipping:
+			promises.erase(who)
+		elif day > promises[who][2]:
 			promises.erase(who)
 			_wish[who] = [int(_wish.get(who, [0, 0])[0]) + 1, day + 4]
 			Hero.honor -= 1
@@ -625,7 +644,7 @@ func _day_passed(day: int) -> void:
 	if GameClock.season_day(day) == 1:
 		_season_turned(day)
 	var friends := everyone().filter(func(w: String) -> bool: return bond(w) >= 12.0 and not is_ill(w) and w != "Steinar")
-	if not friends.is_empty() and randf() < 0.4:
+	if not friends.is_empty() and not skipping and randf() < 0.4:
 		var who: String = friends.pick_random()
 		var good: String = PEOPLE[who]["make"]
 		var n := 8 if good == "gold" else 3
@@ -634,6 +653,9 @@ func _day_passed(day: int) -> void:
 
 
 func _winter_day(_day: int) -> void:
+	if skipping:
+		food = maxi(food, mouths() + 4)
+		wood = maxi(wood, WOOD_A_DAY + 4)
 	food -= mouths()
 	wood -= WOOD_A_DAY
 	var hungry := food < 0
@@ -658,7 +680,8 @@ func _winter_day(_day: int) -> void:
 func _season_turned(day: int) -> void:
 	match GameClock.season(day):
 		GameClock.SPRING:
-			_tell("Buzlar çözüldü. %d yaşındasın." % (18 + years_passed(day)), true)
+			_tell("Buzlar çözüldü. %d yaşındasın." % hero_age(), true)
+			Kin.spring()
 			for who in everyone():
 				if not PEOPLE[who].has("core") and age(who) >= 70 and randf() < 0.3:
 					_bury(who, "yaşlılık")
@@ -676,6 +699,7 @@ func _bury(who: String, cause: String) -> void:
 	dead[who] = [_last_day, age(who), cause]
 	ill.erase(who)
 	promises.erase(who)
+	Kin.lost(who)
 	_tell("%s öldü. %d yaşındaydı. Köy onu dikili taşların yanına gömdü." % [label(who), age(who)], true)
 
 
@@ -690,6 +714,8 @@ func to_data() -> Dictionary:
 func from_data(d: Dictionary) -> void:
 	food = int(d.get("food", 12))
 	wood = int(d.get("wood", 6))
+	PEOPLE = FOLK.duplicate()
+	PEOPLE.merge(Kin.people())
 	memory = {}
 	for who: String in PEOPLE:
 		memory[who] = d.get("memory", {}).get(who, []).map(func(m: Array) -> Array: return [m[0], int(m[1]), int(m[2]), m[3], m[4]])

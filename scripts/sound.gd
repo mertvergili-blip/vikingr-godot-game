@@ -128,6 +128,10 @@ func say(who: String, kind: String, at: Variant = null, volume := 0.0) -> void:
 	var key := who.get_slice(" ", 0)
 	var child := key in CHILDREN
 	var woman: bool = key in WOMEN or key == "Ulf" or key == "Leif"
+	for p: Dictionary in Kin.people().values():
+		if p["n"] == key:
+			woman = p["woman"] or p.has("kid") and Folk.years_passed() + int(p["age"]) < 14
+			child = p.has("kid") and Folk.years_passed() + int(p["age"]) < 14
 	if key == "Player" or key == Hero.hero_name:
 		woman = Hero.woman
 	var n := absi(key.hash())

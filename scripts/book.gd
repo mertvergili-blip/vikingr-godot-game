@@ -251,6 +251,8 @@ func _self() -> void:
 	_body.add_child(_wrapped(say, 21))
 	if not Wounds.scars().is_empty():
 		_body.add_child(_wrapped("Üzerinde %d yara izi var." % Wounds.scars().size(), 19, UI.INK_SOFT))
+	for line: String in Kin.lines():
+		_body.add_child(_wrapped(line, 19, UI.INK_SOFT))
 	_body.add_child(_wrapped("Freydis müttefikin." if Perks.allied else "Henüz seninle birlikte ant içen yok.", 21))
 
 

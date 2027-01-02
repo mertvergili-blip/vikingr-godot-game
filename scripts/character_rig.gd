@@ -99,6 +99,8 @@ var _strapped: Node3D
 var perch := 0.0
 ## The right arm straight up, fist closed: a vote, a cheer.
 var hail := 0.0
+## A hand held out to someone: the left one at 1, the right one at -1.
+var offer := 0
 
 ## Picking something up: how far the body stoops, how much of the right arm
 ## goes along, the place in the world, and 0..1 the way from there to the belt.
@@ -547,6 +549,8 @@ func _adjust() -> void:
 		_bend_arm(_arms[0], _skeleton.get_bone_global_pose(_bones["spine_03"]).origin + Vector3(0.20, -0.09, 0.33), Vector3(0.9, -1.0, -0.3), smoothstep(0.0, 1.0, perch))
 	if hail > 0.01:
 		_bend_arm(_arms[1], _skeleton.get_bone_global_pose(_arms[1][0]).origin + Vector3(-0.10, 0.52, 0.12), Vector3(-1.0, 0.0, -0.4), smoothstep(0.0, 1.0, hail))
+	if offer != 0:
+		_bend_arm(_arms[0 if offer > 0 else 1], _skeleton.get_bone_global_pose(_bones["spine_03"]).origin + Vector3(0.10 * offer, -0.20, 0.34), Vector3(1.0 * offer, -1.0, -0.2), 1.0)
 
 
 ## Heaving for breath, sparing a leg, leaning into the shield.
@@ -1417,6 +1421,11 @@ func _bend_arm(arm: Array, goal: Vector3, pole: Vector3, k: float) -> void:
 	var e2 := _skeleton.get_bone_global_pose(arm[1]).origin
 	var w2 := _skeleton.get_bone_global_pose(arm[2]).origin
 	_turn_bone(arm[1], Quaternion((w2 - e2).normalized(), (s + to * far - e2).normalized()))
+
+
+## Where a hand is in the world.
+func hand_at(bone: String) -> Vector3:
+	return _skeleton.global_transform * _skeleton.get_bone_global_pose(_skeleton.find_bone(bone)).origin
 
 
 func hold(bone: String, item: Node3D) -> void:

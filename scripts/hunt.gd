@@ -357,6 +357,8 @@ func _carry_home(hero: Node3D) -> void:
 	var found: Array = get_tree().get_first_node_in_group("feud").lines()
 	if found.is_empty():
 		found = get_tree().get_first_node_in_group("errands").beaten()
+	if found.is_empty():
+		found = get_tree().get_first_node_in_group("long_foe").beaten()
 	get_tree().call_group("cabin", "abandon")
 	get_tree().call_group("feud", "abandon")
 	if found.is_empty():
