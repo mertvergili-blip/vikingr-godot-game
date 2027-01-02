@@ -14,6 +14,7 @@ const LEG := 0.84
 const HEARS := {"run": 40.0, "walk": 30.0, "still": 19.0, "sneak": 12.0}
 
 var stag := false
+var young := false
 ## What sets one kind of game apart from another.
 var size := 1.0
 var leg := LEG
@@ -50,6 +51,7 @@ var _gait := randf() * TAU
 var _since_print := 0.0
 var _fall := 0.0
 var _side := 1.0
+var _wounds := 0
 var _pitch := 0.0
 
 var _body := Node3D.new()
@@ -287,6 +289,7 @@ func struck(a: Vector3, b: Vector3, ease: float) -> String:
 func shot(where: String, power: float, from: Vector3) -> void:
 	arrows_in += 1
 	Sound.play_at("hit%d" % (randi() % 2), global_position, 0.0)
+	bleed(global_position - from, 0.8)
 	if (where == "heart" and power > 0.55) or wounded:
 		bolted.emit(from)
 		_die()
@@ -294,6 +297,20 @@ func shot(where: String, power: float, from: Vector3) -> void:
 	wounded = true
 	_start_run(from, randf_range(5.0, 7.5))
 	bolted.emit(from)
+
+
+## A wound in the flank, and what runs out of it.
+func bleed(way: Vector3, force: float) -> void:
+	if not Blood.shown:
+		return
+	Blood.of(self).burst(global_position + Vector3.UP * chest * size * 0.9, way, force)
+	_wounds = mini(_wounds + 1, 3)
+	var side := signf((global_basis.inverse() * way).x)
+	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		var hide := m.material_override as ShaderMaterial
+		if hide and hide.shader.resource_path.ends_with("beast.gdshader"):
+			var at := Vector3(-side * 0.17, chest * randf_range(0.88, 1.0), randf_range(-0.28, 0.22) * chest)
+			hide.set_shader_parameter("gore_%d" % (_wounds - 1), Vector4(at.x, at.y, at.z, chest * (0.27 + 0.08 * force)))
 
 
 func _die() -> void:
@@ -305,6 +322,8 @@ func _die() -> void:
 func _collapse(delta: float) -> void:
 	if _fall >= 1.0:
 		set_process(false)
+		if _wounds > 0:
+			Blood.of(self).pool(_body.global_transform * Vector3(0, chest, -0.1), 0.95 * size, 10.0)
 		return
 	_fall = minf(_fall + delta * 1.5, 1.0)
 	_speed = move_toward(_speed, 0.0, delta * 12.0)

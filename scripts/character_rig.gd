@@ -81,6 +81,20 @@ var grab_at := Vector3.ZERO
 var stow := 0.0
 var _in_hand: Node3D
 
+## At work: which trade (see Toil), how far round the stroke it is (0..1) and
+## the spot in the world that is worked on.
+var toil_t := 0.0
+var toil_at := Vector3.ZERO
+var _to_and_fro := 1.0
+var toil := ""
+var _trade := ""
+var _toil_k := 0.0
+var _tool: Node3D
+var _aid: Node3D
+var _tool_at := Transform3D.IDENTITY
+## Where the middle of a closed fist is, in the space of the right hand.
+const FIST := Vector3(-0.042, 0.105, 0.004)
+
 var _bones: Dictionary = {}
 var _legs: Array = []
 ## The boat being rowed: back and arms follow its oars.
@@ -110,6 +124,7 @@ var _blink := randf_range(1.0, 5.0)
 var asleep := false
 var _time := randf() * 50.0
 var _near := false
+var _off := 0.0
 var _dt := 0.016
 var _drop := 0.0
 var _clean: Dictionary = {}
@@ -130,6 +145,11 @@ func setup(outfit: Dictionary) -> void:
 	_fist.clear()
 	_bow = null
 	_in_hand = null
+	_tool = null
+	_aid = null
+	toil = ""
+	_toil_k = 0.0
+	_soiled.clear()
 	_slung = null
 	_spear = null
 	rod = null
@@ -182,7 +202,15 @@ func play(clip: String, speed := 1.0) -> void:
 	anim.speed_scale = speed
 	_warp_to = 1.0
 	if _current == clip and anim.is_playing():
+		if clip == "Fixing_Kneeling" and toil != "":
+			# The clip gets up again at its end; whoever works stays down.
+			if anim.current_animation_position > 3.7:
+				_to_and_fro = -1.0
+			elif anim.current_animation_position < 1.1:
+				_to_and_fro = 1.0
+			anim.speed_scale = (2.0 if anim.current_animation_position < 1.0 else 1.0) * _to_and_fro
 		return
+	_to_and_fro = 1.0
 	anim.play(clip)
 	_current = clip
 
@@ -222,6 +250,7 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var off := cam.global_position.distance_to(global_position) if cam else 999.0
 	_near = off < NEAR
+	_off = off
 	if Mats.plain:
 		delta = _ration(delta, cam, off)
 		if delta <= 0.0:
@@ -322,6 +351,8 @@ func _pose() -> void:
 	for i: int in _clean:
 		_mine[i] = _skeleton.get_bone_pose_rotation(i)
 	_hip_mine = _skeleton.get_bone_pose_position(_bones["pelvis"])
+	if not _soiled.is_empty():
+		_show_stains()
 
 
 ## Clips leave out bones they never move, and what was added to those last
@@ -345,6 +376,11 @@ func _adjust() -> void:
 		for i: int in _guard_pose:
 			_skeleton.set_bone_pose_rotation(i, _skeleton.get_bone_pose_rotation(i).slerp(_guard_pose[i], guard))
 	if not _near:
+		# From afar only the work itself is worth the trouble.
+		if toil != "" and _off < 42.0:
+			_toil_k = 1.0
+			_bend_to_work()
+			_ply()
 		return
 	var bend := _jolt.x + maxf(_dip, 0.0) * 1.5
 	if absf(bend) > 0.004 or absf(_jolt.y) > 0.004 or absf(_lean.y) > 0.004:
@@ -364,6 +400,9 @@ func _adjust() -> void:
 		_wind()
 	elif stoop > 0.01:
 		_stoop_down()
+	_toil_k = move_toward(_toil_k, 1.0 if toil != "" else 0.0, _dt * 4.5)
+	if _toil_k > 0.0:
+		_bend_to_work()
 	if _bow:
 		_stand_to_shoot()
 	else:
@@ -393,10 +432,160 @@ func _adjust() -> void:
 		_swing_round()
 	if grab > 0.01 and not riding and boat == null:
 		_take()
+	if _toil_k > 0.0:
+		_ply()
 	if perch > 0.01:
 		_bend_arm(_arms[0], _skeleton.get_bone_global_pose(_bones["spine_03"]).origin + Vector3(0.20, -0.09, 0.33), Vector3(0.9, -1.0, -0.3), smoothstep(0.0, 1.0, perch))
 	if hail > 0.01:
 		_bend_arm(_arms[1], _skeleton.get_bone_global_pose(_arms[1][0]).origin + Vector3(-0.10, 0.52, 0.12), Vector3(-1.0, 0.0, -0.4), smoothstep(0.0, 1.0, hail))
+
+
+# --- work --------------------------------------------------------------------
+
+## Takes up a trade, with its tool in the right hand and maybe something in the
+## left; "" puts everything away.
+func labour(kind: String, item: Node3D = null, other: Node3D = null) -> void:
+	for old: Node3D in [_tool, _aid]:
+		if old:
+			old.queue_free()
+	_tool = item
+	_aid = other
+	for now: Node3D in [_tool, _aid]:
+		if now:
+			now.visible = false
+			_skeleton.add_child(now)
+	toil = kind
+	if kind != "":
+		_trade = kind
+		toil_t = 0.0
+
+
+func tool() -> Node3D:
+	return _tool
+
+
+## The working end of the tool, in the world.
+func tool_end() -> Vector3:
+	return _skeleton.global_transform * (_tool_at * Vector3(0, Toil.KINDS[_trade]["long"], 0))
+
+
+func _bend_to_work() -> void:
+	var way: Dictionary = Toil.KINDS[_trade]
+	var k := smoothstep(0.0, 1.0, _toil_k)
+	var back: float = Toil.at(way["b"], toil_t, 1) * k
+	var turn: float = Toil.at(way["b"], toil_t, 3) * k
+	_sink += Toil.at(way["b"], toil_t, 2) * k
+	for part: Array in [["pelvis", 0.25], ["spine_01", 0.25], ["spine_02", 0.25], ["spine_03", 0.25]]:
+		_turn_bone(_bones[part[0]], Quaternion(Vector3.UP, turn * part[1]) * Quaternion(Vector3.RIGHT, back * part[1]))
+	_turn_bone(_bones["neck_01"], Quaternion(Vector3.RIGHT, 0.10 * k))
+
+
+## Hands on the tool, and the tool where the stroke has it.
+func _ply() -> void:
+	var way: Dictionary = Toil.KINDS[_trade]
+	var k := smoothstep(0.0, 1.0, _toil_k)
+	var spot := _skeleton.global_transform.affine_inverse() * toil_at
+	var dir: Vector3 = (Toil.at(way["r"], toil_t, 2) as Vector3).normalized()
+	var grip: Vector3 = spot + Toil.at(way["r"], toil_t, 1) - dir * way["long"]
+	# Out of reach: the back goes along.
+	var far := grip.distance_to(_skeleton.get_bone_global_pose(_arms[1][0]).origin) - 0.50
+	if far > 0.0:
+		for b: String in ["spine_01", "spine_02"]:
+			_turn_bone(_bones[b], Quaternion(Vector3.RIGHT, minf(far, 0.5) * 0.85 * k))
+	_clasp(1, grip, dir, k)
+	var hand := _skeleton.get_bone_global_pose(_arms[1][2])
+	var along := hand.basis.z.normalized()
+	var edge: Vector3 = way["edge"]
+	edge = (edge - along * edge.dot(along)).normalized()
+	_tool_at = Transform3D(Basis(edge, along, edge.cross(along)), hand * FIST)
+	if _tool:
+		_tool.visible = _toil_k > 0.35
+		_tool.transform = _tool_at
+		if _trade == "shears":
+			var open := 0.16 * absf(cos(toil_t * PI * 2.0))
+			(_tool.get_child(0) as Node3D).rotation.z = open
+			(_tool.get_child(1) as Node3D).rotation.z = -open
+	if way.has("haft"):
+		_clasp(0, _tool_at * Vector3(0, way["haft"], 0), along, k)
+	elif way.has("l"):
+		var thumb: Vector3 = (Toil.at(way["l"], toil_t, 2) as Vector3).normalized()
+		_clasp(0, spot + Toil.at(way["l"], toil_t, 1), thumb, k)
+	if _aid:
+		var left := _skeleton.get_bone_global_pose(_arms[0][2])
+		var up := left.basis.z.normalized()
+		var side := up.cross(Vector3.UP).normalized()
+		_aid.visible = _toil_k > 0.35
+		_aid.transform = Transform3D(Basis(side, up, side.cross(up)), left * (FIST * Vector3(-1, 1, 1)))
+
+
+## Closes a hand round something at `at` that runs along `along` past the thumb.
+func _clasp(i: int, at: Vector3, along: Vector3, k: float) -> void:
+	var s := 1.0 if i == 0 else -1.0
+	var hand: int = _arms[i][2]
+	var hollow := FIST * Vector3(-s, 1, 1)
+	var fore := (at - _skeleton.get_bone_global_pose(_arms[i][0]).origin).normalized()
+	for go in 2:
+		var y := fore - along * fore.dot(along)
+		# A tool in line with the arm still lies across the palm.
+		if y.length() < 0.35:
+			y += Vector3(0, -0.4, 0.3) - along * Vector3(0, -0.4, 0.3).dot(along)
+		y = y.normalized()
+		var want := Basis(y.cross(along), y, along)
+		_bend_arm(_arms[i], at - want * hollow, Vector3(s * 0.75, -0.75, -0.55), k)
+		fore = (_skeleton.get_bone_global_pose(hand).origin - _skeleton.get_bone_global_pose(_arms[i][1]).origin).normalized()
+		if go == 1:
+			var now := _skeleton.get_bone_global_pose(hand).basis.get_rotation_quaternion()
+			_turn_bone(hand, now.slerp(want.get_rotation_quaternion(), k) * now.inverse())
+	_learn_fist()
+	var tail := "_l" if i == 0 else "_r"
+	for b: int in _fist:
+		if _skeleton.get_bone_name(b).ends_with(tail):
+			_skeleton.set_bone_pose_rotation(b, _skeleton.get_bone_pose_rotation(b).slerp(_fist[b], k))
+
+
+## Where the chest is, in the world.
+func middle() -> Vector3:
+	return _skeleton.global_transform * _skeleton.get_bone_global_pose(_bones["spine_02"]).origin
+
+
+# --- stains ------------------------------------------------------------------
+
+## bone -> [place beside it, how far it reaches]
+var _soiled := {}
+
+
+## Blood on the body around a bone; `reach` 0 washes it off.
+func stain(bone: String, beside: Vector3, reach: float) -> void:
+	if reach <= 0.0:
+		_soiled.erase(bone)
+	elif _soiled.size() < 4 or _soiled.has(bone):
+		_soiled[bone] = [beside, maxf(reach, _soiled[bone][1] if _soiled.has(bone) else 0.0)]
+	_show_stains()
+
+
+func wash() -> void:
+	_soiled.clear()
+	_show_stains()
+
+
+func stained() -> bool:
+	return not _soiled.is_empty()
+
+
+func _show_stains() -> void:
+	if _skin == null:
+		return
+	var spots: Array[Vector4] = []
+	for bone: String in _soiled:
+		var at := _skeleton.get_bone_global_pose(_skeleton.find_bone(bone)) * (_soiled[bone][0] as Vector3)
+		spots.append(Vector4(at.x, at.y, at.z, _soiled[bone][1]))
+	spots.resize(4)
+	for mi: MeshInstance3D in [_skin, _over]:
+		if mi:
+			for i in mi.get_surface_override_material_count():
+				var m := mi.get_surface_override_material(i) as ShaderMaterial
+				for n in 4:
+					m.set_shader_parameter("gore_%d" % n, spots[n])
 
 
 ## Knees and back share the way down to what lies there.
@@ -822,6 +1011,12 @@ func _grip(i: int, way: Vector3, inward: Vector3) -> void:
 	var thumb := _skeleton.get_bone_global_pose(_skeleton.find_bone("thumb_02" + tail)).origin - root
 	thumb = (thumb - way * thumb.dot(way)).normalized()
 	_turn_bone(hand, Quaternion(way, thumb.signed_angle_to((inward - way * inward.dot(way)).normalized(), way)))
+	_learn_fist()
+	for b: int in _fist:
+		_skeleton.set_bone_pose_rotation(b, _fist[b])
+
+
+func _learn_fist() -> void:
 	if _fist.is_empty():
 		# The fingers of the clip that holds a wheel.
 		var clip := anim.get_animation("Driving")
@@ -829,8 +1024,6 @@ func _grip(i: int, way: Vector3, inward: Vector3) -> void:
 			var bone := String(clip.track_get_path(t).get_concatenated_subnames())
 			if clip.track_get_type(t) == Animation.TYPE_ROTATION_3D and ["index", "middle", "ring", "pinky", "thumb"].has(bone.get_slice("_", 0)):
 				_fist[_skeleton.find_bone(bone)] = clip.rotation_track_interpolate(t, 0.0)
-	for b: int in _fist:
-		_skeleton.set_bone_pose_rotation(b, _fist[b])
 
 
 ## Hands on mane and back, off with both feet, and the far leg comes round

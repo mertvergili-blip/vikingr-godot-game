@@ -311,11 +311,12 @@ func _down(d: Deer) -> void:
 	var bear: bool = d is Predator and d.kind == "bear"
 	if wolf and Hero.has("wolf_hunt") and not Hero.has("wolves_gone"):
 		_count_wolf()
-	var p := InteractPoint.create("Kurdu yüz" if wolf else ("Ayıyı yüz" if bear else ("Tavşanı yüz" if d is Hare else "Geyiği yüz")), 1.3 if bear else 0.9, Callable(), 4.5 if bear else (1.4 if d is Hare else 2.6), "Fixing_Kneeling")
-	p.work_sound = "shear"
-	p.action = func() -> void:
+	var young: bool = not d is Predator and d.young
+	var what := "hare" if d is Hare else String(d.kind) if d is Predator else "fawn" if young else "deer" if d.stag else "doe"
+	var p := Carcass.lay(d, what, "Kurdu yüz" if wolf else ("Ayıyı yüz" if bear else ("Tavşanı yüz" if d is Hare else "Geyiği yüz")))
+	p.reward = func() -> void:
 		if not wolf:
-			p.gain("meat", 10 if bear else (1 if d is Hare else (6 if d.stag else 4)))
+			p.gain("meat", 10 if bear else (1 if d is Hare else (2 if young else 6 if d.stag else 4)))
 		if not d is Hare:
 			p.gain.call_deferred("hide", 3 if bear else 1)
 		Hero.arrows = mini(Hero.arrows + d.arrows_in, Hero.MAX_ARROWS)
@@ -326,9 +327,6 @@ func _down(d: Deer) -> void:
 			Hero.write("İlk geyiğimi vurdum. Ormana eti için teşekkür ettim.")
 			Fame.add_player_fame(5)
 			Hero.changed.emit()
-		p.queue_free()
-		d.create_tween().tween_property(d, "position:y", d.position.y - 0.9, 1.6)
-		d.get_tree().create_timer(1.7).timeout.connect(d.queue_free)
 	add_child(p)
 	p.global_position = d.global_position
 	d.set_meta("spoil", p)

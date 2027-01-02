@@ -169,6 +169,7 @@ func _sleep() -> void:
 		GameClock.day += 1
 	GameClock.time_of_day = 0.29
 	Hero.health = Hero.MAX_HEALTH
+	_hero.wipe()
 	Folk.catch_up()
 	# A cold hearth in winter makes for a poor night.
 	var cold := false

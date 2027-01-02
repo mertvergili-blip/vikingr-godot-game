@@ -51,6 +51,7 @@ var _clip := 0.0
 var _struck := false
 var _cool := 0.0
 var _leg := 0
+var _cuts := 0
 var _rest := 0.0
 var _stuck := 0.0
 var _dodge_dir := 0.0
@@ -561,9 +562,18 @@ func shot(strength: float, height: float, from: Node3D) -> bool:
 ## Flies away from the blow: dust out of the wool, and a little red.
 func _burst(from: Node3D, amount: float) -> void:
 	var out := -_flat(from).normalized()
-	_spray(Vector3(0, 1.25, 0) - global_basis.inverse() * out * 0.25, 10 if amount < 25.0 else 18, 0.085, false, out + Vector3.UP * 0.5,
-		[Color(0.42, 0.05, 0.03, 0.95), Color(0.40, 0.10, 0.06, 0.75), Color(0.35, 0.22, 0.16, 0.0)], 2.0 + amount * 0.05)
+	Blood.of(self).burst(global_position + Vector3.UP * 1.25 + out * 0.2, out, clampf(amount / 22.0, 0.5, 2.0))
+	_wound(amount)
 	_spray(Vector3(0, 1.25, 0), 7, 0.24, false, out + Vector3.UP * 0.3, [Color(0.75, 0.66, 0.5, 0.55), Color(0.65, 0.56, 0.44, 0.35), Color(0.6, 0.5, 0.4, 0.0)], 1.4)
+
+
+## Cloth darkens where the blow went in; a second one finds another place.
+func _wound(amount: float) -> void:
+	if not Blood.shown:
+		return
+	var place: Array = [["spine_03", Vector3(-0.08, 0.04, 0.12)], ["spine_02", Vector3(0.09, 0.0, 0.11)], ["upperarm_r", Vector3(0, 0.12, 0.0)], ["Head", Vector3(0.05, 0.08, 0.08)]][mini(_cuts, 3)]
+	_cuts += 1
+	rig.stain(place[0], place[1], clampf(0.14 + amount * 0.003, 0.16, 0.27))
 
 
 ## Iron on iron.
@@ -608,6 +618,7 @@ func _die() -> void:
 	rig.drop_spear()
 	rig.replay("Death01", 1.3)
 	_mark.text = ""
+	_bleed_out()
 	remove_from_group(side)
 	collision_layer = 0
 	collision_mask = 0
@@ -615,6 +626,13 @@ func _die() -> void:
 		_silence.queue_free()
 		_silence = null
 	died.emit(self)
+
+
+## Once down, the ground under the chest slowly turns dark.
+func _bleed_out() -> void:
+	await get_tree().create_timer(1.5, false).timeout
+	if is_inside_tree() and state == State.DEAD:
+		Blood.of(self).pool(rig.middle(), randf_range(0.9, 1.35), 9.0)
 
 
 func _can_be_silenced() -> bool:

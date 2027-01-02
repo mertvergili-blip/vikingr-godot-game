@@ -418,6 +418,7 @@ func _take(amount: float, from: Node3D, close: bool) -> void:
 	wounded = health < full_health * 0.5
 	Sound.play_at("hit%d" % (randi() % 2), global_position, 0.0)
 	_tufts_fly()
+	bleed(global_position - from.global_position, clampf(amount / 30.0, 0.5, 1.6))
 	var was_broken := broken
 	broken = false
 	_mark.text = ""

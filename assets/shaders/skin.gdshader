@@ -2,17 +2,20 @@ shader_type spatial;
 // Living skin: light bleeds softly and a little red past the edge of shadow.
 // UV: how far a spot follows the jaw and the smile. Eyes carry UV2.y = 1, the
 // colour of the iris in UV2.x and the place on the ball in UV.
+#include "res://assets/shaders/gore.gdshaderinc"
 uniform float blink = 0.0;
 uniform float talk = 0.0;
 uniform float smile = 0.0;
 varying vec3 tone;
 varying vec2 spot;
 varying vec2 eye;
+varying vec3 where;
 
 void vertex() {
 	tone = pow(COLOR.rgb, vec3(2.2));
 	spot = UV;
 	eye = UV2;
+	where = VERTEX;
 	if (UV2.y < 0.5) {
 		VERTEX += TANGENT * (UV.y * smile * 0.006 - UV.x * talk * 0.011);
 	}
@@ -41,7 +44,8 @@ void fragment() {
 		c = mix(c, vec3(0.03, 0.018, 0.012), lash * 0.85 * step(0.0, across));
 		c = mix(c, ball, wet);
 	}
-	ALBEDO = c;
+	float gore = gore_at(where, where.xy * 0.4 + where.z) * (1.0 - wet);
+	ALBEDO = gore_tone(c, gore);
 	ROUGHNESS = mix(0.52, 0.06, wet);
 	SPECULAR = mix(0.30, 0.65, wet);
 	METALLIC = 0.0;

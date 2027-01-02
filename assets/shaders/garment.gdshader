@@ -3,6 +3,7 @@ render_mode cull_disabled;
 // Everything worn, in one draw. UV2.x: how loosely it hangs. UV2.y: what it is
 // made of: 0 wool, 1 embroidered band, 2 leather, 3 steel, 4 leg wraps, 5 brass,
 // 6 quilted leather, 7 ring mail, 8 pelt.
+#include "res://assets/shaders/gore.gdshaderinc"
 uniform sampler2D weave : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D pelt : source_color, filter_linear_mipmap, repeat_enable;
@@ -10,10 +11,12 @@ uniform vec3 pull = vec3(0.0);
 uniform bool fine = true;
 varying vec3 tone;
 varying vec3 rest;
+varying vec3 where;
 
 void vertex() {
 	tone = pow(COLOR.rgb, vec3(2.2));
 	rest = vec3(UV, UV2.y);
+	where = VERTEX;
 	float loose = UV2.x;
 	VERTEX += pull * loose * loose;
 	VERTEX.z -= loose * loose * (0.02 + 0.02 * sin(TIME * 2.1 + VERTEX.x * 5.0 - loose * 4.0));
@@ -107,8 +110,9 @@ void fragment() {
 		vec3 slope = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
 		NORMAL = normalize(abs(det) * NORMAL - slope * 0.0016);
 	}
-	ALBEDO = c;
-	ROUGHNESS = rough;
+	float gore = gore_at(where, UV * 0.25);
+	ALBEDO = gore_tone(c, gore);
+	ROUGHNESS = mix(rough, 0.4, gore);
 	METALLIC = metal;
 	SPECULAR = shine;
 	// A thin edge of sky light lifts people off a dark background.

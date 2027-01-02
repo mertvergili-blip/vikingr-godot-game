@@ -52,6 +52,13 @@ var _exhausted := false
 var _work: Interactable
 var _work_t := 0.0
 var _axe_fell := false
+## At work with a tool; how far round the present stroke.
+var _toiling := false
+var _toil_t := 0.0
+## How bloody the hands are, until they are washed or it wears off.
+var _gore := 0.0
+## And how bloody the weapons are.
+var _red := 0.0
 var _landed := 0.0
 var _swimming := false
 var _touch_move := Vector2.ZERO
@@ -213,6 +220,10 @@ func dress() -> void:
 	if Kingdom.crowned():
 		rig.hold("Head", CharacterRig.make_crown(Hero.outfit().get("cast", "braids" if Hero.woman and Hero.cut == 1 else "")))
 	_show_weapon(armed)
+	if _red > 0.0:
+		_smear_weapons()
+	if _gore > 0.0:
+		_show_gore()
 
 
 func _show_weapon(on: bool) -> void:
@@ -1198,6 +1209,7 @@ func _process(delta: float) -> void:
 		camera.v_offset = 0.0
 	var hud := Interactable.hud(self)
 	_tick_grab(delta)
+	_wash(delta)
 	if not enabled:
 		hud.set_prompt("")
 		return
@@ -1235,15 +1247,19 @@ func _process(delta: float) -> void:
 		_pull = -1.0
 	var target: Interactable = _work if _work else (null if arena.z > 0.0 or _pull >= 0.0 or is_led() else zone.get_best(-rig.global_basis.z))
 	hud.set_prompt(target.prompt_text if target else "", target == null or target.can_interact())
-	hud.set_work(-1.0 if _grab else _work_t / _work.work_time if _work else (minf(_charge / CHARGE, 1.0) if _charge > 0.15 else -1.0))
+	hud.set_work(-1.0 if _grab else (_work.begun + _toil_t) / _work.strokes if _toiling else _work_t / _work.work_time if _work else (minf(_charge / CHARGE, 1.0) if _charge > 0.15 else -1.0))
 	hud.set_stamina(stamina)
 	if not Input.is_action_pressed("interact"):
 		_await_release = false
 	if _work:
-		if _grab == null:
+		if _toiling:
+			_tick_toil(delta)
+		elif _grab == null:
 			_tick_work(delta)
-	elif not _await_release and target and target.can_interact() and not _swimming and is_on_floor() and _swing < 0.0 and _rolling <= 0.0 and not _fallen and (Input.is_action_just_pressed("interact") or (target.repeats and Input.is_action_pressed("interact"))):
-		if target.grasp.is_valid():
+	elif not _await_release and target and target.can_interact() and not is_led() and not _swimming and is_on_floor() and _swing < 0.0 and _rolling <= 0.0 and not _fallen and (Input.is_action_just_pressed("interact") or (target.repeats and Input.is_action_pressed("interact"))):
+		if target.toil != "":
+			labour(target)
+		elif target.grasp.is_valid():
 			take(target)
 		elif target.work_time > 0.0:
 			_start_work(target)
@@ -1354,7 +1370,119 @@ func _tick_work(delta: float) -> void:
 		_cancel_work()
 
 
+# --- Work with tools ------------------------------------------------------
+
+## Goes to the right place, takes the tool and sets to.
+func labour(what: Interactable) -> void:
+	_await_release = true
+	var at: Vector3 = what.stand.call(self, what.begun)
+	if ((at - global_position) * Vector3(1, 0, 1)).length() > 0.22:
+		var gaze: Vector3 = what.spot.call(self, what.begun) - at
+		await lead([at], atan2(-gaze.x, -gaze.z), true, false)
+	if _gave_up or not is_instance_valid(what) or not what.can_interact() or not enabled or _fallen or mount or boat or _reel > 0.0 or _work or _swing >= 0.0:
+		return
+	if ((at - global_position) * Vector3(1, 0, 1)).length() > 1.3:
+		return
+	sneaking = false
+	_work = what
+	_work_t = 0.0
+	_toiling = true
+	_toil_t = 0.0
+	_show_weapon(false)
+	_axe.visible = false
+	_sword.visible = false
+	if _shield:
+		_shield.visible = false
+	var hands: Array = what.kit.call() if what.kit.is_valid() else [Toil.tool(what.toil), null]
+	rig.toil_at = what.spot.call(self, what.begun)
+	rig.labour(what.toil, hands[0], hands[1])
+	rig.play(Toil.KINDS[what.toil]["clip"])
+
+
+func _tick_toil(delta: float) -> void:
+	var what := _work
+	if not is_instance_valid(what) or _reel > 0.0 or _fallen or mount or boat or _swimming:
+		_cancel_work()
+		return
+	var way: Dictionary = Toil.KINDS[what.toil]
+	_work_t += delta
+	var spot: Vector3 = what.spot.call(self, what.begun)
+	rig.toil_at = rig.toil_at.lerp(spot, 1.0 - exp(-9.0 * delta))
+	var to := (spot - global_position) * Vector3(1, 0, 1)
+	if to.length() > 0.2:
+		rig.global_rotation.y = lerp_angle(rig.global_rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-8.0 * delta))
+	_follow_work(what, delta, way["clip"])
+	# First the tool is lifted into place.
+	if _work_t < 0.25:
+		return
+	var before := _toil_t
+	_toil_t += delta / way["time"]
+	rig.toil_t = minf(_toil_t, 1.0)
+	if before < way["hit"] and _toil_t >= way["hit"] and what.stroke.is_valid():
+		what.stroke.call(what.begun)
+	if _toil_t < 1.0 or _work != what:
+		return
+	_toil_t = 0.0
+	what.begun += 1
+	if what.begun < what.strokes:
+		return
+	what.begun = 0
+	_cancel_work()
+	what.interact(self)
+
+
+## Steps along with work that moves over the ground.
+func _follow_work(what: Interactable, delta: float, clip: String) -> void:
+	var at: Vector3 = what.stand.call(self, what.begun)
+	var off := (at - global_position) * Vector3(1, 0, 1)
+	if off.length() > 0.05 and off.length() < 1.6 and _work_t > 0.3:
+		var go := off.limit_length(delta * 1.1)
+		global_position += go
+		global_position.y = maxf(global_position.y, terrain.get_height(global_position.x, global_position.z))
+		if clip == "Idle":
+			rig.travel("Walk", 1.1)
+			return
+	rig.play(clip)
+
+
+## Blood on the hands and up the sleeves.
+func soil(amount: float) -> void:
+	if not Blood.shown:
+		return
+	_gore = clampf(_gore + amount, 0.0, 1.0)
+	_show_gore()
+
+
+func _show_gore() -> void:
+	for side: String in ["hand_r", "hand_l"]:
+		rig.stain(side, Vector3(0, 0.06, 0), 0.10 + 0.13 * _gore if _gore > 0.03 else 0.0)
+
+
+## Water takes it off at once, time more slowly.
+func _wash(delta: float) -> void:
+	if _gore <= 0.0 and not rig.stained():
+		return
+	var at_water: bool = _swimming or (global_position.y < 0.12 and not boat)
+	_gore = maxf(_gore - delta * (0.5 if at_water else 0.0035), 0.0)
+	if at_water and _gore <= 0.0:
+		wipe()
+	elif _gore <= 0.0:
+		_show_gore()
+
+
+## Clean hands, clean steel.
+func wipe() -> void:
+	_gore = 0.0
+	_red = 0.0
+	rig.wash()
+	for w: Node3D in [_axe, _sword, _knife]:
+		Blood.smear(w, 0.0)
+
+
 func _cancel_work() -> void:
+	if _toiling:
+		_toiling = false
+		rig.labour("")
 	_work = null
 	_show_weapon(armed)
 	Interactable.hud(self).set_work(-1.0)
@@ -1510,7 +1638,10 @@ func _land_blow() -> void:
 		var to := (f.global_position - global_position) * Vector3(1, 0, 1)
 		if f == mark or (not mount and f.is_alive() and _gap(f) < REACH + Forge.reach() and to.normalized().dot(-rig.global_basis.z.normalized()) > blow[2]):
 			var final: bool = f.broken
+			var was: float = f.health if f is Fighter or f is Predator else 0.0
 			f.hit(power, self)
+			if (f is Fighter or f is Predator) and f.health < was:
+				_bloody(f, final or not f.is_alive())
 			if blow[3] > 0.0 and f is Fighter and f.is_alive() and not f.broken and not f.just_blocked and (f.champion == "" or f.state != Fighter.State.SWING):
 				f.reel(blow[3] * (0.6 if f.champion != "" else 1.0))
 			shake(1.0 if final or _heavy else 0.5)
@@ -1519,6 +1650,24 @@ func _land_blow() -> void:
 			else:
 				# Third blow of a chain and the held one bite longest.
 				_slow(0.15 if _heavy else 0.12 if strike == "side" else 0.085, 0.05)
+
+
+## The steel remembers, and so do hands and face when it was close.
+func _bloody(f: Node3D, deep: bool) -> void:
+	if not Blood.shown:
+		return
+	_red = minf(_red + (0.45 if deep else 0.22), 1.0)
+	_smear_weapons()
+	if deep:
+		soil(0.25)
+		if _gap(f) < 1.5 and randf() < 0.5:
+			rig.stain("Head", Vector3(randf_range(-0.05, 0.05), 0.07, 0.09), 0.13)
+
+
+func _smear_weapons() -> void:
+	Blood.smear(_axe, _red, 0.30, 0.55)
+	Blood.smear(_sword, _red, 0.12, 0.84)
+	Blood.smear(_knife, _red, 0.09, 0.34)
 
 
 ## Holds the world for a moment so a blow has weight.
@@ -1596,6 +1745,10 @@ func hit(amount: float, from: Node3D) -> void:
 		Sound.play_any("hit", 2, -3.0)
 		Sound.play("grunt", -6.0)
 		shake(1.0)
+	if amount >= 6.0 and Blood.shown:
+		Blood.of(self).burst(global_position + Vector3.UP * 1.2, -to, clampf(amount / 24.0, 0.3, 1.0))
+		if Hero.health < 70.0:
+			rig.stain("spine_03", Vector3(0.09, -0.02, 0.11), 0.20)
 	Hero.take_damage(amount * (0.7 if Hero.favour("thor") else 1.0))
 
 

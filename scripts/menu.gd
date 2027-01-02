@@ -32,6 +32,7 @@ func _ready() -> void:
 		_invert = cfg.get_value("controls", "invert_y", false)
 		_gauge = cfg.get_value("controls", "gauge", false)
 		_music = cfg.get_value("audio", "music", 0.8)
+		Blood.shown = cfg.get_value("view", "blood", true)
 		_effects = cfg.get_value("audio", "effects", 0.9)
 	Sound.set_volume("Music", _music)
 	Sound.set_volume("Effects", _effects)
@@ -119,6 +120,7 @@ func _apply_settings() -> void:
 	cfg.set_value("controls", "gauge", _gauge)
 	get_tree().call_group("gauge", "show_speed", _gauge)
 	cfg.set_value("audio", "music", _music)
+	cfg.set_value("view", "blood", Blood.shown)
 	cfg.set_value("audio", "effects", _effects)
 	cfg.save(SETTINGS)
 
@@ -280,14 +282,29 @@ func _controls_card(title: bool) -> Control:
 			inv.text = "Ters" if _invert else "Normal")
 		r.add_child(inv)
 		var speed := UI.button("Hız göstergesi: " + ("Açık" if _gauge else "Kapalı"))
-		speed.custom_minimum_size = Vector2(210, 34)
+		speed.custom_minimum_size = Vector2(190, 34)
 		speed.add_theme_font_size_override("font_size", 15)
 		speed.pressed.connect(func() -> void:
 			_gauge = not _gauge
 			speed.text = "Hız göstergesi: " + ("Açık" if _gauge else "Kapalı"))
 		r.add_child(speed)
 		v.add_child(r)
+		var blood := UI.button(_blood_text())
+		blood.custom_minimum_size = Vector2(130, 34)
+		blood.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		blood.add_theme_font_size_override("font_size", 15)
+		blood.pressed.connect(func() -> void:
+			Blood.shown = not Blood.shown
+			blood.text = _blood_text()
+			if not Blood.shown:
+				Blood.clear(self)
+				_player().wipe())
+		r.add_child(blood)
 	return card
+
+
+func _blood_text() -> String:
+	return "Kan: açık" if Blood.shown else "Kan: kapalı"
 
 
 func _process(delta: float) -> void:

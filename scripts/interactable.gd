@@ -23,6 +23,18 @@ var held := Callable()
 ## Called with the number of every reach as the hand arrives.
 var touched := Callable()
 
+## Done with a tool, stroke after stroke (see Toil). spot(hero, n): where the
+## n-th stroke lands. stand(hero, n): where the worker stands for it.
+## stroke(n): what it does there. kit(): the things in right and left hand.
+var toil := ""
+var strokes := 1
+## Strokes already done, when somebody left off in the middle.
+var begun := 0
+var spot := Callable()
+var stand := Callable()
+var stroke := Callable()
+var kit := Callable()
+
 
 func _init() -> void:
 	collision_layer = 4
