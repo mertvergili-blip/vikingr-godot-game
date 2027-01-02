@@ -1474,6 +1474,10 @@ func _wash(delta: float) -> void:
 		_show_gore()
 
 
+func bloody() -> bool:
+	return _gore > 0.05 or rig.stained()
+
+
 ## Clean hands, clean steel.
 func wipe() -> void:
 	_gore = 0.0

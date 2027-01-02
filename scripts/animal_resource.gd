@@ -11,9 +11,24 @@ extends Interactable
 
 ## Run off into the woods: caught with a rope, then led home.
 var stray := false
+## Inside the village fence, with room for a sheep's length.
+const PEN := Rect2(-19.2, 13.8, 6.9, 5.4)
 var led := false
 ## The hero's own goat: has a name and gives a little more.
 var owned := false
+## A lamb at its mother's side: nothing to take from it.
+var dam: Node3D
+## Killed by wolves; another stands in its place the next day.
+var taken := false
+var _fell_on := 0
+var _skin: Node3D
+var _small := 1.0
+var _lie := 0.0
+var _up_for := 0.0
+var _scared := 0.0
+var _look := randf() * 0.3
+var _down := 0.0
+var _hop := 0.0
 var _rope: ImmediateMesh
 var _thrown := 0.0
 
@@ -39,13 +54,17 @@ var _jet: Node3D
 
 func _ready() -> void:
 	_terrain = get_node(terrain_path)
-	if not stray:
+	if dam:
+		pass
+	elif not stray:
 		add_to_group("source_" + resource_type)
+		add_to_group("flock")
 	else:
 		add_to_group("stray")
-	add_range(1.1 if stray else 0.6)
+	if dam == null:
+		add_range(1.1 if stray else 0.6)
 	work_time = 1.6
-	if not stray:
+	if not stray and dam == null:
 		_ready_to_work()
 	home = Vector2(position.x, position.z)
 	_target = home
@@ -60,8 +79,12 @@ func _build() -> void:
 	elif not goat:
 		tint = Color(1.05, 1.0, 0.92).lerp(Color(0.84, 0.78, 0.70), randf())
 	var skin := Beast.hide_of("goat" if goat else "sheep", tint)
-	skin.scale = Vector3.ONE * randf_range(0.95, 1.05)
+	_small = 0.52 if dam else 1.0
+	skin.scale = Vector3.ONE * randf_range(0.95, 1.05) * _small
 	add_child(skin)
+	_skin = skin
+	if dam:
+		_dehorn(skin.find_children("*", "MeshInstance3D", true, false)[0])
 	_hide = (skin.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).material_override
 	_hide.set_shader_parameter("trunk", Vector3(0.40, 0.84, -0.20))
 	if goat:
@@ -78,6 +101,29 @@ func _build() -> void:
 		_joint["hip_%d" % i] = _bones.find_bone("hip_%d" % i)
 		_joint["knee_%d" % i] = _bones.find_bone("knee_%d" % i)
 		_joint["hock_%d" % i] = _bones.find_bone("hock_%d" % i)
+
+
+static var _young: ArrayMesh
+
+
+## Lambs have no horns yet: those of the grown one are drawn in to the skull.
+static func _dehorn(m: MeshInstance3D) -> void:
+	if _young == null:
+		_young = ArrayMesh.new()
+		for s in m.mesh.get_surface_count():
+			var a: Array = m.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			for i in v.size():
+				var p := v[i]
+				if p.y > 0.70 and p.z < -0.27 and p.z > -0.56 and absf(p.x) > 0.066:
+					p.x = signf(p.x) * (0.066 + (absf(p.x) - 0.066) * 0.12)
+					v[i] = p
+				if p.y > 0.965 and p.z < -0.27:
+					v[i].y = 0.965 + (p.y - 0.965) * 0.15
+			a[Mesh.ARRAY_VERTEX] = v
+			_young.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		_young.resource_name = "lamb"
+	m.mesh = _young
 
 
 func _turn(bone: String, x: float, y := 0.0) -> void:
@@ -103,12 +149,130 @@ func _pose(going: float, delta: float) -> void:
 	_turn("neck_b", -_graze * 0.62)
 	_turn("head", _graze * 0.15 + sin(_t * 0.9) * 0.05, chew + sin(_t * 0.37) * 0.25 * (1.0 - _graze))
 	_turn("tail", 0.0, sin(_t * 11.0) * 0.35 * float(fmod(_t, 7.0) < 0.9))
+	_lie_down(delta)
 	for b: String in ["neck_b", "head"]:
 		_bones.set_bone_pose_position(_joint[b], _bones.get_bone_rest(_joint[b]).origin * (1.0 + _graze * 0.62))
 
 
+## Kneels, then the haunches go down; legs tucked under the wool.
+func _lie_down(delta: float) -> void:
+	_hop = maxf(_hop - delta * 2.2, 0.0)
+	var low := _lie * _lie * (3.0 - 2.0 * _lie)
+	_skin.position.y = -0.27 * low * _small + sin(_hop * PI) * 0.30
+	_skin.rotation.x = -(smoothstep(0.0, 0.7, low) - smoothstep(0.3, 1.0, low)) * 0.3 + sin(_hop * TAU) * 0.25
+	if low < 0.01:
+		return
+	for i in 4:
+		var a := _bones.get_bone_pose_rotation(_joint["hip_%d" % i])
+		var b := _bones.get_bone_pose_rotation(_joint["knee_%d" % i])
+		_bones.set_bone_pose_rotation(_joint["hip_%d" % i], a.slerp(Quaternion(Vector3.RIGHT, 1.25 if i < 2 else 1.15), low))
+		_bones.set_bone_pose_rotation(_joint["knee_%d" % i], b.slerp(Quaternion(Vector3.RIGHT, -2.5 if i < 2 else -1.2), low))
+		if i > 1:
+			_bones.set_bone_pose_rotation(_joint["hock_%d" % i], _bones.get_bone_pose_rotation(_joint["hock_%d" % i]).slerp(Quaternion(Vector3.RIGHT, 1.3), low))
+
+
+## Out of the way of wolves and of anybody running; nobody minds a walker.
+func _watch_out(here: Vector2, delta: float) -> void:
+	_look -= delta
+	_scared = maxf(_scared - delta, 0.0)
+	if _look > 0.0 or stray or led or _at_work():
+		return
+	_look = 0.25
+	var from := Vector2.INF
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	if hero and Vector2(hero.velocity.x, hero.velocity.z).length() > 4.6 and hero.global_position.distance_to(global_position) < 4.2:
+		from = Vector2(hero.global_position.x, hero.global_position.z)
+	for w: Node3D in get_tree().get_nodes_in_group("beast"):
+		if w.global_position.distance_to(global_position) < 15.0 and not w is Dog:
+			from = Vector2(w.global_position.x, w.global_position.z)
+	if from != Vector2.INF:
+		_flee_from(here, from)
+
+
+func _flee_from(here: Vector2, from: Vector2) -> void:
+	if _scared <= 0.0 and randf() < 0.6:
+		Sound.play_at("goat" if goat else "sheep%d" % (randi() % 2), global_position, 0.0)
+	_scared = 1.6
+	_up_for = 20.0
+	_rest = 0.0
+	# Away from it, or round the edge of the pen when there is no more room.
+	var to := here + from.direction_to(here) * 3.0
+	var off := to - home
+	if off.length() > roam + 0.7:
+		off = off.normalized().rotated(0.9 * (1.0 if get_instance_id() % 2 else -1.0)) * (roam + 0.7)
+	_target = home + off
+	if PEN.has_point(home):
+		_target = _target.clamp(PEN.position, PEN.end)
+
+
+func chased(by: Node3D) -> void:
+	_flee_from(Vector2(position.x, position.z), Vector2(by.global_position.x, by.global_position.z))
+
+
+func belly() -> Vector3:
+	return global_position + Vector3.UP * 0.2
+
+
+func seized(_by: Node3D) -> bool:
+	if taken:
+		return true
+	taken = true
+	_fell_on = GameClock.day
+	_side = 1.0 if randf() < 0.5 else -1.0
+	Sound.play_at("sheep0", global_position, 4.0)
+	Sound.play_at("hit0", global_position, 0.0)
+	if Blood.shown:
+		Blood.of(self).burst(global_position + Vector3.UP * 0.5, Vector3(_side, 0, 0), 1.0)
+		Blood.of(self).pool(global_position, 0.9, 9.0)
+	hud(self).toast("Kurtlar bir koyun boğdu")
+	return true
+
+
+## Lies where it fell until the next day brings another.
+func _lie_dead(delta: float) -> void:
+	_down = minf(_down + delta * 1.6, 1.0)
+	prompt_text = ""
+	_skin.rotation.z = _side * _down * 1.5
+	_skin.position = Vector3(_side * _down * 0.35, 0.14 * _down, 0)
+	_turn("neck_a", -0.5 * _down)
+	for i in 4:
+		_turn("hip_%d" % i, [0.4, 0.1, -0.2, -0.5][i] * _down)
+	if GameClock.day != _fell_on:
+		taken = false
+		_down = 0.0
+		_skin.rotation = Vector3.ZERO
+		_skin.position = Vector3.ZERO
+		position = Vector3(home.x, _terrain.get_height(home.x, home.y), home.y)
+
+
+func bear_lamb() -> void:
+	var lamb: Node3D = load("res://scenes/animal_resource.tscn").instantiate()
+	lamb.dam = self
+	lamb.terrain_path = NodePath("../Terrain")
+	lamb.roam = 1.2
+	lamb.position = position + Vector3(0.7, 0, 0.4)
+	get_parent().add_child(lamb)
+
+
+func _mind_dam(here: Vector2) -> void:
+	home = Vector2(dam.position.x, dam.position.z)
+	if here.distance_to(home) > 1.9 and not dam.taken:
+		_rest = 0.0
+		_target = home + home.direction_to(here) * 0.8
+	elif _rest > 0.5 and _lie < 0.1 and _hop <= 0.0 and randf() < 0.004:
+		# Play: a leap on the spot, now and then a dash round its mother.
+		_hop = 1.0
+		if randf() < 0.5:
+			_rest = 0.0
+			_scared = 1.0
+			_target = home + home.direction_to(here).rotated(2.2) * 1.5
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	if taken:
+		_lie_dead(delta)
+		return
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	_call_in -= delta
 	if _call_in <= 0.0:
@@ -120,6 +284,18 @@ func _process(delta: float) -> void:
 	prompt_text = "İpi boynuna geçir" if stray else ((("%s: süt sağ" % Hero.flags.get("goat_name", "Keçin") if owned else "Süt sağ") if goat else "Yün kırk") if _cooldown <= 0.0 else "Yünü uzuyor  %d sn" % ceili(_cooldown) if not goat else "Memesi doluyor  %d sn" % ceili(_cooldown))
 	var here := Vector2(position.x, position.z)
 	var run := _bolt(here) if stray and not led else 0.0
+	_watch_out(here, delta)
+	if dam:
+		_mind_dam(here)
+	if _scared > 0.0:
+		run = 3.6
+	_up_for = maxf(_up_for - delta, 0.0)
+	var sleepy := GameClock.get_period() == "night" and not led and not stray and _up_for <= 0.0 and not _at_work()
+	if sleepy and _rest < 2.0 and here.distance_to(_target) < 0.5:
+		_rest = 4.0
+	_lie = move_toward(_lie, 1.0 if sleepy and _rest > 0.0 else 0.0, delta * (0.5 if sleepy else 1.6))
+	if _lie > 0.3:
+		_rest = maxf(_rest, 0.2)
 	var moving := here.distance_to(_target) > 0.15 and _rest <= 0.0 and not (led and here.distance_to(_target) < 1.9)
 	if moving:
 		var d := here.direction_to(_target)
@@ -131,7 +307,7 @@ func _process(delta: float) -> void:
 			_rest = randf_range(3.0, 9.0)
 			_target = home + Vector2.from_angle(randf() * TAU) * randf() * roam
 	position = Vector3(here.x, _terrain.get_height(here.x, here.y), here.y)
-	_graze = lerpf(_graze, 1.0 if not moving and sin(_t * 0.5) > -0.2 else 0.0, 1.0 - exp(-2.0 * delta))
+	_graze = lerpf(_graze, 1.0 if not moving and sin(_t * 0.5) > -0.2 and _lie < 0.05 else 0.0, 1.0 - exp(-2.0 * delta))
 	_pose((13.0 if led or run > 0.0 else 6.0) if moving else 0.0, delta)
 
 
@@ -143,6 +319,7 @@ func _ready_to_work() -> void:
 	stand = func(who: Node3D, n: int) -> Vector3:
 		# It stands still for somebody who means no harm.
 		_rest = maxf(_rest, 2.5)
+		_up_for = 6.0
 		if n == 0 and not _at_work():
 			_side = 1.0 if to_local(who.global_position).x > 0.0 else -1.0
 			global_rotation.x = 0.0
@@ -239,7 +416,7 @@ func _show_work(delta: float) -> void:
 
 
 func can_interact() -> bool:
-	return not led and _cooldown <= 0.0
+	return not led and _cooldown <= 0.0 and not taken and dam == null
 
 
 func _follow_rope() -> void:

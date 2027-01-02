@@ -60,6 +60,12 @@ func _build() -> void:
 	_skin(Color(0.86, 0.84, 0.82))
 
 
+func bark_at_night() -> void:
+	if mode != Mode.STRAY:
+		for i in 3:
+			get_tree().create_timer(0.3 + i * 0.5).timeout.connect(func() -> void: Sound.play_at("bark%d" % (i % 2), global_position, 3.0))
+
+
 static func called() -> String:
 	return Hero.flags.get("dog_name", "Köpek")
 

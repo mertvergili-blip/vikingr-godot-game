@@ -41,6 +41,7 @@ func _lay_pools() -> void:
 		var pool := Node3D.new()
 		add_child(pool)
 		pool.global_position = _ground(at)
+		get_tree().call_group("vegetation", "clear_house", Transform3D(Basis(), pool.position), Vector2(1.5, 1.5))
 		pool.add_child(Mats.instance(_water(at, i), false))
 		pool.add_child(Mats.instance(_reeds(at, i)))
 		var ore := Mats.instance(_lumps(at, i))
@@ -147,12 +148,38 @@ func _rel(at: Vector2, x: float, z: float, up: float) -> Vector3:
 	return Vector3(x, _terrain.get_height(at.x + x, at.y + z) - _terrain.get_height(at.x, at.y) + up, z)
 
 
+## Sweet water in the woods, where deer come to drink and blood washes off.
+func spring(at: Vector2, i: int) -> Node3D:
+	var root := Node3D.new()
+	root.position = _ground(at)
+	get_tree().call_group("vegetation", "clear_house", Transform3D(Basis(), root.position), Vector2(2.5, 2.5))
+	root.add_child(Mats.instance(_water(at, i, true), false))
+	root.add_child(Mats.instance(_reeds(at, i, true)))
+	var kit := MeshKit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 300 + i
+	var stone := Mats.textured("rock", Color(0.85, 0.87, 0.84), 1.0, true)
+	for k in 13:
+		var a := rng.randf() * TAU
+		var r := _edge(i, a) * rng.randf_range(0.92, 1.12)
+		var s := rng.randf_range(0.10, 0.34)
+		var c := _rel(at, cos(a) * r, sin(a) * r, -s * 0.25)
+		kit.tube(stone, [c - Vector3(0, 0.05, 0), c + Vector3(0.02, s * 0.25, 0), c + Vector3(-0.02, s * 0.55, 0.02), c + Vector3(0, s * 0.70, 0)], [s * 0.95, s, s * 0.72, 0.01], 9)
+	root.add_child(Mats.instance(kit.commit()))
+	var wash := InteractPoint.create("Ellerini yıka", 2.6, func() -> void:
+		get_tree().get_first_node_in_group("player").wipe(), 2.2, "PickUp_Table")
+	wash.work_sound = "splash"
+	wash.available = func() -> bool: return get_tree().get_first_node_in_group("player").bloody()
+	root.add_child(wash)
+	return root
+
+
 func _edge(i: int, a: float) -> float:
-	return 1.25 + 0.28 * sin(a * 2.0 + i) + 0.16 * sin(a * 5.0 + i * 2.0)
+	return (1.75 if i >= 10 else 1.0) * (1.25 + 0.28 * sin(a * 2.0 + i) + 0.16 * sin(a * 5.0 + i * 2.0))
 
 
 ## A still, rusty puddle whose wet mud fades out into the grass.
-func _water(at: Vector2, i: int) -> ArrayMesh:
+func _water(at: Vector2, i: int, sweet := false) -> ArrayMesh:
 	var mud := StandardMaterial3D.new()
 	mud.albedo_texture = Mats.tex("dirt.jpg")
 	mud.vertex_color_use_as_albedo = true
@@ -167,11 +194,22 @@ func _water(at: Vector2, i: int) -> ArrayMesh:
 	wet.render_priority = 1
 	var soil := Color(0.46, 0.30, 0.17)
 	var rust := Color(0.15, 0.062, 0.018)
+	var deep := Color(0.06, 0.022, 0.010)
+	var mid := Color(0.10, 0.034, 0.012)
+	var rim := Color(0.28, 0.13, 0.04, 0.0)
+	var lift := 0.05 if sweet else 0.0
+	if sweet:
+		soil = Color(0.62, 0.50, 0.34)
+		deep = Color(0.012, 0.030, 0.030)
+		mid = Color(0.020, 0.048, 0.045)
+		rust = Color(0.05, 0.075, 0.060, 0.92)
+		rim = Color(0.10, 0.10, 0.07, 0.0)
+		wet.roughness = 0.12
 	var mesh := ArrayMesh.new()
 	# Rings as [share of the radius, height, colour].
 	for layer: Array in [
 		[mud, [[0.75, 0.035, soil], [1.12, 0.035, soil], [1.32, 0.030, Color(soil, 0.75)], [1.75, 0.025, Color(soil, 0.0)]]],
-		[wet, [[0.0, 0.050, Color(0.06, 0.022, 0.010)], [0.55, 0.050, Color(0.10, 0.034, 0.012)], [0.90, 0.050, rust], [1.06, 0.045, Color(0.28, 0.13, 0.04, 0.0)]]]]:
+		[wet, [[0.0, 0.050 + lift, deep], [0.30, 0.050 + lift, deep], [0.55, 0.050 + lift, mid], [0.75, 0.050 + lift, mid], [0.90, 0.050 + lift * 0.6, rust], [1.06, 0.045, rim]]]]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		st.set_normal(Vector3.UP)
@@ -195,11 +233,11 @@ func _water(at: Vector2, i: int) -> ArrayMesh:
 
 
 ## Dead rushes round the water: from afar they are what gives the pool away.
-func _reeds(at: Vector2, i: int) -> ArrayMesh:
+func _reeds(at: Vector2, i: int, green := false) -> ArrayMesh:
 	var kit := MeshKit.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 90 + i
-	for clump in 7:
+	for clump in (4 if green else 7):
 		var a := rng.randf() * TAU
 		if absf(angle_difference(a, atan2(-at.y, -at.x))) < 0.5:
 			a += 1.2
@@ -210,6 +248,8 @@ func _reeds(at: Vector2, i: int) -> ArrayMesh:
 			var tall := rng.randf_range(0.45, 0.95)
 			var lean := Vector3(rng.randf_range(-0.22, 0.22), 0, rng.randf_range(-0.22, 0.22))
 			var tone: Color = [Color(0.42, 0.33, 0.15), Color(0.33, 0.29, 0.12), Color(0.52, 0.41, 0.20)][k % 3]
+			if green:
+				tone = tone.lerp(Color(0.16, 0.26, 0.07), 0.7)
 			kit.tube(Mats.flat(tone), [foot, foot + lean * 0.3 + Vector3.UP * tall * 0.55, foot + lean + Vector3.UP * tall], [0.008, 0.006, 0.001], 4)
 			if k % 4 == 0:
 				var top := foot + lean * 0.8 + Vector3.UP * tall * 0.86

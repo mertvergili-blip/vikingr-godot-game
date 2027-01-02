@@ -11,7 +11,12 @@ const PRINT_LAST := 260.0
 const HARES := 5
 ## Where the three wolves of Gunnar's errand lie up.
 const DEN := Vector2(-46, -44)
+## Stag, does and how many of these have a fawn.
 const HERDS := [[true, false, false], [false, false]]
+const FAWNS := [1, 1]
+## Where there is sweet water in the woods, one for each herd.
+const SPRINGS := [Vector2(27, -55), Vector2(-49, -37)]
+const PENS := Vector2(-16, 16.5)
 
 var _terrain: Node
 var _bow: Node3D
@@ -31,6 +36,11 @@ var _was_night := false
 var _carrying := false
 var _way := PackedVector2Array()
 var _ahead := Marker3D.new()
+var _springs: Array[Vector2] = []
+var _wild_in := 70.0
+## Wolves come for the sheep tonight, in so many seconds.
+var _raid_in := -1.0
+var _raid: Array = []
 
 
 func _ready() -> void:
@@ -39,6 +49,7 @@ func _ready() -> void:
 	_build_stand()
 	_build_prints()
 	add_child(_ahead)
+	_lay_springs.call_deferred()
 	SaveGame.loaded.connect(func() -> void: _day = -1)
 
 
@@ -157,12 +168,102 @@ func _process(delta: float) -> void:
 		_day = GameClock.day
 		_new_day()
 	_watch_night()
+	_watch_wild(delta)
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
 	if hero.beaten and hero.arena.z == 0.0 and not _carrying and not Journey.away():
 		_carry_home(hero)
 
 
 # --- Wolves, and what the night brings ----------------------------------
+
+func _lay_springs() -> void:
+	for i in 4:
+		await get_tree().physics_frame
+	var forge: Forge = get_node("../Forge")
+	for i in SPRINGS.size():
+		var at: Vector2 = forge._free_spot(SPRINGS[i])
+		_springs.append(at)
+		add_child(forge.spring(at, 10 + i))
+	for i in _herds.size():
+		for d: Variant in _herds[i]:
+			if is_instance_valid(d):
+				d.spring = _springs[i]
+	var flock := get_tree().get_nodes_in_group("source_wool")
+	for k in [0, 2]:
+		if k < flock.size():
+			flock[k].bear_lamb()
+
+
+## Out in the woods the hunt goes on without anybody: wolves run down a deer
+## where the hero can see it. And some nights they come for the sheep.
+func _watch_wild(delta: float) -> void:
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	_raid = _raid.filter(func(w: Variant) -> bool: return is_instance_valid(w) and w.is_alive() and w.raider)
+	if _raid_in > 0.0:
+		_raid_in -= delta
+		if _raid_in <= 0.0 and hero.arena.z == 0.0 and not Uprising.raging and not Journey.away():
+			raid()
+	for w: Variant in _pack:
+		if is_instance_valid(w) and w.passing and w._hungry > 30.0 and w.act == Predator.Act.ROAM and w.global_position.distance_to(hero.global_position) > 55.0:
+			w.queue_free()
+	_wild_in -= delta
+	if _wild_in > 0.0:
+		return
+	_wild_in = randf_range(70.0, 130.0)
+	var at := Vector2(hero.global_position.x, hero.global_position.z)
+	if at.length() < 36.0 or hero.arena.z != 0.0 or not Hero.has("first_hunt") or not _pack.is_empty() or Uprising.raging or Journey.away() or Hero.has("wolf_hunt") and not Hero.has("wolves_gone"):
+		return
+	stage_hunt(at)
+
+
+## Lets two wolves loose behind the nearest herd. False if none is about.
+func stage_hunt(at: Vector2) -> bool:
+	var herd: Array = []
+	var near := 75.0
+	for h: Array in _herds:
+		for d: Variant in h:
+			if is_instance_valid(d) and d.state != Deer.State.DOWN and at.distance_to(Vector2(d.position.x, d.position.z)) < near:
+				near = at.distance_to(Vector2(d.position.x, d.position.z))
+				herd = [d]
+	if herd.is_empty():
+		return false
+	var mark: Deer = herd[0]
+	var p := Vector2(mark.position.x, mark.position.z)
+	var away := at.direction_to(p)
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]:
+		var from := p + away.rotated(turn) * 27.0
+		if mark._open(from):
+			for i in 2:
+				var w := release("wolf", from + Vector2(i * 2.0, i * 1.3), i == 0)
+				w.passing = true
+				w.hunts = true
+				w._hungry = 0.5 + i * 0.1
+				_pack.append(w)
+			return true
+	return false
+
+
+## Down from the hills to the pens, through the dark between the houses.
+func raid() -> void:
+	var from := Vector2(-52, 20)
+	for turn in 80:
+		var p := Vector2(randf_range(-62, -42), randf_range(-8, 24))
+		if _terrain.get_height(p.x, p.y) > 1.2 and _terrain.slope(p.x, p.y) < 0.5:
+			from = p
+			break
+	for i in 2:
+		var w := release("wolf", from + Vector2(i * 1.8, i), i == 0)
+		w.raider = true
+		w.hunts = true
+		w.passing = true
+		w._hungry = 0.2
+		_pack.append(w)
+		_raid.append(w)
+	Hero.flags["raid_day"] = GameClock.day
+	Sound.play("howl", -5.0)
+	Interactable.hud(self).toast("Kurtlar ağıla iniyor! Koyunları koru")
+	get_tree().call_group("dog", "bark_at_night")
+
 
 ## Some nights a pack comes down from the hills; winter makes them bold.
 func _watch_night() -> void:
@@ -178,6 +279,10 @@ func _watch_night() -> void:
 			if w.act == Predator.Act.ROAM:
 				w.queue_free()
 		_pack.clear()
+	if night and not _was_night and _pack.is_empty() and GameClock.day >= 3 and Hero.has("met_halvard") and GameClock.day - int(Hero.flags.get("raid_day", -9)) >= 5 and not Hero.favour("thor") and randf() < 0.4:
+		_raid_in = randf_range(8.0, 30.0)
+	if not night:
+		_raid_in = -1.0
 	_was_night = night
 	if Hero.has("wolf_hunt") and not Hero.has("wolves_gone") and _pack.is_empty() and not _carrying:
 		release_pack(DEN, 3)
@@ -186,6 +291,7 @@ func _watch_night() -> void:
 func release_pack(at: Vector2, count: int) -> void:
 	for i in count:
 		var w := release("wolf", at + Vector2.from_angle(i * 2.1) * randf_range(1.5, 4.0), i == 0)
+		w.hunts = at != DEN
 		_pack.append(w)
 
 
@@ -262,6 +368,12 @@ func _new_day() -> void:
 			var at := _pasture(i, hero.global_position)
 			for male: bool in HERDS[i]:
 				alive.append(_birth(at + Vector2.from_angle(randf() * TAU) * randf_range(1.5, 5.0), male))
+			for k: int in FAWNS[i]:
+				var dam: Deer = alive[alive.size() - 1 - k]
+				alive.append(_birth(dam.home + Vector2(1.2, 0.8), false, dam))
+			if i < _springs.size():
+				for d: Deer in alive:
+					d.spring = _springs[i]
 		_herds[i] = alive
 	_hares = _hares.filter(func(h: Variant) -> bool: return is_instance_valid(h) and h.state != Deer.State.DOWN)
 	while _hares.size() < HARES:
@@ -278,8 +390,10 @@ func _new_day() -> void:
 	_lay_trail()
 
 
-func _birth(at: Vector2, male: bool) -> Deer:
+func _birth(at: Vector2, male: bool, dam: Deer = null) -> Deer:
 	var d := Deer.new()
+	d.young = dam != null
+	d.mother = dam
 	add_child(d)
 	d.setup(self, _terrain, at, male)
 	d.add_to_group("game")
@@ -290,6 +404,13 @@ func _birth(at: Vector2, male: bool) -> Deer:
 
 ## One herd feeds in the woods above the stand, the other further west.
 func _pasture(i: int, hero: Vector3) -> Vector2:
+	# Near water, if nobody is standing there.
+	var by: Vector2 = _springs[i] if i < _springs.size() else SPRINGS[i]
+	for turn in 60:
+		var p := by + Vector2.from_angle(randf() * TAU) * randf_range(9.0, 20.0)
+		var y: float = _terrain.get_height(p.x, p.y)
+		if p.length() > 36.0 and y > 1.6 and y < 24.0 and _terrain.slope(p.x, p.y) < 0.5 and p.distance_to(Vector2(hero.x, hero.z)) > 32.0:
+			return p
 	for turn in 200:
 		var a: float = [-1.1, -2.5][i] + randf_range(-0.45, 0.45)
 		var p := Vector2(cos(a), sin(a)) * randf_range(56.0, 78.0)
@@ -312,17 +433,21 @@ func _down(d: Deer) -> void:
 	if wolf and Hero.has("wolf_hunt") and not Hero.has("wolves_gone"):
 		_count_wolf()
 	var young: bool = not d is Predator and d.young
+	if wolf and d.raider:
+		_guarded()
 	var what := "hare" if d is Hare else String(d.kind) if d is Predator else "fawn" if young else "deer" if d.stag else "doe"
 	var p := Carcass.lay(d, what, "Kurdu yüz" if wolf else ("Ayıyı yüz" if bear else ("Tavşanı yüz" if d is Hare else "Geyiği yüz")))
 	p.reward = func() -> void:
 		if not wolf:
-			p.gain("meat", 10 if bear else (1 if d is Hare else (2 if young else 6 if d.stag else 4)))
+			var whole := 10 if bear else (1 if d is Hare else (2 if young else 6 if d.stag else 4))
+			# Wolves leave the worse half.
+			p.gain("meat", maxi(whole / 2, 1) if d.taken else whole)
 		if not d is Hare:
 			p.gain.call_deferred("hide", 3 if bear else 1)
 		Hero.arrows = mini(Hero.arrows + d.arrows_in, Hero.MAX_ARROWS)
 		if bear:
 			_bear_skinned()
-		if not Hero.has("first_hunt") and not d is Hare and not wolf:
+		if not Hero.has("first_hunt") and not d is Hare and not wolf and not d.taken:
 			Hero.flags["first_hunt"] = true
 			Hero.write("İlk geyiğimi vurdum. Ormana eti için teşekkür ettim.")
 			Fame.add_player_fame(5)
@@ -331,6 +456,17 @@ func _down(d: Deer) -> void:
 	p.global_position = d.global_position
 	d.set_meta("spoil", p)
 	d.add_to_group("spoils")
+
+
+## The last of the raiders is dead or gone, and the sheep are alive.
+func _guarded() -> void:
+	if _raid.any(func(w: Variant) -> bool: return is_instance_valid(w) and w.is_alive() and w.raider and w.act != Predator.Act.RUN):
+		return
+	if get_tree().get_nodes_in_group("flock").any(func(s: Node) -> bool: return s.taken):
+		return
+	Fame.add_player_fame(4)
+	Interactable.hud(self).toast("Sürüyü korudun  ·  +4 şöhret")
+	Hero.write("Gece kurtlar ağıla indi. Koyunların önünde ben duruyordum.")
 
 
 ## Three are asked for. The last one, a she-wolf, would rather run.
@@ -408,7 +544,7 @@ func _build_prints() -> void:
 func print_hoof(at: Vector2, yaw: float, blood := false, hoof := true) -> void:
 	var side := Vector2(cos(yaw), -sin(yaw)) * (0.10 if _next % 2 == 0 else -0.10)
 	if hoof:
-		_mark(at + side, yaw, Color(0.07, 0.045, 0.03, 0.80), 1.0)
+		_mark(at + side, yaw, Color(0.07, 0.045, 0.03, 0.55), 1.0)
 	if blood:
 		_mark(at - side * randf_range(0.2, 1.6), randf() * TAU, Color(0.34, 0.015, 0.01, 0.92), randf_range(0.7, 1.5))
 

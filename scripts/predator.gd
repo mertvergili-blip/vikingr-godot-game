@@ -7,7 +7,7 @@ extends Deer
 signal angered(who: Predator)
 signal enraged()
 
-enum Act { ROAM, STALK, WINDUP, STRIKE, REEL, RUN }
+enum Act { ROAM, STALK, WINDUP, STRIKE, REEL, RUN, HUNT, EAT }
 
 static var _pelt: ShaderMaterial
 
@@ -24,6 +24,17 @@ var furious := false
 ## Set for a beast that will not run or wander off.
 var stand_and_fight := false
 var title := ""
+## Comes for game or sheep of its own accord.
+var hunts := false
+## On its way to the pens, firelight or not.
+var raider := false
+## Only passing through: gone once it is out of sight.
+var passing := false
+var quarry: Node3D
+
+var _hungry := randf_range(6.0, 24.0)
+var _tear := 0.0
+var _path := Paths.Route.new()
 
 var _clock := 0.0
 var _cool := 1.5
@@ -175,7 +186,7 @@ func is_alive() -> bool:
 
 
 func angry() -> bool:
-	return is_alive() and act != Act.ROAM and act != Act.RUN
+	return is_alive() and not act in [Act.ROAM, Act.RUN, Act.HUNT, Act.EAT]
 
 
 func _process(delta: float) -> void:
@@ -199,11 +210,16 @@ func _process(delta: float) -> void:
 	match act:
 		Act.ROAM:
 			want = _roam(hero, far, delta)
+		Act.HUNT:
+			urgent = _clock > 0.0
+			want = _hunt_down(hero, far, delta)
+		Act.EAT:
+			want = _feed(hero, far, delta)
 		Act.STALK:
 			urgent = true
 			if not hero.is_alive() or Indoors.holds(hero.global_position) or (far > 46.0 and not stand_and_fight):
 				_calm_down()
-			elif kind == "wolf" and Vector2(hero.position.x, hero.position.z).length() < shy - 3.0:
+			elif kind == "wolf" and not raider and Vector2(hero.position.x, hero.position.z).length() < shy - 3.0:
 				# It will not follow into the firelight.
 				_calm_down()
 			elif kind == "wolf" and (_cool > 0.0 or _others_strike()):
@@ -259,16 +275,24 @@ func _process(delta: float) -> void:
 				_heading = _way_out(hero.global_position)
 			if _clock <= 0.0:
 				act = Act.ROAM
+				raider = false
 				home = Vector2(position.x, position.z)
 	if act in [Act.WINDUP, Act.STRIKE]:
 		_speed = move_toward(_speed, want, delta * 40.0)
-	_travel(want, delta, urgent, act == Act.WINDUP or act == Act.STALK)
+	_travel(want, delta, urgent, act in [Act.WINDUP, Act.STALK, Act.EAT])
 	if _shove.length() > 0.02:
 		var p := Vector2(position.x, position.z) + _shove * delta
 		if _open(p) or not _open(Vector2(position.x, position.z)):
 			position.x = p.x
 			position.z = p.y
 		_shove *= exp(-7.0 * delta)
+	if act in [Act.HUNT, Act.ROAM, Act.RUN]:
+		for o: Node3D in get_tree().get_nodes_in_group("beast"):
+			var gap_to := Vector2(position.x - o.position.x, position.z - o.position.z)
+			if o != self and gap_to.length() < 1.5:
+				gap_to = gap_to.normalized() if gap_to.length() > 0.01 else Vector2.RIGHT
+				position.x += gap_to.x * delta * 2.0
+				position.z += gap_to.y * delta * 2.0
 	# Never stand inside the hero.
 	if to.length() < girth * 0.85 and hero.is_alive():
 		var off := -to.normalized() * (girth * 0.85 - to.length())
@@ -281,6 +305,10 @@ func _roam(hero: Node3D, far: float, delta: float) -> float:
 	if _notice >= 0.9 and not Indoors.holds(hero.global_position):
 		turn_on_hero()
 		return 0.0
+	_hungry -= delta
+	if hunts and _hungry <= 0.0:
+		_hungry = 8.0
+		_pick_quarry()
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = randf_range(4.0, 9.0)
@@ -298,6 +326,133 @@ func _roam(hero: Node3D, far: float, delta: float) -> float:
 	return 0.0
 
 
+## The pack settles on one animal: the nearest, but a fawn or a lame one first.
+func _pick_quarry() -> void:
+	var best: Node3D = null
+	var least := 75.0
+	var near: Array = get_tree().get_nodes_in_group("flock" if raider else "game")
+	for g: Node3D in near:
+		if g is Predator or not g.has_method("seized") or not g.visible and not raider:
+			continue
+		var d := g.global_position.distance_to(global_position)
+		if g is Hare:
+			d += 30.0
+		elif g is Deer and (g.young or g.wounded):
+			d *= 0.6
+		if d < least or (raider and best == null):
+			least = d
+			best = g
+	if best:
+		for w: Predator in get_tree().get_nodes_in_group("beast"):
+			if w.hunts and w.act == Act.ROAM and w.global_position.distance_to(global_position) < 40.0:
+				w.hunt(best)
+
+
+func hunt(what: Node3D) -> void:
+	if act == Act.ROAM and is_alive():
+		quarry = what
+		act = Act.HUNT
+		state = State.ALERT
+		_clock = -1.0
+		_tear = 0.0
+
+
+func _gone_cold(rest: float) -> void:
+	quarry = null
+	act = Act.ROAM
+	state = State.GRAZE
+	_hungry = rest
+	home = Vector2(position.x, position.z)
+
+
+func _hunt_down(hero: Node3D, far: float, delta: float) -> float:
+	# Blood up, it has eyes for little else; but nobody walks through the chase.
+	_listen(hero, far, delta)
+	if _notice >= 0.9 and far < (16.0 if raider else 11.0) and not Indoors.holds(hero.global_position):
+		turn_on_hero()
+		return 0.0
+	if not is_instance_valid(quarry):
+		_gone_cold(20.0)
+		return 0.0
+	var here := Vector2(position.x, position.z)
+	var at := Vector2(quarry.global_position.x, quarry.global_position.z)
+	if quarry.get("taken"):
+		act = Act.EAT
+		_clock = randf_range(32.0, 48.0)
+		return 0.0
+	if quarry is Deer and quarry.state == State.DOWN:
+		_gone_cold(40.0)
+		return 0.0
+	var gap := here.distance_to(at)
+	var running: bool = _tear > 0.0
+	if _steer <= 0.0:
+		var aim := _path.aim(here, at) if raider else at
+		if running and gap > 5.0 and not raider:
+			# Cuts the corner, one from each side.
+			aim += Vector2(-sin(quarry.rotation.y), -cos(quarry.rotation.y)) * gap * 0.35 + (at - here).orthogonal().normalized() * _orbit * gap * 0.18
+		_steer_to(atan2(here.x - aim.x, here.y - aim.y))
+	if not running:
+		if gap < (13.0 if raider else 15.0) or (gap < 40.0 and quarry is Deer and quarry.state == State.FLEE):
+			_tear = 0.01
+			_clock = 15.0
+			quarry.chased(self)
+			Sound.play_at("growl", global_position, 0.0)
+		return 4.6 if gap > 28.0 else 2.6
+	_tear += delta
+	quarry.chased(self)
+	if gap < girth + 0.55:
+		if quarry.seized(self):
+			_maw = 0.7
+			act = Act.EAT
+			_clock = randf_range(32.0, 48.0)
+			for w: Predator in get_tree().get_nodes_in_group("beast"):
+				if w != self and w.quarry == quarry and w.act == Act.HUNT:
+					w.act = Act.EAT
+					w._clock = _clock + randf_range(-5.0, 3.0)
+			return 0.0
+		# Shaken off; a step lost.
+		_speed *= 0.35
+	if _clock <= 0.0 or gap > 52.0:
+		_gone_cold(45.0)
+	return dash * 1.16
+
+
+## At the kill: pulling, tearing, a growl at whoever comes too near.
+func _feed(hero: Node3D, far: float, delta: float) -> float:
+	_listen(hero, far, delta)
+	if far < 9.0 and _notice > 0.5 and not Indoors.holds(hero.global_position):
+		turn_on_hero()
+		return 0.0
+	if not is_instance_valid(quarry) or _clock <= 0.0:
+		var full := quarry != null
+		_gone_cold(300.0 if full else 30.0)
+		if passing or raider:
+			run_away(16.0)
+		return 0.0
+	var mid: Vector3 = quarry.belly()
+	var to := Vector2(mid.x - position.x, mid.z - position.z)
+	# Each at its own side of the body.
+	var mine := mid + Vector3(cos(_orbit * 1.1 + 0.6), 0, sin(_orbit * 1.1 + 0.6)) * (girth + 0.38)
+	var step := Vector2(mine.x - position.x, mine.z - position.z)
+	if step.length() > (0.45 if _tear < 900.0 else 1.4):
+		_tear = 1.0
+		_heading = atan2(-step.x, -step.y)
+		return minf(step.length() * 2.0 + 0.5, 5.0)
+	_tear = 999.0
+	_heading = atan2(-to.x, -to.y)
+	if randf() < delta * 0.35:
+		Sound.play_at("growl", global_position, -12.0)
+	if randf() < delta * 0.5 and Blood.shown:
+		Blood.of(self).drop(mid + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)), randf_range(0.08, 0.2))
+	return 0.0
+
+
+func _open(p: Vector2) -> bool:
+	if raider:
+		return _terrain.get_height(p.x, p.y) > 0.7 and p.length() < 128.0
+	return super._open(p)
+
+
 func _calm_down() -> void:
 	act = Act.ROAM
 	state = State.GRAZE
@@ -308,7 +463,7 @@ func _calm_down() -> void:
 
 ## Beasts that noticed the hero make up their mind together.
 func turn_on_hero(tell := true) -> void:
-	if act != Act.ROAM or not is_alive():
+	if not act in [Act.ROAM, Act.HUNT, Act.EAT] or not is_alive():
 		return
 	act = Act.STALK
 	state = State.ALERT
@@ -326,7 +481,7 @@ func turn_on_hero(tell := true) -> void:
 ## A startled beast does not bolt like a deer: it comes to see.
 func scare(_from: Vector3) -> void:
 	if act == Act.ROAM:
-		_notice = maxf(_notice, 0.6)
+		_notice = maxf(_notice, 0.0 if hunts else 0.6)
 
 
 func run_away(time := 9.0) -> void:
@@ -428,7 +583,7 @@ func _take(amount: float, from: Node3D, close: bool) -> void:
 	if health <= 0.0:
 		_die()
 		return
-	if act == Act.ROAM:
+	if act in [Act.ROAM, Act.HUNT, Act.EAT]:
 		turn_on_hero()
 		return
 	if kind == "wolf":
@@ -521,9 +676,19 @@ func _move_limbs(delta: float) -> void:
 	if not bear and strike and _clock > 0.1:
 		_body.position.y += sin(clampf(1.0 - _clock / 0.42, 0.0, 1.0) * PI) * 0.35
 	var hot := act in [Act.STALK, Act.WINDUP, Act.STRIKE]
-	_maw = lerpf(_maw, 0.62 if wind or (strike and not _hit_done) else (0.16 if hot else 0.05), ease)
+	_maw = lerpf(_maw, 0.62 if wind or (strike and not _hit_done) else (0.16 if hot or act == Act.HUNT else 0.05), ease)
 	_jaw.rotation.x = -_maw
-	if act != Act.ROAM:
+	if act == Act.EAT and _speed < 0.6:
+		# Forelegs braced, it pulls and shakes.
+		var pull := maxf(sin(_t * 3.1 + _orbit), 0.0)
+		_neck.rotation.x = lerpf(_neck.rotation.x, -1.35 + pull * 0.35, ease)
+		_neck.rotation.y = sin(_t * 17.0) * 0.16 * pull
+		_head.rotation.x = lerpf(_head.rotation.x, 0.30 - pull * 0.2, ease)
+		_jaw.rotation.x = -(0.10 + 0.35 * maxf(sin(_t * 6.0), 0.0) * (1.0 - pull))
+		_body.rotation.x -= 0.10
+		_body.position.z += pull * 0.06
+	elif act != Act.ROAM:
+		_neck.rotation.y = 0.0
 		# Head low and level, eyes on the hero.
 		_neck.rotation.x = lerpf(_neck.rotation.x, (-0.50 if not bear else -0.12) - _pitch * 0.6 - tilt * 0.55 + _maw * 0.2, ease)
 		_head.rotation.x = lerpf(_head.rotation.x, 0.38 if not bear else 0.0, ease)
@@ -533,14 +698,26 @@ func _move_limbs(delta: float) -> void:
 		# Nose to the ground, not grazing.
 		_neck.rotation.x = lerpf(_neck.rotation.x, -1.0 if not bear else -0.55, ease)
 		_head.rotation.x = lerpf(_head.rotation.x, 0.3, ease)
+	_body.position.y += _leap_fence()
 	_tail.rotation.x = lerpf(_tail.rotation.x, -0.45 if hot else (-0.25 if act == Act.RUN else 0.1 + sin(_t * 1.4) * 0.05), ease)
 	_tail.rotation.y = sin(_t * 2.0) * 0.12
+
+
+## Over the fence of the pens in one bound.
+func _leap_fence() -> float:
+	if not raider:
+		return 0.0
+	var p := Vector2(position.x, position.z)
+	var r := Rect2(-20.0, 13.0, 8.5, 7.0)
+	var near := p.clamp(r.position, r.end)
+	var d := p.distance_to(near) if not r.has_point(p) else minf(minf(p.x - r.position.x, r.end.x - p.x), minf(p.y - r.position.y, r.end.y - p.y))
+	return 1.25 * (1.0 - pow(minf(d / 1.5, 1.0), 2.0))
 
 
 func _collapse(delta: float) -> void:
 	super._collapse(delta)
 	_jaw.rotation.x = -0.25
 	if kind == "bear":
-		var k := _fall * _fall * (3.0 - 2.0 * _fall)
-		_body.rotation = Vector3(0, 0, _side * k * 1.35)
-		_body.position = Vector3(_side * k * 0.62, k * 0.02, 0)
+		var over := smoothstep(0.30, 0.78, _fall)
+		_body.rotation = Vector3(_body.rotation.x, 0, _side * over * 1.35)
+		_body.position = Vector3(_side * over * 0.62, _body.position.y * (1.0 - over) + over * 0.02, 0)
