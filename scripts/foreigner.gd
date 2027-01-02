@@ -53,7 +53,6 @@ func interact(_player: Node) -> void:
 	_line = (_line + 1) % lines.size()
 	_said = 25.0
 	hud(self).bark(self, lines[_line], 5.0)
-	Sound.play("talk", -9.0)
 
 
 func panel_text() -> String:

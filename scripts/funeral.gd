@@ -39,6 +39,7 @@ func _hero() -> Node3D:
 ## Runs with the curtain closed and leaves it closed.
 func run() -> void:
 	_busy = true
+	Sound.set_mood(self, "mourn")
 	# The bow is only lent: nothing of this evening is written down.
 	SaveGame.active = false
 	var hud := Interactable.hud(self)
@@ -278,6 +279,7 @@ func _end() -> void:
 	_lend_bow(false)
 	_disperse()
 	_busy = false
+	Sound.set_mood(self, "")
 	_afloat = false
 	_boat.queue_free()
 	_boat = null

@@ -433,7 +433,7 @@ func _tale() -> void:
 	var k := int(Hero.flags.get("davud_tale", 0))
 	Hero.flags["davud_tale"] = (k + 1) % tales.size()
 	Interactable.hud(self).toast(tales[k])
-	Sound.play("talk", -9.0)
+	Sound.say("Davud", "talk", null, -5.0)
 
 
 # --- Hrafney -----------------------------------------------------------------

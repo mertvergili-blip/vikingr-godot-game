@@ -1,5 +1,8 @@
 extends "res://scripts/terrain.gd"
 
+## What stands above the ground here is stone, not planks.
+var paved := true
+
 ## Northumbrian coast: a beach to the south, a monastery on level ground
 ## behind it and soft hills beyond.
 

@@ -48,7 +48,7 @@ func open(npc: Node) -> void:
 	_role.text = npc.npc_title
 	_refresh()
 	visible = true
-	Sound.play("talk", -9.0)
+	Sound.say(npc.npc_name, "greet", null, -5.0)
 
 
 func close() -> void:

@@ -353,6 +353,9 @@ func _process(delta: float) -> void:
 		if _riders_in <= 0.0:
 			_send_wave()
 	_cry -= delta
+	# Among enemies who have not noticed yet.
+	if not Sound.battle:
+		Sound.unease = 4.0
 	if _cry <= 0.0 and Sound.battle:
 		_cry = randf_range(7.0, 13.0)
 		var crew := get_tree().get_nodes_in_group("norse").filter(func(n: Node) -> bool: return n is Fighter)

@@ -250,6 +250,8 @@ func _sense_danger(delta: float) -> void:
 	_sense = 0.3
 	var near := false
 	for f: Node3D in _foes():
+		if f.is_alive() and not armed and f.global_position.distance_to(global_position) < 42.0 and f is Predator:
+			Sound.unease = minf(Sound.unease + 1.0, 5.0)
 		if f.is_alive() and f.global_position.distance_to(global_position) < 24.0 and (f.angry() if f is Predator else f.state != Fighter.State.POST):
 			near = true
 	_calm = 0.0 if near or drill else _calm + 0.3
@@ -2154,8 +2156,7 @@ func _on_step(at: Vector3, _left: bool) -> void:
 	var speed := Vector2(get_real_velocity().x, get_real_velocity().z).length()
 	if speed < 0.6 or sneaking or not is_on_floor() or _rolling > 0.0:
 		return
-	var on_planks: bool = global_position.y > terrain.get_height(at.x, at.z) + 0.25
-	Sound.play_any("step_wood" if on_planks else "step_grass", 4, -6.0 if speed > 2.4 else -11.0)
+	Sound.step(Vector3(at.x, global_position.y, at.z), terrain, -6.0 if speed > 2.4 else -11.0)
 
 
 ## Looks at whoever is close, or at the foe.

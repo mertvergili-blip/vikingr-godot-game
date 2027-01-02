@@ -75,7 +75,11 @@ func start(tree: String, speaker: String, role: String, focus: Node3D) -> void:
 	visible = true
 	if focus:
 		_frame()
+	_opened = true
 	_show("start")
+
+
+var _opened := false
 
 
 func _frame() -> void:
@@ -114,7 +118,8 @@ func _show(node: String) -> void:
 	_line.text = Story.fill(n["t"])
 	_line.visible_ratio = 0.0
 	UI.clear(_choices)
-	Sound.play("talk", -9.0)
+	Sound.say(_name.text, "greet" if _opened else "talk", null, -5.0)
+	_opened = false
 	_typing = create_tween()
 	_typing.tween_property(_line, "visible_ratio", 1.0, _line.text.length() * 0.017)
 	_typing.tween_callback(_offer.bind(n["c"]))

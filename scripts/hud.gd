@@ -412,6 +412,10 @@ func bark(who: Node3D, text: String, time := 4.0) -> void:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(l)
 	_barks.append([who, l, time])
+	# Strangers across the sea speak another tongue.
+	if not who.is_in_group("saxon"):
+		var loud := text.ends_with("!")
+		Sound.say(String(who.name), ("alarm" if Sound.battle else "angry") if loud and randf() < 0.6 else "talk", who.global_position + Vector3.UP * 1.6, -3.0)
 
 
 func _update_barks(delta: float) -> void:
@@ -826,7 +830,7 @@ func show_dialogue(speaker: String, role: String, text: String) -> void:
 	_line.text = text
 	_line.visible_ratio = 0.0
 	_dialogue.visible = true
-	Sound.play("talk", -9.0)
+	Sound.say(speaker, "greet", null, -6.0)
 	create_tween().tween_property(_line, "visible_ratio", 1.0, text.length() * 0.018)
 
 

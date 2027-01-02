@@ -306,6 +306,7 @@ func _feast() -> void:
 	if _busy or not _feast_open():
 		return
 	_busy = true
+	Sound.set_mood(self, "rite")
 	var hud := Interactable.hud(self)
 	hud.close_panel()
 	Inventory.add("meat", -5)
@@ -395,6 +396,7 @@ func _clear_party() -> void:
 
 func _end_feast() -> void:
 	_feasting = false
+	Sound.set_mood(self, "")
 	GameClock.time_of_day = 0.93
 	GameClock.set_process(true)
 	Hero.write("Reisin salonunda şölen verdim. Masada boş yer kalmadı.")
