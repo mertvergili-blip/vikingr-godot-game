@@ -25,6 +25,10 @@ uniform float talk = 0.0;
 uniform float smile = 0.0;
 // Below zero the brows come down and together, above it they go up.
 uniform float brow = 0.0;
+uniform float scarred = 0.0;
+uniform vec4 scar0 = vec4(0.0);
+uniform vec4 scar1 = vec4(0.0);
+uniform vec4 scar2 = vec4(0.0);
 uniform vec3 jaw = vec3(0.0, -1.0, 0.0);
 
 varying vec3 where;
@@ -81,6 +85,16 @@ vec4 stir(vec2 f) {
 	return vec4(s, dark, lash);
 }
 
+// How near this spot is to an old cut: a thin pale seam in a redder band.
+vec2 seam(vec2 f, vec4 s) {
+	vec2 way = s.zw - s.xy;
+	float t = clamp(dot(f - s.xy, way) / dot(way, way), 0.0, 1.0);
+	vec2 off = vec2(-way.y, way.x) / length(way) * sin(t * 9.0) * 0.9;
+	float d = length(f - s.xy - way * t - off);
+	float thick = 0.55 + 0.75 * sin(t * 3.14159);
+	return vec2(smoothstep(thick, thick * 0.3, d), smoothstep(thick * 3.4, thick, d));
+}
+
 void fragment() {
 	vec2 uv = UV;
 	vec2 gx = dFdx(UV);
@@ -115,6 +129,14 @@ void fragment() {
 	float skin = smoothstep(0.06, 0.16, c.r - c.b) * smoothstep(0.16, 0.34, c.r);
 	c *= mix(vec3(1.0, 0.92, 0.80), vec3(0.98, 0.74, 0.58), skin);
 	c = mix(c * (1.0 - lash), vec3(0.085, 0.020, 0.016), inside * 0.94);
+	if (scarred > 0.5) {
+		vec2 f = (UV2 - 0.5) * 300.0;
+		vec2 m = seam(f, scar0);
+		m = scarred > 1.5 ? max(m, seam(f, scar1)) : m;
+		m = scarred > 2.5 ? max(m, seam(f, scar2)) : m;
+		c = mix(c, c * vec3(1.02, 0.66, 0.60), m.y * 0.75);
+		c = mix(c, c * 1.25 + vec3(0.12, 0.075, 0.06), m.x * 0.85);
+	}
 	float gore = gore_at(where, UV);
 	ALBEDO = gore_tone(c, gore);
 	ROUGHNESS = mix(0.82, 0.38, gore);

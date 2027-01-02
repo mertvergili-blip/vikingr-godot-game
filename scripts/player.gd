@@ -32,6 +32,7 @@ const CHARGE := 0.75
 ## Harm, breath, how far round it bites (least dot), and how long a foe reels.
 const BLOWS := {
 	"over": [1.0, 0.11, 0.3, 0.0], "back": [0.9, 0.10, 0.1, 0.0], "side": [1.3, 0.13, -0.1, 0.75],
+	"stab": [1.35, 0.11, 0.72, 0.4], "hook": [1.0, 0.12, 0.2, 0.9], "wide": [1.35, 0.16, -0.5, 0.9],
 	"leap": [1.45, 0.17, 0.2, 0.8], "low": [0.75, 0.09, -0.1, 1.3]}
 const ROLL_TIME := 0.62
 const ROLL_SPEED := 7.4
@@ -227,6 +228,8 @@ func dress() -> void:
 		rig.hold("lowerarm_r", CharacterRig.make_arm_ring())
 	if Kingdom.crowned():
 		rig.hold("Head", CharacterRig.make_crown(Hero.outfit().get("cast", "braids" if Hero.woman and Hero.cut == 1 else "")))
+	_bands.clear()
+	show_wounds()
 	_show_weapon(armed)
 	if _red > 0.0:
 		_smear_weapons()
@@ -1567,6 +1570,7 @@ func _cancel_work() -> void:
 
 
 func _fight(delta: float) -> void:
+	_tend_wall(delta)
 	if _rise_time > 0.0:
 		_struggle(delta)
 	if _fallen:
@@ -1592,6 +1596,8 @@ func _fight(delta: float) -> void:
 		var pace := SWING_SPEED
 		if strike == "leap":
 			pace = 1.3
+		# A spent arm is a slow arm.
+		pace *= lerpf(0.72, 1.0, smoothstep(0.0, 0.32, stamina))
 		if _swing < RAISED and _swing + delta * pace >= RAISED and strike != "leap" and Input.is_action_pressed("attack") and _charge < CHARGE + 1.2:
 			# Held back, and heavier for every moment of it.
 			_charge += delta
@@ -1632,7 +1638,10 @@ func _choose_strike() -> String:
 		_chain = 0
 		return "leap"
 	_chain = (_chain + 1) % 3 if _since < 0.5 else 0
-	return ["over", "back", "side"][_chain]
+	if _chain == 2:
+		# What ends a chain is up to the weapon: a point, a beard, a broad edge.
+		return "stab" if Forge.wields_sword() else "wide" if Forge.axe() == "broad" else "hook"
+	return ["over", "back"][_chain]
 
 
 func _start_swing() -> void:
@@ -1644,7 +1653,7 @@ func _start_swing() -> void:
 	sneaking = false
 	stamina = maxf(stamina - BLOWS[strike][1] * Forge.toil(), 0.0)
 	rig.cut_t = 0.0
-	rig.cut = strike if strike in ["side", "back", "low"] else ""
+	rig.cut = {"hook": "side", "wide": "side"}.get(strike, strike if strike in ["side", "back", "low", "stab"] else "")
 	if rig.cut != "":
 		rig.play("Sword_Idle")
 	else:
@@ -1703,7 +1712,10 @@ func _nearest_foe(reach: float) -> Node3D:
 
 func _land_blow() -> void:
 	var blow: Array = BLOWS[strike]
-	var power: float = (Forge.strength() + Hero.might * 1.5) * Perks.damage() * blow[0] * (2.2 if _heavy else 1.0)
+	var power: float = (Forge.strength() + Hero.might * 1.5) * Perks.damage() * blow[0] * (2.2 if _heavy else 1.0) * Wounds.force()
+	if _surge > 0.0:
+		power *= 1.5
+		_surge = 0.0
 	crushing = _heavy
 	_step = Vector3.ZERO
 	struck_out.emit(strike, _heavy)
@@ -1720,20 +1732,23 @@ func _land_blow() -> void:
 				break
 	for f: Node3D in _marks():
 		var to := (f.global_position - global_position) * Vector3(1, 0, 1)
-		if f == mark or (not mount and f.is_alive() and _gap(f) < REACH + Forge.reach() and to.normalized().dot(-rig.global_basis.z.normalized()) > blow[2]):
+		if f == mark or (not mount and f.is_alive() and _gap(f) < REACH + Forge.reach() + (0.45 if strike == "stab" else 0.0) and to.normalized().dot(-rig.global_basis.z.normalized()) > blow[2]):
 			var final: bool = f.broken
 			var was: float = f.health if f is Fighter or f is Predator else 0.0
 			f.hit(power, self)
 			if (f is Fighter or f is Predator) and f.health < was:
 				_bloody(f, final or not f.is_alive())
 			if blow[3] > 0.0 and f is Fighter and f.is_alive() and not f.broken and not f.just_blocked and (f.champion == "" or f.state != Fighter.State.SWING):
-				f.reel(blow[3] * (0.6 if f.champion != "" else 1.0))
+				if f.state != Fighter.State.REEL or not f.winded:
+					f.reel(blow[3] * (0.6 if f.champion != "" else 1.0))
+				if strike == "hook":
+					f.velocity += to.normalized() * -3.2
 			shake(1.0 if final or _heavy else 0.5)
 			if final:
 				_slow(0.55, 0.25)
 			else:
 				# Third blow of a chain and the held one bite longest.
-				_slow(0.15 if _heavy else 0.12 if strike == "side" else 0.085, 0.05)
+				_slow(0.15 if _heavy else 0.12 if strike in ["stab", "hook", "wide"] else 0.085, 0.05)
 
 
 ## The steel remembers, and so do hands and face when it was close.
@@ -1780,10 +1795,15 @@ func hit(amount: float, from: Node3D) -> void:
 			Interactable.hud(self).toast("Kıl payı!")
 		return
 	var to := (from.global_position - global_position) * Vector3(1, 0, 1)
-	if _guarding > 0.0 and (mount or to.normalized().dot(-rig.global_basis.z.normalized()) > 0.1):
+	var move: String = from.move if from is Fighter else ""
+	var wall := in_wall()
+	if move == "bash" and not mount and wall == 0:
+		_shoved(amount, from, to)
+		return
+	if _guarding > 0.0 and not (move == "low" and wall == 0) and (mount or to.normalized().dot(-rig.global_basis.z.normalized()) > 0.1):
 		var arrow: bool = from is Fighter and from.weapon == "bow"
 		blocked += 1
-		if _guarding < PARRY:
+		if _guarding < PARRY * Wounds.wits():
 			Sound.play_any("clang", 2, -5.0)
 			_glint(to)
 			if not arrow:
@@ -1794,7 +1814,7 @@ func hit(amount: float, from: Node3D) -> void:
 		Sound.play("block" if _shield else "clang0", -5.0)
 		_glint(to)
 		velocity -= to.normalized() * clampf(amount * 0.16, 1.0, 4.5)
-		if from.get("crushing") and not mount:
+		if from.get("crushing") and not mount and move != "low" and wall < 2:
 			# A great axe goes through wood: half the blow, and off balance.
 			_reel = 0.45
 			_guarding = 0.0
@@ -1805,7 +1825,9 @@ func hit(amount: float, from: Node3D) -> void:
 			Interactable.hud(self).toast(Fighter.FIRST_SIGHT["brute"])
 			Hero.take_damage(amount * 0.5 * (0.7 if Hero.favour("thor") else 1.0))
 			return
-		stamina = maxf(stamina - ((0.09 if Forge.rimmed() else 0.16) if _shield else 0.28), 0.0)
+		stamina = maxf(stamina - ((0.09 if Forge.rimmed() else 0.16) if _shield else 0.28) * Wounds.burden() * (0.35 if wall > 0 else 1.0), 0.0)
+		if stamina <= 0.02:
+			_guard_down()
 		amount *= (0.04 if Forge.rimmed() else 0.12) if _shield else 0.5
 		shake(0.4)
 	elif mount:
@@ -1829,11 +1851,109 @@ func hit(amount: float, from: Node3D) -> void:
 		Sound.play_any("hit", 2, -3.0)
 		Sound.play("grunt", -6.0)
 		shake(1.0)
+	_maim(amount, from, move)
 	if amount >= 6.0 and Blood.shown:
 		Blood.of(self).burst(global_position + Vector3.UP * 1.2, -to, clampf(amount / 24.0, 0.3, 1.0))
 		if Hero.health < 70.0:
 			rig.stain("spine_03", Vector3(0.09, -0.02, 0.11), 0.20)
 	Hero.take_damage(amount * (0.7 if Hero.favour("thor") else 1.0))
+
+
+## A shield in the face: a guard does not help, room or a blow of one's own does.
+func _shoved(amount: float, from: Node3D, to: Vector3) -> void:
+	Sound.play("block", -2.0)
+	_glint(to)
+	velocity -= to.normalized() * 5.5
+	stamina = maxf(stamina - (0.35 if _guarding > 0.0 else 0.2), 0.0)
+	_reel = 0.55
+	_swing = -1.0
+	_guarding = 0.0
+	_cancel_work()
+	rig.replay("Hit_Chest")
+	rig.jolt(-to, 1.4)
+	shake(1.0)
+	_teach("bash", "Kalkanla itiyor: geri çekil ya da önce vur")
+	Hero.take_damage(amount)
+
+
+func _guard_down() -> void:
+	_reel = 0.7
+	_guarding = 0.0
+	rig.replay("Hit_Chest")
+	shake(0.8)
+	_teach("spent", "Kolun tükendi, kalkan düştü. Arada indir, soluklan")
+
+
+func _teach(what: String, text: String) -> void:
+	if not Hero.has("met_" + what):
+		Hero.flags["met_" + what] = true
+		Interactable.hud(self).toast(text)
+
+
+## A blow that got through may leave more than a bruise, and where it came
+## from decides where.
+func _maim(amount: float, from: Node3D, move: String) -> void:
+	if move == "low":
+		_teach("low", "Alçaktan geldi: kalkan oraya yetişmez, yuvarlan")
+	if amount < 7.0 or _unhurt > 0.0 or mount:
+		return
+	if randf() > 0.25 + amount * 0.018:
+		return
+	_unhurt = 9.0
+	var place: String = {"low": "leg", "over": "head", "side": "arm", "back": "side", "stab": "side"}.get(move, ["leg", "arm"].pick_random() if from is Predator else ["arm", "side", "leg"].pick_random())
+	var deep := Hero.raids > 0 and (amount >= 15.0 or Wounds.sev(place) > 0.0)
+	Wounds.take(place, deep)
+	Interactable.hud(self).toast("%s %s. %s" % [(Wounds.PLACES[place] as String).capitalize(), "derin yarıldı" if deep else "çizildi", Wounds.COST[place]])
+	show_wounds()
+
+
+var _unhurt := 0.0
+## First blow out of the wall, for a moment.
+var _surge := 0.0
+var _walled := 0.0
+var _bands: Array[String] = []
+
+
+## Strips of wool where a wound has been bound.
+func show_wounds() -> void:
+	rig.limp = Wounds.sev("leg")
+	for p: String in Hero.flags.get("wounds", {}):
+		if Hero.flags["wounds"][p]["bound"] and not p in _bands:
+			_bands.append(p)
+			rig.bandage({"head": "Head", "leg": "thigh_r", "arm": "upperarm_r", "side": "spine_02"}[p])
+
+
+# --- The wall ------------------------------------------------------------
+
+## Long enough behind the shield for others to step up beside it.
+func holds_wall() -> bool:
+	return _guarding > 0.3 and _shield != null and mount == null and not _fallen
+
+
+## How many stand shoulder to shoulder with the hero.
+func in_wall() -> int:
+	if not holds_wall():
+		return 0
+	return get_tree().get_nodes_in_group("norse").filter(func(n: Node) -> bool: return n is Fighter and n.ranked and n.get_meta("in_line", false)).size()
+
+
+func _tend_wall(delta: float) -> void:
+	_surge = maxf(_surge - delta, 0.0)
+	_unhurt = maxf(_unhurt - delta, 0.0)
+	var n := in_wall()
+	if n > 0:
+		if _walled == 0.0:
+			Sound.play("block", -7.0)
+			var who := get_tree().get_nodes_in_group("norse").filter(func(f: Node) -> bool: return f is Fighter and f.ranked)
+			Interactable.hud(self).bark(who.pick_random(), "Skjaldborg!", 2.0)
+			_teach("wall", "Kalkan duvarı: omuz omuzasınız. Bırakınca ilk vuruşun sert")
+		_walled += delta
+	elif _walled > 0.0:
+		if _walled > 1.2 and _guarding <= 0.0 and not _fallen:
+			_surge = 2.5
+			Sound.play("grunt", -6.0)
+		if _guarding <= 0.0:
+			_walled = 0.0
 
 
 func _fall() -> void:
@@ -2065,13 +2185,14 @@ func _physics_process(delta: float) -> void:
 		sneaking = false
 	if sprinting:
 		_ran = 0.0
-	stamina = clampf(stamina + delta * (-0.16 / (1 + Perks.tools["boots"]) if sprinting else (0.05 if _guarding > 0.0 else 0.24)), 0.0, 1.0)
+	stamina = clampf(stamina + delta * (-0.16 / (1 + Perks.tools["boots"]) if sprinting else (0.05 if _guarding > 0.0 else 0.24 * Wounds.breath())), 0.0, 1.0)
 	if stamina <= 0.0:
 		_exhausted = true
 	elif stamina > 0.3:
 		_exhausted = false
 
-	var speed := (SWIM if _swimming else (SPRINT if sprinting else (SNEAK if sneaking else JOG))) * Perks.speed()
+	var speed := (SWIM if _swimming else (SPRINT if sprinting else (SNEAK if sneaking else JOG))) * Perks.speed() * Wounds.speed()
+	rig.puff = move_toward(rig.puff, clampf((0.28 - stamina) * 3.0, 0.0, 0.8) if armed or _exhausted else 0.0, delta * 2.0)
 	if Hero.food <= 0.0:
 		speed *= 0.75
 	if not _led.is_empty():

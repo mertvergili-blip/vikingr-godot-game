@@ -34,6 +34,9 @@ const FACE := {
 }
 
 
+const SCARS := {"brow": Vector4(24.0, 66.0, 40.0, 14.0), "cheek": Vector4(-52.0, 20.0, -24.0, -18.0), "jaw": Vector4(30.0, 4.0, 44.0, -26.0)}
+
+
 ## Whoever has no picture of their own borrows the body that suits them, in
 ## other wool and with other hair.
 static func lend(o: Dictionary) -> Dictionary:
@@ -109,6 +112,13 @@ static func _cloth(who: String, options: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("eyes", FACE[who][0])
 	m.set_shader_parameter("eye", FACE[who][1])
 	m.set_shader_parameter("mouth", FACE[who][2])
+	# Lines across the face, in the same millimetres.
+	var k := 0
+	for s: String in options.get("scars", []):
+		if SCARS.has(s):
+			m.set_shader_parameter("scar%d" % k, SCARS[s])
+			k += 1
+	m.set_shader_parameter("scarred", float(k))
 	if options.get("lent", false):
 		var body: Array = LENT[who]
 		m.set_shader_parameter("beardless", 1.0 if body[2] else 0.0)

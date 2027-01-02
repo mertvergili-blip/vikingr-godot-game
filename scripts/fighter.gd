@@ -45,6 +45,21 @@ var yields := false
 var furious := false
 signal enraged()
 
+## Which blow is on its way: "over", "side", "back", "low", "stab" or "bash".
+var move := "over"
+## Raised high, and then it comes from the side.
+var _feint := false
+## 1 is fresh. Swinging and being struck use them up; out of breath means a
+## moment of hanging arms, out of balance a shield knocked wide.
+var breath := 1.0
+var poise := 1.0
+var winded := false
+## What the hero's blows did to them.
+var lame := false
+var bare := false
+## Standing shoulder to shoulder with the hero, and since when.
+var ranked := false
+
 var _lunge := false
 var _notice := 0.0
 var _t := 0.0
@@ -152,6 +167,10 @@ func _physics_process(delta: float) -> void:
 		_slide(delta)
 		return
 	_cool = maxf(_cool - delta, 0.0)
+	breath = minf(breath + delta * (0.35 if winded else 0.035), 1.0)
+	poise = minf(poise + delta * 0.16, 1.0)
+	rig.puff = move_toward(rig.puff, 1.0 if winded else clampf((0.45 - breath) * 1.6, 0.0, 0.5), delta * 3.0)
+	rig.limp = 1.0 if lame else 0.0
 	rig.grounded = is_on_floor()
 	rig.gaze = _target.global_position + Vector3.UP * 1.5 if state == State.CHASE and is_instance_valid(_target) else Vector3.INF
 	# Never lose anyone under the ground.
@@ -164,11 +183,12 @@ func _physics_process(delta: float) -> void:
 		_scan = 0.3
 		_target = _pick_target()
 	var wish := Vector3.ZERO
+	ranked = side == "norse" and state in [State.POST, State.CHASE] and _joins()
 	match state:
 		State.POST:
-			wish = _post(delta)
+			wish = _stand_in_line(delta) if ranked else _post(delta)
 		State.CHASE:
-			wish = _chase()
+			wish = _stand_in_line(delta) if ranked else _chase()
 		State.SWING:
 			if weapon == "bow":
 				_draw(delta)
@@ -176,6 +196,8 @@ func _physics_process(delta: float) -> void:
 				_swing(delta)
 			if _lunge and _clip < CLIP_HIT and _target and _flat(_target).length() > 1.6:
 				wish = -global_basis.z * 7.5
+			elif move == "bash" and _clip > 0.2 and _clip < CLIP_HIT + 0.06 and _target and _flat(_target).length() > 0.9:
+				wish = -global_basis.z * 4.6
 		State.REEL:
 			_t -= delta
 			if _t <= 0.0:
@@ -189,7 +211,10 @@ func _physics_process(delta: float) -> void:
 			rig.pull = 0.0
 	if state != State.SWING:
 		rig.thrust = move_toward(rig.thrust, 0.0, delta * 4.0)
-	rig.guard = move_toward(rig.guard, 1.0 if not weapon in ["knife", "great", "bow"] and state == State.CHASE and _target and _flat(_target).length() < 4.0 else 0.0, delta * 5.0)
+	rig.guard = move_toward(rig.guard, 1.0 if has_shield() and (ranked or (state == State.CHASE and _target and _flat(_target).length() < 4.0) or (state == State.SWING and move == "bash")) else 0.0, delta * 5.0)
+	rig.shove = move_toward(rig.shove, (smoothstep(0.24, CLIP_HIT, _clip) * (1.0 - smoothstep(0.55, 1.0, _clip)) - 0.45 * smoothstep(0.0, 0.2, _clip) * (1.0 - smoothstep(0.24, CLIP_HIT, _clip))) if state == State.SWING and move == "bash" else 0.0, delta * 9.0)
+	if lame:
+		wish *= 0.58
 	# Sidestep around whatever blocks the way.
 	if wish.length() > 0.5 and Vector2(get_real_velocity().x, get_real_velocity().z).length() < wish.length() * 0.3:
 		_stuck += delta
@@ -218,6 +243,35 @@ func _physics_process(delta: float) -> void:
 
 func _flat(n: Node3D) -> Vector3:
 	return (n.global_position - global_position) * Vector3(1, 0, 1)
+
+
+func has_shield() -> bool:
+	return not bare and not weapon in ["knife", "great", "bow"]
+
+
+# --- The wall ------------------------------------------------------------
+
+## Behind raised shields next to the hero, as long as the hero holds one up.
+func _joins() -> bool:
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	return hero != null and has_shield() and hero.holds_wall() and _flat(hero).length() < 9.0
+
+
+func _stand_in_line(delta: float) -> Vector3:
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	var line := get_tree().get_nodes_in_group("norse").filter(func(n: Node) -> bool: return n is Fighter and n.has_shield())
+	var n := maxi(line.find(self), 0)
+	var right: Vector3 = hero.rig.global_basis.x.normalized()
+	var ahead: Vector3 = -hero.rig.global_basis.z.normalized()
+	var at: Vector3 = hero.global_position + right * (0.82 * (n / 2 + 1) * (1.0 if n % 2 == 0 else -1.0)) - ahead * 0.10
+	var to := (at - global_position) * Vector3(1, 0, 1)
+	_face(ahead if to.length() < 1.2 else to, delta)
+	set_meta("in_line", to.length() < 0.7)
+	if _target and is_instance_valid(_target) and _target.is_alive() and _flat(_target).length() < reach - 0.3 and _flat(_target).normalized().dot(ahead) > 0.5 and _cool <= 0.0 and to.length() < 0.7:
+		_start_swing(0.7)
+		_cool = 1.2
+		return Vector3.ZERO
+	return Vector3.ZERO if to.length() < 0.12 else to.normalized() * clampf(to.length() * 4.0, 0.4, 6.4)
 
 
 func _pick_target() -> Node3D:
@@ -405,8 +459,10 @@ var just_blocked := false
 
 
 func _start_swing(windup: float) -> void:
-	_windup = windup
-	crushing = kind == "brute"
+	breath -= 0.30 if kind == "brute" else 0.23
+	_choose(windup)
+	_windup = windup * {"low": 0.84, "bash": 0.9}.get(move, 1.0)
+	crushing = kind == "brute" or move in ["low", "bash"]
 	if crushing:
 		_mark.text = "!"
 		_mark.modulate = Color(1.0, 0.45, 0.12)
@@ -415,17 +471,44 @@ func _start_swing(windup: float) -> void:
 	_clip = 0.0
 	_struck = false
 	rig.cut_t = 0.0
-	rig.cut = ["side", "back"].pick_random() if weapon != "spear" and randf() < 0.45 else ""
-	if crushing:
-		rig.cut = ""
-	if weapon == "spear" or rig.cut != "":
+	rig.cut = move if move in ["side", "back", "low"] else ""
+	if move == "bash":
+		rig.play("Sword_Idle")
+	elif weapon == "spear" or rig.cut != "":
 		rig.play("Sword_Idle")
 	else:
 		rig.replay("Sword_Attack", windup)
 
 
+## What they know: the plain blows to begin with, tricks for those who have
+## met the hero's kind before, and all of it for a champion.
+func _choose(windup: float) -> void:
+	_feint = false
+	move = "stab" if weapon == "spear" else "over"
+	if weapon in ["spear", "bow"]:
+		return
+	var craft := 1.0 if champion != "" else clampf(Hero.raids * 0.3, 0.0, 0.8)
+	var at_hero: bool = _target != null and not _target is Fighter
+	if kind == "brute":
+		move = "side" if at_hero and randf() < 0.4 * craft else "over"
+		return
+	var r := randf()
+	if at_hero and not _lunge and windup < 0.7:
+		if has_shield() and r < (0.38 if kind == "wall" else 0.14) * craft:
+			move = "bash"
+			return
+		if r > 1.0 - 0.20 * craft:
+			move = "low"
+			return
+		if r > 1.0 - 0.38 * craft:
+			_feint = true
+			return
+	move = ["side", "back"].pick_random() if randf() < 0.45 else "over"
+
+
 func _recover() -> void:
 	broken = false
+	winded = false
 	_mark.text = ""
 	state = State.CHASE
 
@@ -443,12 +526,21 @@ func _swing(delta: float) -> void:
 	var fast := _clip > 0.27
 	var pace := 1.5 if fast else _windup
 	_clip += delta * pace
+	if _feint and _clip > 0.235:
+		# Never was meant to fall: round it goes to the other side.
+		_feint = false
+		_clip = 0.06
+		_windup = 0.78
+		move = ["side", "back"].pick_random()
+		rig.cut = move
+		rig.play("Sword_Idle")
+		rig.cut_t = _clip
 	if weapon == "spear":
 		# Back while the eye has time to read it, then out to full length.
 		rig.thrust = -smoothstep(0.0, 0.25, _clip) if not fast else (lerpf(-1.0, 1.0, smoothstep(0.27, CLIP_HIT, _clip)) if _clip < CLIP_HIT else lerpf(1.0, 0.0, smoothstep(CLIP_HIT + 0.1, 1.0, _clip)))
 	elif rig.cut != "":
 		rig.cut_t = _clip
-	else:
+	elif move != "bash":
 		rig.anim.speed_scale = pace
 	if not fast and is_instance_valid(_target):
 		_face(_flat(_target), delta)
@@ -457,13 +549,26 @@ func _swing(delta: float) -> void:
 		if crushing:
 			_mark.text = ""
 		Sound.play_at("swing0", global_position, -6.0)
-		if is_instance_valid(_target) and _target.is_alive() and _flat(_target).length() < reach and _flat(_target).normalized().dot(-global_basis.z) > 0.4:
-			_target.hit(power * (1.75 if crushing else 1.0), self)
+		if is_instance_valid(_target) and _target.is_alive() and _flat(_target).length() < reach and _flat(_target).normalized().dot(-global_basis.z) > ({"stab": 0.9, "over": 0.55, "bash": 0.6}.get(move, 0.25) as float):
+			_target.hit(power * (1.75 if kind == "brute" else {"bash": 0.45, "low": 0.85}.get(move, 1.0)), self)
 	if _clip >= 1.1:
 		rig.cut = ""
 		state = State.CHASE
 		_lunge = false
 		_cool = randf_range(0.3, 0.9) if furious else randf_range(1.5, 2.3) if kind == "brute" else randf_range(0.7, 1.7)
+		if breath < 0.12 and champion == "" or breath < 0.0:
+			_gasp()
+
+
+## Arms hang, chest heaves: now is the time.
+func _gasp() -> void:
+	state = State.REEL
+	winded = true
+	_t = 1.9
+	rig.play("Sword_Idle")
+	_mark.text = "Yorgun"
+	_mark.modulate = Color(0.75, 0.88, 1.0)
+	Sound.play_at("grunt", global_position, -12.0)
 
 
 func _crowded() -> bool:
@@ -479,6 +584,7 @@ func reel(time: float) -> void:
 		return
 	state = State.REEL
 	rig.cut = ""
+	winded = false
 	_t = time
 	rig.replay("Hit_Head", 0.43 / time)
 
@@ -487,11 +593,11 @@ func hit(amount: float, from: Node3D) -> void:
 	if state == State.DEAD:
 		return
 	# Crew and guards alike often catch a blow on the shield.
-	if state == State.CHASE and from is Fighter and randf() < 0.3:
+	if state == State.CHASE and from is Fighter and randf() < (0.8 if ranked else 0.3):
 		Sound.play_at("block", global_position, -6.0)
 		return
 	var by_hero := not from is Fighter
-	just_blocked = by_hero and state == State.CHASE and not broken and randf() < maxf(defence, 0.9 if kind == "wall" else 0.0) and not (kind == "wall" and (from.get("strike") == "low" or _flat(from).normalized().dot(-global_basis.z) < 0.25))
+	just_blocked = by_hero and state == State.CHASE and not broken and randf() < maxf(defence, 0.9 if kind == "wall" else 0.0) and has_shield() and not (kind == "wall" and (from.get("strike") == "low" or _flat(from).normalized().dot(-global_basis.z) < 0.25))
 	if just_blocked and from.get("crushing"):
 		# No shield holds against that.
 		Sound.play_at("block", global_position, 1.0)
@@ -500,9 +606,21 @@ func hit(amount: float, from: Node3D) -> void:
 		if is_alive():
 			reel(1.1)
 		return
+	if just_blocked and from.get("strike") == "stab" and randf() < 0.55:
+		# Past the rim of the shield.
+		just_blocked = false
 	if just_blocked:
 		Sound.play_at("block", global_position, -3.0)
 		_sparks(from)
+		poise -= 0.3
+		if from.get("strike") == "hook" or poise <= 0.0:
+			# Torn aside or beaten down: nothing in front of them any more.
+			poise = 0.7
+			reel(1.3)
+			_mark.text = "Açık!"
+			_mark.modulate = Color(1.0, 0.85, 0.4)
+			velocity += _flat(from).normalized() * 1.6
+			return
 		_lunge = false
 		_start_swing(0.85)
 		return
@@ -515,6 +633,11 @@ func _hurt(amount: float, from: Node3D, by_hero: bool) -> void:
 		amount = 60.0 if champion != "" else 999.0
 	elif champion != "" and not by_hero:
 		amount *= 0.3
+	if by_hero:
+		if winded:
+			amount *= 1.35
+		poise -= amount * 0.02
+		_cripple(from.get("strike") if from.get("strike") else "", amount)
 	health -= amount * (1.6 if state == State.POST else 1.0)
 	Sound.play_at("hit%d" % (randi() % 2), global_position, -1.0)
 	_burst(from, amount)
@@ -554,12 +677,24 @@ func _hurt(amount: float, from: Node3D, by_hero: bool) -> void:
 		reel(0.42)
 
 
+## A blow low down leaves them lame; one on the shield arm takes the shield.
+func _cripple(strike: String, amount: float) -> void:
+	if champion != "" or amount < 11.0:
+		return
+	if strike == "low" and not lame and randf() < 0.65:
+		lame = true
+	elif strike in ["side", "hook"] and has_shield() and randf() < 0.35:
+		bare = true
+		rig.drop_shield()
+		Sound.play_at("land", global_position, -6.0)
+
+
 ## An arrow: silent death for the unaware, often caught on a raised shield.
 func shot(strength: float, height: float, from: Node3D) -> bool:
 	if state == State.DEAD:
 		return false
 	var head := height > 1.45
-	if state != State.POST and not weapon in ["knife", "great", "bow"] and not head and randf() < 0.45 and _flat(from).normalized().dot(-global_basis.z) > 0.3:
+	if state != State.POST and has_shield() and not head and randf() < 0.45 and _flat(from).normalized().dot(-global_basis.z) > 0.3:
 		Sound.play_at("block", global_position, -3.0)
 		return false
 	_hurt((62.0 if head else 32.0) * strength, from, true)

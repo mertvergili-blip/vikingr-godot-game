@@ -90,6 +90,11 @@ var free_hand := 0.0
 var cut := ""
 var cut_t := 0.0
 var _sink := 0.0
+## Out of breath; a bad leg; the shield punched forward (below zero: drawn in).
+var puff := 0.0
+var limp := 0.0
+var shove := 0.0
+var _strapped: Node3D
 ## Left forearm held out for the falcon.
 var perch := 0.0
 ## The right arm straight up, fist closed: a vote, a cheer.
@@ -184,6 +189,7 @@ func setup(outfit: Dictionary) -> void:
 	_fall = null
 	_slung = null
 	_spear = null
+	_strapped = null
 	_pole = null
 	rod = null
 	_model = SCENE.instantiate()
@@ -492,6 +498,7 @@ func _adjust() -> void:
 			_turn_bone(_bones[part[0]], Quaternion(Vector3.UP, twist * part[1]))
 	_sink = 0.0
 	_settle_down()
+	_hurt_body()
 	if cut != "":
 		_wind()
 	elif stoop > 0.01:
@@ -526,6 +533,8 @@ func _adjust() -> void:
 		_hold_rod()
 	if cut != "":
 		_swing_round()
+	if absf(shove) > 0.01:
+		_bend_arm(_arms[0], _skeleton.get_bone_global_pose(_bones["spine_03"]).origin + Vector3(0.10, -0.02, 0.24 + 0.24 * shove), Vector3(1.0, -0.6, -0.2), minf(absf(shove) * 1.6, 1.0))
 	if grab > 0.01 and not riding and boat == null:
 		_take()
 	if _toil_k > 0.0:
@@ -538,6 +547,43 @@ func _adjust() -> void:
 		_bend_arm(_arms[0], _skeleton.get_bone_global_pose(_bones["spine_03"]).origin + Vector3(0.20, -0.09, 0.33), Vector3(0.9, -1.0, -0.3), smoothstep(0.0, 1.0, perch))
 	if hail > 0.01:
 		_bend_arm(_arms[1], _skeleton.get_bone_global_pose(_arms[1][0]).origin + Vector3(-0.10, 0.52, 0.12), Vector3(-1.0, 0.0, -0.4), smoothstep(0.0, 1.0, hail))
+
+
+## Heaving for breath, sparing a leg, leaning into the shield.
+func _hurt_body() -> void:
+	if puff > 0.01:
+		var heave := sin(_time * 7.5)
+		_turn_bone(_bones["spine_01"], Quaternion(Vector3.RIGHT, puff * (0.20 + 0.035 * heave)))
+		_turn_bone(_bones["spine_03"], Quaternion(Vector3.RIGHT, puff * (0.10 - 0.06 * heave)))
+		_sink += 0.05 * puff
+	if limp > 0.01 and _current in ["Walk", "Jog_Fwd", "Sprint"] and anim.current_animation_length > 0.0:
+		var w := maxf(sin(anim.current_animation_position / anim.current_animation_length * TAU), 0.0) * limp
+		_turn_bone(_bones["pelvis"], Quaternion(Vector3.BACK, 0.10 * w))
+		_turn_bone(_bones["spine_01"], Quaternion(Vector3.RIGHT, 0.07 * limp + 0.10 * w) * Quaternion(Vector3.BACK, -0.15 * w))
+		_sink += 0.05 * w
+	if absf(shove) > 0.01:
+		_turn_bone(_bones["spine_01"], Quaternion(Vector3.UP, -shove * 0.35) * Quaternion(Vector3.RIGHT, shove * 0.20))
+		_turn_bone(_bones["spine_03"], Quaternion(Vector3.UP, -shove * 0.25))
+		_sink += 0.07 * absf(shove)
+
+
+## The straps give way.
+func drop_shield() -> void:
+	if _strapped == null:
+		return
+	var item := _strapped
+	_strapped = null
+	var from := item.global_transform
+	item.get_parent().remove_child(item)
+	get_parent().add_child(item)
+	item.global_transform = from
+	var land := from.origin + global_basis.x.normalized() * -0.5
+	land.y = global_position.y + 0.05
+	var flat := Basis(Vector3.RIGHT, -PI * 0.5).get_rotation_quaternion()
+	var size := from.basis.get_scale()
+	var begin := from.basis.get_rotation_quaternion()
+	item.create_tween().tween_method(func(t: float) -> void:
+		item.global_transform = Transform3D(Basis(begin.slerp(flat, t)).scaled(size), Vector3(lerpf(from.origin.x, land.x, t), lerpf(from.origin.y, land.y, t * t), lerpf(from.origin.z, land.z, t))), 0.0, 1.0, 0.45)
 
 
 # --- at ease ------------------------------------------------------------------
@@ -815,6 +861,25 @@ func carry(item: Node3D) -> void:
 		_in_hand = item
 
 
+## Binds a strip of wool round a limb.
+func bandage(bone: String) -> void:
+	var at := BoneAttachment3D.new()
+	_skeleton.add_child(at)
+	at.bone_name = bone
+	var d: Array = {"Head": [0.079, 0.178, 0.026, 1.22], "thigh_r": [0.092, 0.20, 0.07, 1.0], "upperarm_r": [0.066, 0.13, 0.06, 1.0], "spine_02": [0.165, 0.05, 0.08, 0.80]}[bone]
+	var kit := MeshKit.new()
+	var wool := Mats.flat(Color(0.60, 0.47, 0.33), 0.0, 0.95)
+	for i in 3:
+		var ring: Array = []
+		var size: Array = []
+		for k in 15:
+			var a := k * TAU / 14.0
+			ring.append(Vector3(cos(a) * d[0], d[1] + (i - 1) * d[2] * 0.55 + sin(a + i) * 0.008, sin(a) * d[0] * d[3]))
+			size.append(d[2] * 0.46)
+		kit.tube(wool, ring, size, 5)
+	at.add_child(Mats.instance(kit.commit(), false))
+
+
 ## Where the weapon hand is on its way round, 0 straight ahead and positive to
 ## the left; and how much of the stroke shows.
 func _sweep() -> Vector2:
@@ -824,6 +889,9 @@ func _sweep() -> Vector2:
 		a = lerpf(-1.75, 1.45, smoothstep(0.27, 0.56, t))
 	if cut == "back":
 		a = -a * 0.82 - 0.12
+	elif cut == "stab":
+		# The hand goes back beside the hip, then straight out.
+		a = lerpf(-0.35, -0.9, smoothstep(0.0, 0.25, t)) if t <= 0.27 else lerpf(-0.9, 0.12, smoothstep(0.27, 0.42, t))
 	return Vector2(a, smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.72, 1.0, t)))
 
 
@@ -839,6 +907,9 @@ func _wind() -> void:
 
 func _swing_round() -> void:
 	var w := _sweep()
+	if cut == "stab":
+		_run_through(w)
+		return
 	var chest := _skeleton.get_bone_global_pose(_bones["spine_03"]).origin
 	var go := clampf(inverse_lerp(-1.75, 1.45, w.x), 0.0, 1.0)
 	var way := 1.0
@@ -858,6 +929,20 @@ func _swing_round() -> void:
 	var b := w.x + lag * 0.8
 	var point := Vector3(sin(b), lerpf(0.55, -0.1, sin(go * PI)) if cut != "low" else -0.22, cos(b)).normalized()
 	var edge := Vector3(cos(b), 0, -sin(b)) * way
+	edge = (edge - point * edge.dot(point)).normalized()
+	var hand: int = _arms[1][2]
+	var now := _skeleton.get_bone_global_pose(hand).basis.get_rotation_quaternion()
+	var want := (Basis(edge, point, edge.cross(point)) * GRIP.basis.inverse()).get_rotation_quaternion()
+	_turn_bone(hand, now.slerp(want, w.y) * now.inverse())
+
+
+## Point first: the whole arm behind it.
+func _run_through(w: Vector2) -> void:
+	var out := smoothstep(0.27, 0.42, cut_t) * (1.0 - 0.6 * smoothstep(0.52, 0.9, cut_t))
+	var chest := _skeleton.get_bone_global_pose(_bones["spine_03"]).origin
+	_bend_arm(_arms[1], chest + Vector3(lerpf(-0.24, -0.07, out), lerpf(-0.20, 0.06, out), lerpf(-0.04, 0.62, out)), Vector3(-0.9, -0.5, -0.8), w.y)
+	var point := Vector3(0.05, lerpf(0.10, 0.02, out), 1.0).normalized()
+	var edge := Vector3(0, -1, 0)
 	edge = (edge - point * edge.dot(point)).normalized()
 	var hand: int = _arms[1][2]
 	var now := _skeleton.get_bone_global_pose(hand).basis.get_rotation_quaternion()
@@ -1349,6 +1434,7 @@ func hold_shield(item: Node3D) -> void:
 	_skeleton.add_child(at)
 	at.bone_name = "lowerarm_l"
 	at.add_child(item)
+	_strapped = item
 	anim.play("Idle_Torch", 0)
 	anim.seek(0.2, true)
 	for bone: String in ["clavicle_l", "upperarm_l", "lowerarm_l", "hand_l"]:

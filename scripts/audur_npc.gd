@@ -21,6 +21,9 @@ func services() -> Array:
 	if Crime.shunned("Audur"):
 		return Folk.rows(self)
 	var rows: Array = []
+	if Wounds.any() or Wounds.fever():
+		rows.append({"icon": "wool", "title": "Yaranı diktir", "detail": "Ot, temiz yün ve iyi bir iğne. Ateş de düşer, bir gün erken kapanır.",
+			"buttons": [["1 yün", (Wounds.open() or Wounds.fever()) and Inventory.get_amount("wool") >= 1, _tend]]})
 	for kind: String in OFFERS:
 		var o: Array = OFFERS[kind]
 		var detail: String = o[1]
@@ -29,6 +32,14 @@ func services() -> Array:
 		rows.append({"icon": o[2], "title": "%s kutsaması" % o[0], "detail": detail,
 			"buttons": [["%d %s" % [o[3], hud(self).NAMES[o[2]]], Perks.blessing != kind and Inventory.get_amount(o[2]) >= o[3], _offer.bind(kind)]]})
 	return rows + Folk.rows(self)
+
+
+func _tend() -> void:
+	Inventory.add("wool", -1)
+	Wounds.tend()
+	Sound.play("harvest", -10.0)
+	get_tree().call_group("player", "show_wounds")
+	hud(self).toast("Auður yaranı yıkadı ve dikti")
 
 
 func _offer(kind: String) -> void:

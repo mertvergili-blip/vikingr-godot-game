@@ -603,6 +603,10 @@ func _day_passed(day: int) -> void:
 	_gossip()
 	_among_themselves(day)
 	Crime.night()
+	var healing := Wounds.night()
+	if healing != "":
+		_tell(healing)
+		get_tree().call_group("player", "dress")
 	for who: String in promises.keys():
 		if day > promises[who][2]:
 			promises.erase(who)

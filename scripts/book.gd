@@ -85,6 +85,17 @@ func _heading(text: String, sub: String) -> void:
 
 func _bag() -> void:
 	_heading("Heybe", _hunger())
+	for l: String in Wounds.lines():
+		_body.add_child(_wrapped(l, 19, UI.RUST))
+	if Wounds.open():
+		var wrap := UI.small_button("Yaranı sar  (1 yün)", 300)
+		wrap.disabled = Inventory.get_amount("wool") < 1
+		wrap.pressed.connect(func() -> void:
+			Wounds.bind()
+			Sound.play("harvest", -10.0)
+			get_tree().call_group("player", "show_wounds")
+			_refresh.call_deferred())
+		_body.add_child(wrap)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 34)
@@ -238,6 +249,8 @@ func _self() -> void:
 	elif Hero.raids > 0:
 		say = "Batıya gidip dönen biri olarak tanınıyorsun."
 	_body.add_child(_wrapped(say, 21))
+	if not Wounds.scars().is_empty():
+		_body.add_child(_wrapped("Üzerinde %d yara izi var." % Wounds.scars().size(), 19, UI.INK_SOFT))
 	_body.add_child(_wrapped("Freydis müttefikin." if Perks.allied else "Henüz seninle birlikte ant içen yok.", 21))
 
 

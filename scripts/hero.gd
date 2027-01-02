@@ -50,6 +50,8 @@ func _process(delta: float) -> void:
 	food = maxf(food - HUNGER_PER_SECOND * delta, 0.0)
 	if food <= 0.0:
 		health = maxf(health - 0.25 * delta, 25.0)
+	elif Wounds.bleeding() and health > 35.0:
+		health -= 0.35 * delta
 	elif food > 25.0 and health > 0.0:
 		health = minf(health + 0.55 * delta, MAX_HEALTH)
 
@@ -79,6 +81,7 @@ func outfit() -> Dictionary:
 		o["marked"] = true
 	if tattoo != "":
 		o["tattoo"] = tattoo
+	o["scars"] = Wounds.scars()
 	o["years"] = Folk.hero_age() / 5 * 5
 	if cut == (2 if woman else 1):
 		o["cast"] = "heroine" if woman else "hero"

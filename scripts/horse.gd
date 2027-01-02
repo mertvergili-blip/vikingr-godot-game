@@ -229,7 +229,7 @@ func _wild(hero: Node3D, far: float, delta: float) -> void:
 		Interactable.hud(self).toast("Ürküp kaçtı. Uzaktan dolan, eğilerek yaklaş")
 		_start_run(hero.global_position, 3.2)
 		return
-	_tell(fear if near else -1.0)
+	_tell(fear if near and not hero.armed else -1.0)
 
 
 func _tell(value: float) -> void:

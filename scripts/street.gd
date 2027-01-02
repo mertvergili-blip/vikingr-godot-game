@@ -66,6 +66,7 @@ const NEWLY := {
 	"mail": ["Zırh giymişsin. Ağır mı?", "Halka halka demir... Björn kaç gece uyumadı buna?"],
 	"chief": ["O pelerin omzuna oturmuş, reisim.", "Reis pelerini! Dur, bir bakayım."],
 	"bow": ["Babanın yayı o. Gerebiliyor musun?"],
+	"scar": ["O iz yeni. Nerede aldın?", "Yara izi yakışmış. Karşındakine ne oldu?", "Bir iz daha. Annen görmesin."],
 	"grey": ["Saçına ak düşmüş, {name}.", "Yıllar sana da uğramış."],
 }
 
@@ -154,7 +155,7 @@ static func _about_state(npc: Node3D, who: String, hero: Node3D) -> Array:
 		saw["met"] = day
 		return [fresh(SEEN["back"]), 0.9, 0.7]
 	saw["met"] = day
-	var news := {"chief": Hero.has("chief"), "pelt": Hero.pelt, "mail": Hero.armor() >= 2, "sword": Hero.sword, "tattoo": Hero.tattoo != "", "bow": Hero.bow, "grey": Folk.hero_age() >= 42}
+	var news := {"chief": Hero.has("chief"), "pelt": Hero.pelt, "mail": Hero.armor() >= 2, "sword": Hero.sword, "tattoo": Hero.tattoo != "", "bow": Hero.bow, "scar": not Wounds.scars().is_empty(), "grey": Folk.hero_age() >= 42}
 	for what: String in news:
 		if news[what] and Folk.PEOPLE.has(who) and Folk.first_sight(who, what) and randf() < 0.7:
 			return [fresh(NEWLY[what]), 0.5, 1.0]
