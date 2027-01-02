@@ -32,7 +32,27 @@ var grounded := true
 ## World point to look at; infinite means straight ahead.
 var gaze := Vector3.INF
 var talking := false
+## Below zero the corners of the mouth go down.
 var smile := 0.0
+## Anger below zero, surprise above; and how far the lids are down.
+var brow := 0.0
+var squint := 0.0
+## What the hands do when there is nothing to do: "hips", "belt", "back",
+## "front", "folded"; and how far the years have bent the back, 0..1.
+var bearing := ""
+var bend := 0.0
+var _ease_k := 0.0
+var _shift := 0.0
+var _shift_to := 0.0
+var _shift_wait := 2.0
+## A nod, running from 1 down to 0.
+var _nodding := 0.0
+var _smile := 0.0
+var _brow := 0.0
+var _squint := 0.0
+var _mouth := 0.0
+var _word := 0.0
+var _vowel := 0.0
 
 ## Archery, on top of any clip: 0..1 how far the bow is raised, how far the
 ## string is drawn, and the world direction of the shot.
@@ -360,10 +380,30 @@ func _face() -> void:
 	_blink = -0.08 if asleep else _blink - _dt
 	if _blink < -0.16:
 		_blink = 0.12 if randf() < 0.15 else randf_range(2.2, 6.0)
+	var ease := 1.0 - exp(-6.0 * _dt)
+	_smile = lerpf(_smile, smile, ease)
+	_brow = lerpf(_brow, brow, ease)
+	_squint = lerpf(_squint, squint, ease)
+	# Syllables of uneven length and width, and a breath between the phrases.
+	_word -= _dt
+	if _word <= 0.0:
+		_word = randf_range(0.08, 0.19)
+		_vowel = randf_range(0.25, 1.0) if randf() > 0.16 else 0.0
+		if fmod(_time, 3.1) < 0.35:
+			_vowel = 0.0
+	_mouth = lerpf(_mouth, _vowel if talking else 0.0, 1.0 - exp(-20.0 * _dt))
 	var m: ShaderMaterial = _skin.get_surface_override_material(0)
-	m.set_shader_parameter("blink", sin(clampf(-_blink / 0.16, 0.0, 1.0) * PI))
-	m.set_shader_parameter("talk", clampf(sin(_time * 13.0) * 0.5 + sin(_time * 21.0 + 1.0) * 0.45 + 0.25, 0.0, 1.0) if talking else 0.0)
-	m.set_shader_parameter("smile", smile)
+	var close := _off < (7.0 if Mats.plain else 11.0)
+	m.set_shader_parameter("lively", 1.0 if close else 0.0)
+	if not close:
+		return
+	m.set_shader_parameter("blink", maxf(sin(clampf(-_blink / 0.16, 0.0, 1.0) * PI), _squint * 0.45))
+	m.set_shader_parameter("talk", _mouth)
+	m.set_shader_parameter("smile", _smile)
+	# Whoever speaks moves the brows with it.
+	m.set_shader_parameter("brow", clampf(_brow + (sin(_time * 1.7) * 0.3 * _mouth if talking else 0.0), -1.0, 1.0))
+	var head: int = _bones["Head"]
+	m.set_shader_parameter("jaw", (_skeleton.get_bone_global_pose(head).basis * _skeleton.get_bone_global_rest(head).basis.inverse() * Vector3(0, -1, -0.25)).normalized())
 
 
 # --- on top of the clip ------------------------------------------------------
@@ -451,6 +491,7 @@ func _adjust() -> void:
 		for part: Array in [["spine_01", 0.3], ["spine_02", 0.35], ["spine_03", 0.35]]:
 			_turn_bone(_bones[part[0]], Quaternion(Vector3.UP, twist * part[1]))
 	_sink = 0.0
+	_settle_down()
 	if cut != "":
 		_wind()
 	elif stoop > 0.01:
@@ -491,10 +532,61 @@ func _adjust() -> void:
 		_ply()
 	if _burden or _heft > 0.0:
 		_bear()
+	if _ease_k > 0.01:
+		_rest_hands()
 	if perch > 0.01:
 		_bend_arm(_arms[0], _skeleton.get_bone_global_pose(_bones["spine_03"]).origin + Vector3(0.20, -0.09, 0.33), Vector3(0.9, -1.0, -0.3), smoothstep(0.0, 1.0, perch))
 	if hail > 0.01:
 		_bend_arm(_arms[1], _skeleton.get_bone_global_pose(_arms[1][0]).origin + Vector3(-0.10, 0.52, 0.12), Vector3(-1.0, 0.0, -0.4), smoothstep(0.0, 1.0, hail))
+
+
+# --- at ease ------------------------------------------------------------------
+
+func nod() -> void:
+	_nodding = 1.0
+
+
+## The weight goes from one leg to the other, and an old back never quite
+## straightens.
+func _settle_down() -> void:
+	var free := _current in ["Idle", "Idle_Talking"] and toil == "" and not riding and boat == null and vault < 0.0 and stoop < 0.05 and guard < 0.05 and aim < 0.05 and level < 0.05 and cut == "" and not asleep and not burdened()
+	_ease_k = move_toward(_ease_k, (1.0 if _current == "Idle" else 0.0) if free and bearing != "" else 0.0, _dt * 1.6)
+	_shift_wait -= _dt
+	if _shift_wait <= 0.0:
+		_shift_wait = randf_range(5.0, 12.0)
+		_shift_to = randf_range(0.5, 1.0) * (-1.0 if _shift_to > 0.0 else 1.0)
+	_shift = lerpf(_shift, _shift_to if free and bearing != "" else 0.0, 1.0 - exp(-1.8 * _dt))
+	if absf(_shift) > 0.02:
+		var i: int = _bones["pelvis"]
+		var g := _skeleton.get_bone_global_pose(i).origin + Vector3(_shift * 0.038, -absf(_shift) * 0.010, 0)
+		_skeleton.set_bone_pose_position(i, _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(i)).affine_inverse() * g)
+		_turn_bone(i, Quaternion(Vector3.BACK, _shift * 0.055))
+		_turn_bone(_bones["spine_02"], Quaternion(Vector3.BACK, -_shift * 0.085))
+	if bend > 0.01 and (free or _current in ["Walk", "Interact"]):
+		_turn_bone(_bones["spine_01"], Quaternion(Vector3.RIGHT, bend * 0.16))
+		_turn_bone(_bones["spine_03"], Quaternion(Vector3.RIGHT, bend * 0.24))
+		_turn_bone(_bones["neck_01"], Quaternion(Vector3.RIGHT, -bend * 0.26))
+
+
+## Where idle hands go, as offsets from hips or chest: [left, right, elbows].
+const EASE := {
+	"hips": ["pelvis", Vector3(0.195, 0.10, 0.045), Vector3(-0.195, 0.10, 0.045), Vector3(1.0, 0.0, -0.55)],
+	"belt": ["pelvis", Vector3(0.115, 0.07, 0.185), Vector3(-0.115, 0.07, 0.185), Vector3(1.0, -0.3, -0.5)],
+	"back": ["pelvis", Vector3(0.035, 0.03, -0.215), Vector3(-0.045, 0.07, -0.225), Vector3(1.0, -0.2, -0.5)],
+	"front": ["pelvis", Vector3(0.035, 0.05, 0.235), Vector3(-0.04, 0.08, 0.245), Vector3(1.0, -0.5, -0.25)],
+	"folded": ["spine_03", Vector3(-0.085, -0.115, 0.265), Vector3(0.095, -0.165, 0.255), Vector3(0.8, -1.0, 0.25)],
+}
+
+
+func _rest_hands() -> void:
+	var e: Array = EASE.get(bearing, [])
+	if e.is_empty():
+		return
+	var k := smoothstep(0.0, 1.0, _ease_k)
+	var at := _skeleton.get_bone_global_pose(_bones[e[0]]).origin
+	_bend_arm(_arms[0], at + e[1], e[3], k)
+	if _spear == null:
+		_bend_arm(_arms[1], at + e[2], (e[3] as Vector3) * Vector3(-1, 1, 1), k)
 
 
 # --- work --------------------------------------------------------------------
@@ -798,7 +890,10 @@ func _look_around() -> void:
 			var i: int = _bones["Head"]
 			var f := _skeleton.get_bone_global_pose(i).basis * _skeleton.get_bone_global_rest(i).basis.inverse() * Vector3(0, 0, 1)
 			want -= Vector2(atan2(f.x, f.z), -atan2(f.y, Vector2(f.x, f.z).length())) * 0.85
-	_look = _look.lerp(want, 1.0 - exp(-5.0 * _dt))
+	if _nodding > 0.0:
+		_nodding = maxf(_nodding - _dt * 1.6, 0.0)
+		want.y += 0.42 * sin(_nodding * PI) * (0.65 + 0.35 * cos(_nodding * TAU * 2.0))
+	_look = _look.lerp(want, 1.0 - exp(-(11.0 if _nodding > 0.0 else 5.0) * _dt))
 	if _look.length() < 0.01:
 		return
 	_turn_bone(_bones["neck_01"], Quaternion(Vector3.UP, _look.x * 0.45) * Quaternion(Vector3.RIGHT, _look.y * 0.4))

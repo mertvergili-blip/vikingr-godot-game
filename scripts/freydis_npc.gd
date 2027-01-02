@@ -18,6 +18,8 @@ func panel_text() -> String:
 
 
 func services() -> Array:
+	if Crime.shunned("Freydis"):
+		return Folk.rows(self)
 	var rows: Array = Folk.rows(self)
 	if Perks.allied:
 		return rows

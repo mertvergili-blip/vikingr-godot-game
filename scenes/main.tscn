@@ -1,4 +1,4 @@
-[gd_scene load_steps=40 format=3]
+[gd_scene load_steps=41 format=3]
 
 [ext_resource type="Script" path="res://scripts/trades.gd" id="trades"]
 [ext_resource type="Script" path="res://scripts/rites.gd" id="rites_gd"]
@@ -42,6 +42,8 @@
 [ext_resource type="Script" path="res://scripts/weather.gd" id="weather"]
 [ext_resource type="Script" path="res://scripts/tracks.gd" id="tracks"]
 [ext_resource type="Script" path="res://scripts/hunt.gd" id="hunt"]
+
+[ext_resource type="Script" path="res://scripts/street.gd" id="street_gd"]
 
 [sub_resource type="Environment" id="Env"]
 background_mode = 1
@@ -259,3 +261,6 @@ script = ExtResource("funeral_gd")
 
 [node name="FirstBlood" type="Node3D" parent="."]
 script = ExtResource("first_blood_gd")
+
+[node name="Street" type="Node3D" parent="."]
+script = ExtResource("street_gd")

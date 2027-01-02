@@ -83,6 +83,13 @@ const DEEDS := {
 	"allied": {"own": "Denizin öte yakasını dost yaptın", "heard": "", "who": {"Halvard": 5, "Freydis": 4, "Torstein": 3, "Bjorn": 2, "Audur": 2, "Sigrid": 2, "Steinar": -3}, "spread": 0},
 	"guest_shamed": {"own": "Misafiri soframızdan küstürdün", "heard": "", "who": {"Halvard": -4, "Sigrid": -3, "Torstein": -2, "Steinar": 2}, "spread": 0},
 	"taught": {"own": "Bana balta tutmayı gösterdin", "heard": "{o} ile talim yapmışsın", "who": {}, "self": 3, "spread": 1},
+	"peace": {"own": "Küslüğümü sen bitirdin", "heard": "İki küsü barıştırmışsın", "who": {"Halvard": 2}, "self": 5, "spread": 2},
+	"stole": {"own": "Elini malıma uzattığını gördüm", "heard": "{o} adlı komşunu soymuşsun", "who": {}, "self": -9, "spread": -4},
+	"stole_store": {"own": "Ambardan gizlice aldığını gördüm", "heard": "Köyün ambarından gizlice almışsın", "who": {"Halvard": -5, "Sigrid": -5}, "spread": -4},
+	"suspect": {"own": "Evimden mal eksildi. Aklıma sen geliyorsun", "heard": "", "who": {}, "self": -3, "spread": 0},
+	"struck": {"own": "Bana durduk yere vurdun", "heard": "{o} adlı komşuna el kaldırmışsın", "who": {"Halvard": -3}, "self": -10, "spread": -4},
+	"atoned": {"own": "Suçunun bedelini ödedin", "heard": "", "who": {"Halvard": 4}, "self": 6, "spread": 0},
+	"defied": {"own": "Köyün yasasına sırt çevirdin", "heard": "Halvard'ın hükmünü tanımamışsın", "who": {"Halvard": -8, "Audur": -4, "Bjorn": -3, "Steinar": 2}, "spread": -3},
 	"met": {"own": "Halimi hatırımı sordun", "heard": "", "who": {}, "self": 1, "spread": 0},
 }
 const FLAGS := {"ring_returned": "ring", "stranger_saved": "stranger_saved", "stranger_sold": "stranger_sold", "monk_spared": "monk_spared",
@@ -106,6 +113,19 @@ const WISHES := {
 	"Dalla": [["wheat", 5, "Kümes yeni, yem az. Beş buğday getirirsen kışı çıkarırız.", "Hepsine senin adını koyacaktım, karıştı."],
 		["wool", 2, "Yuvalara sermek için iki tutam yün lazım.", "Yumuşacık oldu. Keşke benim yatağım da böyle olsa."]],
 }
+
+## How they stand with one another, without the hero. What is not listed is 1.
+const TIES := {"Dalla|Toke": 9, "Gunnar|Sigrid": 8, "Ragnhild|Ulf": 9, "Torstein|Tove": 9, "Gunnar|Leif": 8, "Leif|Sigrid": 8, "Leif|Ulf": 7, "Tove|Ulf": 6, "Leif|Tove": 5,
+	"Audur|Halvard": 5, "Bjorn|Halvard": 4, "Freydis|Torstein": 5, "Gunnar|Torstein": 3, "Ragnhild|Sigrid": 3, "Bjorn|Steinar": -4, "Gunnar|Steinar": -3, "Freydis|Steinar": -2, "Freydis|Kenneth": 3, "Bjorn|Toke": 2}
+## What they fall out over: what the one says, what the other says.
+const QUARRELS := [
+	["Baltamı ödünç aldı, ağzı kırık getirdi. Bir özür çok mu?", "O baltanın ağzı zaten kırıktı. Suçu bana atıyor."],
+	["Keçim bahçesine girmiş. Taşla kovalamış hayvanı!", "O keçi bir mevsimlik lahanamı yedi. Taş az bile."],
+	["Ona bir sır verdim. Ertesi gün bütün köy biliyordu.", "Sır olduğunu söylemedi ki. Söyleseydi susardım."],
+	["Üç balık borcu var, unutmuş gibi yapıyor.", "Borcumu ödedim. Sayı saymayı bilmiyor."],
+	["Ateş başında babama laf etti. Gülerek, hem de.", "Şakaydı. Babasını ben de severdim."],
+]
+const MADE_UP := ["%s ile %s barışmış. Dün gece aynı kupadan içmişler.", "%s ile %s yeniden konuşuyor. Kimse kimin başladığını bilmiyor."]
 
 const SPOUSE := {"Toke": "Dalla", "Dalla": "Toke", "Gunnar": "Sigrid", "Sigrid": "Gunnar", "Ulf": "Ragnhild", "Ragnhild": "Ulf"}
 ## Who falls ill first when the store runs dry.
@@ -131,6 +151,12 @@ var _gift_day: Dictionary = {}
 var _store_day := -1
 var _given := 0
 var _last_day := 0
+## "A|B" -> how warm they are, -10..10
+var ties: Dictionary = {}
+## "A|B" -> [which quarrel, since day, heard A, heard B]
+var feuds: Dictionary = {}
+## name -> {what they have already seen on the hero: day}
+var noticed: Dictionary = {}
 ## Things to be told once the hero can listen.
 var untold: Array = []
 
@@ -302,6 +328,116 @@ func _gossip() -> void:
 			_remember(ear, m[0], weight, teller, m[4])
 
 
+# --- Among themselves ----------------------------------------------------
+
+static func pair(a: String, b: String) -> String:
+	return a + "|" + b if a < b else b + "|" + a
+
+
+func tie(a: String, b: String) -> int:
+	return int(ties.get(pair(a, b), TIES.get(pair(a, b), 1)))
+
+
+func warm(a: String, b: String, by: int) -> void:
+	ties[pair(a, b)] = clampi(tie(a, b) + by, -10, 10)
+
+
+## Those this one does not speak to just now.
+func at_odds(who: String) -> Array:
+	var out: Array = []
+	for key: String in feuds:
+		var two := key.split("|")
+		if who in two:
+			var other := two[1] if two[0] == who else two[0]
+			if here(other) and here(who):
+				out.append(other)
+	return out
+
+
+## Life goes on between them: evenings at one fire, and words that cannot be
+## taken back.
+func _among_themselves(day: int) -> void:
+	for key: String in feuds.keys():
+		var two := key.split("|")
+		if day - int(feuds[key][1]) > 9 and randf() < 0.25:
+			feuds.erase(key)
+			warm(two[0], two[1], 4)
+			_tell(MADE_UP.pick_random() % [label(two[0]), label(two[1])])
+	var grown := everyone().filter(func(w: String) -> bool: return age(w) >= 16 and not is_ill(w))
+	if grown.size() < 4:
+		return
+	for i in 2:
+		var a: String = grown.pick_random()
+		var b: String = grown.pick_random()
+		if a == b or feuds.has(pair(a, b)):
+			continue
+		var t := tie(a, b)
+		# Like grows on like; only the few who never got on drift apart.
+		if randf() < 0.62 + t * 0.03:
+			warm(a, b, 1)
+		elif t < 7:
+			warm(a, b, -2)
+			if feuds.size() < 2 and tie(a, b) <= 1 and randf() < 0.55:
+				fall_out(a, b)
+
+
+func fall_out(a: String, b: String) -> void:
+	var key := pair(a, b)
+	feuds[key] = [randi() % QUARRELS.size(), GameClock.day, 0, 0]
+	warm(a, b, -4)
+	_tell("%s ile %s küsmüş. Aynı yoldan yürümüyorlar." % [label(key.get_slice("|", 0)), label(key.get_slice("|", 1))])
+
+
+func _make_peace_rows(npc: Node, out: Array) -> void:
+	var who := String(npc.name)
+	for other: String in at_odds(who):
+		var f: Array = feuds[pair(who, other)]
+		var mine := 2 if who < other else 3
+		var theirs := 5 - mine
+		if int(f[mine]) == 0:
+			out.append({"icon": "honor", "title": "%s ile küs" % label(other), "detail": "Barıştırmak istersen önce ikisini de dinle.",
+				"buttons": [["Dinle", true, _hear_out.bind(npc, other, mine)]]})
+		elif int(f[theirs]) == 0:
+			out.append({"icon": "honor", "title": "%s ile küs" % label(other), "detail": "Bu tarafı dinledin. Şimdi %s ile konuş." % label(other), "buttons": []})
+		else:
+			var trusted := bond(who) + bond(other) >= 6.0 or Hero.honor >= 5
+			out.append({"icon": "honor", "title": "%s ile küs" % label(other), "detail": "İkisini de dinledin. Sözün geçer." if trusted else "İkisini de dinledin. Sözün yetmez, 10 altın gönül alır.",
+				"buttons": [["Barıştır", trusted or Inventory.get_amount("gold") >= 10, _reconcile.bind(npc, other, trusted)]]})
+
+
+func _hear_out(npc: Node, other: String, mine: int) -> void:
+	var f: Array = feuds[pair(String(npc.name), other)]
+	f[mine] = 1
+	npc.say_next = "%s mi? %s" % [label(other), QUARRELS[int(f[0]) % QUARRELS.size()][mine - 2]]
+	changed.emit()
+
+
+func _reconcile(npc: Node, other: String, trusted: bool) -> void:
+	var who := String(npc.name)
+	if not feuds.has(pair(who, other)):
+		return
+	if not trusted:
+		Inventory.add("gold", -10)
+	feuds.erase(pair(who, other))
+	warm(who, other, 7)
+	npc.say_next = "Haklısın. Ömür, bir baltaya küsecek kadar uzun değil. Bu akşam kapısını çalarım."
+	Hero.honor += 1
+	Fame.add_player_fame(4)
+	Sound.play("quest", -8.0)
+	Hero.write("%s ile %s küstü. İkisini de dinledim, barıştırdım." % [label(who), label(other)])
+	deed("peace", who)
+	deed("peace", other)
+
+
+## First sight of something new about the hero; true only once.
+func first_sight(who: String, what: String) -> bool:
+	var seen: Dictionary = noticed.get_or_add(who, {})
+	if seen.has(what):
+		return false
+	seen[what] = GameClock.day
+	return true
+
+
 # --- Gifts, wishes and care ---------------------------------------------
 
 ## Good things to offer this villager, as service rows.
@@ -311,6 +447,9 @@ func rows(npc: Node) -> Array:
 		return []
 	var names: Dictionary = Interactable.hud(npc).NAMES
 	var out: Array = []
+	if Crime.shunned(who):
+		return [{"icon": "honor", "title": "Seninle alışveriş yok", "detail": "Halvard'a git, suçunun bedelini öde.", "buttons": []}]
+	_make_peace_rows(npc, out)
 	if is_ill(who):
 		out.append({"icon": "milk", "title": "Hastaya sıcak süt ver", "detail": "2 süt. Sabaha ayağa kalkar.",
 			"buttons": [["Ver", Inventory.get_amount("milk") >= 2, _heal.bind(who)]]})
@@ -462,6 +601,8 @@ func _tell(text: String, saga := false) -> void:
 
 func _day_passed(day: int) -> void:
 	_gossip()
+	_among_themselves(day)
+	Crime.night()
 	for who: String in promises.keys():
 		if day > promises[who][2]:
 			promises.erase(who)
@@ -538,7 +679,8 @@ func _bury(who: String, cause: String) -> void:
 
 func to_data() -> Dictionary:
 	return {"food": food, "wood": wood, "memory": memory, "ill": ill, "dead": dead, "promises": promises, "wish": _wish,
-		"gift_day": _gift_day, "store_day": _store_day, "given": _given, "last": _last_day}
+		"gift_day": _gift_day, "store_day": _store_day, "given": _given, "last": _last_day,
+		"ties": ties, "feuds": feuds, "noticed": noticed}
 
 
 func from_data(d: Dictionary) -> void:
@@ -563,6 +705,13 @@ func from_data(d: Dictionary) -> void:
 	_store_day = int(d.get("store_day", -1))
 	_given = int(d.get("given", 0))
 	_last_day = int(d.get("last", GameClock.day))
+	ties = _ints(d.get("ties", {}))
+	feuds = {}
+	for key: String in d.get("feuds", {}):
+		feuds[key] = d["feuds"][key].map(func(v: Variant) -> int: return int(v))
+	noticed = {}
+	for who: String in d.get("noticed", {}):
+		noticed[who] = _ints(d["noticed"][who])
 	untold.clear()
 
 

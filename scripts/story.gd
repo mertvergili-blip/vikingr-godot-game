@@ -15,6 +15,8 @@ func pending(who: String) -> String:
 		return Kingdom.pending(who)
 	match who:
 		"Halvard":
+			if not Crime.open_cases().is_empty():
+				return "crime:charge"
 			if h.raids > 0 and not h.has("feast_done"):
 				return "halvard_feast"
 			if not h.has("met_halvard") and QuestManager.current_index == 0:
@@ -84,6 +86,8 @@ func duel_open() -> bool:
 func rumors() -> Array[String]:
 	var out: Array[String] = []
 	var h := Hero
+	if not Crime.open_cases().is_empty():
+		out.append("Yasanın dışındasın. Halvard'a bedelini öde" if Crime.outlawed() else "Seni gördüler. Halvard'a git")
 	if h.has("stranger_seen") and not h.has("stranger_done"):
 		out.append("Kıyıda yarı ölü biri yatıyor")
 	if h.has("dream_started") and not h.has("dream_lit"):
@@ -269,6 +273,7 @@ func apply(e: Dictionary) -> void:
 			"duel": get_tree().call_group.call_deferred("duel", "begin")
 			"speech", "answer", "ruling", "host", "steinar_fate", "king_fate": Hero.flags[key] = v
 			"summon": Hero.flags["summon_" + v] = GameClock.day
+			"crime": Crime.settle(v)
 			"plot": Uprising.settle(v)
 			"king": Kingdom.settle(v)
 			"council": get_tree().call_group.call_deferred("council", "convene")
@@ -316,4 +321,4 @@ func bark(who: String) -> String:
 	elif Hero.honor <= -2:
 		kinds.append("shame")
 	var lines: Array = b[kinds.pick_random()]
-	return fill(lines.pick_random())
+	return fill(Street.fresh(lines))

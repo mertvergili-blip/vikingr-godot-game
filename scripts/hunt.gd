@@ -32,12 +32,14 @@ var _trail: InteractPoint
 ## Points along the fresh trail, and the one the hunter is heading for.
 var _pack: Array = []
 var _hares: Array = []
+var _foxes: Array = []
 var _was_night := false
 var _carrying := false
 var _way := PackedVector2Array()
 var _ahead := Marker3D.new()
 var _springs: Array[Vector2] = []
 var _wild_in := 70.0
+var _raven_in := 3.0
 ## Wolves come for the sheep tonight, in so many seconds.
 var _raid_in := -1.0
 var _raid: Array = []
@@ -206,6 +208,17 @@ func _watch_wild(delta: float) -> void:
 	for w: Variant in _pack:
 		if is_instance_valid(w) and w.passing and w._hungry > 30.0 and w.act == Predator.Act.ROAM and w.global_position.distance_to(hero.global_position) > 55.0:
 			w.queue_free()
+	_raven_in -= delta
+	if _raven_in <= 0.0:
+		_raven_in = 3.0
+		for c: Node3D in get_tree().get_nodes_in_group("carcass"):
+			c.set_meta("lain", int(c.get_meta("lain", 0)) + 1)
+			if int(c.get_meta("lain")) == 4:
+				for i in 4:
+					var r := Raven.new()
+					r.feast = c
+					r.rank = i
+					add_child(r)
 	_wild_in -= delta
 	if _wild_in > 0.0:
 		return
@@ -383,11 +396,37 @@ func _new_day() -> void:
 		h.add_to_group("game")
 		h.fell.connect(_down)
 		_hares.append(h)
+	_foxes = _foxes.filter(func(f: Variant) -> bool: return is_instance_valid(f) and f.state != Deer.State.DOWN)
+	while _foxes.size() < 2:
+		var f := Fox.new()
+		add_child(f)
+		f.setup(self, _terrain, _wild(randf() * TAU, hero.global_position, 38.0, 66.0), false)
+		f.add_to_group("game")
+		f.fell.connect(_down)
+		_foxes.append(f)
+	# When the salmon run, a bear may come down to fish; it means no harm yet.
+	var bears := get_tree().get_nodes_in_group("bear")
+	if GameClock.season() in [1, 2] and not _springs.is_empty() and bears.is_empty() and GameClock.day > 2 and randf() < 0.35:
+		bear_to_fish(randi() % _springs.size())
+	if GameClock.is_winter():
+		# Asleep under the snow until spring.
+		for b: Predator in bears:
+			if b.act == Predator.Act.ROAM and not b.stand_and_fight and b.global_position.distance_to(hero.global_position) > 60.0:
+				b.queue_free()
 	# Once in a long while something much bigger leaves its mark.
-	if Hero.has("first_hunt") and randf() < 0.05 and get_tree().get_nodes_in_group("bear").is_empty():
+	if Hero.has("first_hunt") and not GameClock.is_winter() and randf() < 0.05 and get_tree().get_nodes_in_group("bear").is_empty():
 		release("bear", _wild(randf() * TAU, hero.global_position, 78.0, 108.0)).add_to_group("bear")
 		Folk.untold.append("Gunnar ormanda kocaman pençe izleri görmüş. Ayı inmiş.")
 	_lay_trail()
+
+
+func bear_to_fish(i: int) -> Predator:
+	var at: Vector2 = _springs[i]
+	var b := release("bear", at + at.normalized() * 9.0)
+	b.add_to_group("bear")
+	b.fishing = at
+	Folk.untold.append("Gunnar söyledi: ormandaki kaynakta bir ayı balık tutuyormuş. Uzaktan izleyen zarar görmezmiş.")
+	return b
 
 
 func _birth(at: Vector2, male: bool, dam: Deer = null) -> Deer:
@@ -429,16 +468,17 @@ func _alarm(from: Vector3, who: Deer) -> void:
 func _down(d: Deer) -> void:
 	d.remove_from_group("game")
 	var wolf: bool = d is Predator and d.kind == "wolf"
+	var fox := d is Fox
 	var bear: bool = d is Predator and d.kind == "bear"
 	if wolf and Hero.has("wolf_hunt") and not Hero.has("wolves_gone"):
 		_count_wolf()
 	var young: bool = not d is Predator and d.young
 	if wolf and d.raider:
 		_guarded()
-	var what := "hare" if d is Hare else String(d.kind) if d is Predator else "fawn" if young else "deer" if d.stag else "doe"
-	var p := Carcass.lay(d, what, "Kurdu yüz" if wolf else ("Ayıyı yüz" if bear else ("Tavşanı yüz" if d is Hare else "Geyiği yüz")))
+	var what := "wolf" if fox else "hare" if d is Hare else String(d.kind) if d is Predator else "fawn" if young else "deer" if d.stag else "doe"
+	var p := Carcass.lay(d, what, "Tilkiyi yüz" if fox else "Kurdu yüz" if wolf else ("Ayıyı yüz" if bear else ("Tavşanı yüz" if d is Hare else "Geyiği yüz")))
 	p.reward = func() -> void:
-		if not wolf:
+		if not wolf and not fox:
 			var whole := 10 if bear else (1 if d is Hare else (2 if young else 6 if d.stag else 4))
 			# Wolves leave the worse half.
 			p.gain("meat", maxi(whole / 2, 1) if d.taken else whole)
@@ -447,7 +487,7 @@ func _down(d: Deer) -> void:
 		Hero.arrows = mini(Hero.arrows + d.arrows_in, Hero.MAX_ARROWS)
 		if bear:
 			_bear_skinned()
-		if not Hero.has("first_hunt") and not d is Hare and not wolf and not d.taken:
+		if not Hero.has("first_hunt") and not d is Hare and not fox and not wolf and not d.taken:
 			Hero.flags["first_hunt"] = true
 			Hero.write("İlk geyiğimi vurdum. Ormana eti için teşekkür ettim.")
 			Fame.add_player_fame(5)

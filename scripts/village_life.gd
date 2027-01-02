@@ -129,9 +129,22 @@ func services() -> Array:
 			out.append({"icon": res, "title": "%s  ×%d" % [Interactable.hud(self).NAMES[res], have],
 				"detail": "Tanesi %d öğün" % Folk.FOOD_VALUE[res] if res != "wood" else "Günde %d odun yanar" % Folk.WOOD_A_DAY,
 				"buttons": [["5 koy", have >= 5, Folk.store.bind(res, 5)], ["Hepsi", true, Folk.store.bind(res, have)]]})
+	if Folk.food >= 6 and int(Hero.flags.get("robbed_store", -9)) != GameClock.day:
+		out.append({"icon": "wheat", "title": "Gizlice al", "detail": "3 buğday. Köyün payından eksilir, gören olursa suçtur.",
+			"buttons": [["Al", true, _pilfer]]})
 	if out.is_empty():
 		out.append({"icon": "wheat", "title": "Koyacak bir şeyin yok", "detail": "Buğday, balık, et, süt ve odun işe yarar", "buttons": []})
 	return out
+
+
+func _pilfer() -> void:
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	Hero.flags["robbed_store"] = GameClock.day
+	Folk.lose_food(6)
+	Inventory.add("wheat", 3)
+	Sound.play("gain", -12.0)
+	if not Crime.commit(hero, "stole_store", "", 4):
+		Interactable.hud(self).toast("Kimse görmedi.")
 
 
 func panel_closed() -> void:

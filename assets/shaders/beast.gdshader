@@ -19,6 +19,8 @@ uniform vec2 open = vec2(0.0);
 uniform vec3 meat = vec3(0.185, 0.026, 0.010);
 // A shorn sheep: fleece cut away from the belly up.
 uniform float shorn = 0.0;
+// A fox: red above, white below, dark stockings and a white tip to the tail.
+uniform float russet = 0.0;
 varying vec3 at;
 
 void vertex() {
@@ -34,6 +36,13 @@ void fragment() {
 	vec3 c = texture(look, UV).rgb * tint;
 	float l = dot(c, vec3(0.3, 0.6, 0.1));
 	c = mix(c, vec3(0.44, 0.43, 0.41) + 0.8 * l, frost * smoothstep(0.025, 0.11, l));
+	if (russet > 0.0) {
+		vec3 red = vec3(0.37, 0.145, 0.052) * (0.35 + 2.3 * l);
+		float low = smoothstep(0.58, 0.40, at.y + (at.z + 0.3) * 0.12);
+		red = mix(red, vec3(0.40, 0.36, 0.31) * (0.35 + 1.5 * l), max(low * 0.85, smoothstep(0.80, 0.92, at.z)));
+		red = mix(red, vec3(0.035, 0.028, 0.026) + 0.25 * l, smoothstep(0.38, 0.24, at.y) * step(at.z, 0.45));
+		c = mix(c, red, russet * smoothstep(0.012, 0.05, l));
+	}
 	// Seen from within, the head is a mouth.
 	float maw = FRONT_FACING ? 0.0 : COLOR.r;
 	c = mix(c, vec3(0.16, 0.022, 0.018), maw);
@@ -71,5 +80,5 @@ void fragment() {
 	ALBEDO = gore_tone(c, gore);
 	ROUGHNESS = mix(rough, 0.35, gore);
 	SPECULAR = 0.25;
-	EMISSION = vec3(0.95, 0.68, 0.16) * glow * smoothstep(0.35, 0.6, c.r) * smoothstep(0.10, 0.04, c.b);
+	EMISSION = vec3(0.95, 0.68, 0.16) * glow * (1.0 - russet) * smoothstep(0.35, 0.6, c.r) * smoothstep(0.10, 0.04, c.b);
 }

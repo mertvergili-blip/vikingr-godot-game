@@ -12,6 +12,10 @@ extends Interactable
 @export var outfit: Dictionary = {}
 @export var build := Vector3.ONE
 
+## How each of them stands when there is nothing to do.
+const BEARING := {"Halvard": "back", "Bjorn": "folded", "Audur": "front", "Freydis": "hips", "Steinar": "belt", "Torstein": "back", "Ragnhild": "front",
+	"Gunnar": "belt", "Sigrid": "hips", "Kenneth": "front", "Toke": "folded", "Dalla": "front", "Ulf": "hips"}
+
 var _terrain: Node
 var _target := Vector2.ZERO
 var _rest := 0.0
@@ -82,6 +86,8 @@ func _dress() -> void:
 		"Bjorn", "Steinar", "Halvard": _rig.wear_sword()
 	if not look.get("child", false):
 		_rig.wear_seax()
+	_rig.bearing = BEARING.get(String(name), "")
+	_rig.bend = clampf((float(look.get("years", 30)) - 50.0) / 16.0, 0.0, 1.0) * (0.55 if str(name) == "Halvard" else 1.0)
 	set_meta("tall", 1.62 * tall)
 	# A child is slight as well as short.
 	var slim := lerpf(0.84, 1.0, clampf((tall - 0.72) / 0.28, 0.0, 1.0))
@@ -110,7 +116,7 @@ func _process(delta: float) -> void:
 	_show()
 	if _night != Night.OUT and (watching.is_finite() or not _indoors()):
 		_up_and_out()
-	_notice_hero()
+	_notice_hero(delta)
 	if watching.is_finite():
 		_turn(watching - Vector2(position.x, position.z), delta)
 		_rig.play("Idle")
@@ -133,6 +139,8 @@ func _process(delta: float) -> void:
 		return
 	if _station != Vector3.ZERO:
 		_practise(delta)
+		return
+	if _shy(delta) or _company(delta):
 		return
 	if seat != Vector3.ZERO and evening():
 		_go_sit(delta)
@@ -397,14 +405,182 @@ func _stride(to: Vector2, step: float) -> Vector2:
 
 
 ## Eyes follow the hero nearby; friends smile.
-func _notice_hero() -> void:
+func _notice_hero(delta: float) -> void:
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
 	var near: bool = hero != null and hero.global_position.distance_to(global_position) < 4.5
 	if _rig.asleep:
 		near = false
+	_air_left = maxf(_air_left - delta, 0.0)
+	_fright = maxf(_fright - delta, 0.0)
+	_wave = maxf(_wave - delta, 0.0)
+	if _wave > 0.0 and not cheering:
+		_rig.hail = minf(_wave * 3.0, 0.62)
 	_rig.gaze = hero.global_position + Vector3.UP * 1.62 if near else Vector3.INF
-	_rig.talking = _talking
+	_rig.talking = _talking or (_speaking and _air_left > 0.0)
 	_rig.smile = clampf(Folk.bond(String(name)) / 40.0, -0.4, 0.8) if near and Folk.PEOPLE.has(String(name)) else 0.0
+	_rig.brow = 0.0
+	if _air_left > 0.0:
+		_rig.smile = _air.x
+		_rig.brow = _air.y
+	if arrived and is_instance_valid(mate):
+		_rig.gaze = mate.global_position + Vector3.UP * float(mate.get_meta("tall", 1.62))
+	if _fright > 0.0 and hero:
+		_rig.gaze = hero.global_position + Vector3.UP * 1.3
+		_rig.brow = -0.9 if stout() else 1.0
+		_rig.smile = -0.7
+
+
+# --- company and manners --------------------------------------------------
+
+## The one they are with, and whether they stand together.
+var mate: Node3D
+var arrived := false
+## The day they last greeted the hero, and what they have seen on them.
+var greeted := -1
+var saw: Dictionary = {}
+var _gap := 1.2
+var _hosting := false
+var _speaking := false
+var _air := Vector2.ZERO
+var _air_left := 0.0
+var _fright := 0.0
+var _wave := 0.0
+
+
+func awake() -> bool:
+	return not _rig.asleep and _rig.visible and not Folk.is_ill(String(name))
+
+
+## Those who do not step back from drawn steel.
+func stout() -> bool:
+	return String(name) in ["Bjorn", "Steinar", "Halvard", "Gunnar", "Freydis"]
+
+
+func at_leisure() -> bool:
+	return awake() and _night == Night.OUT and not _talking and mate == null and _station == Vector3.ZERO and not watching.is_finite() and _fright <= 0.0 and _sat <= 0.0 and not (seat != Vector3.ZERO and evening()) and not _abed_by_now() and is_processing()
+
+
+func visit(who: Node3D, gap: float) -> void:
+	_down_tools()
+	mate = who
+	_gap = gap
+	arrived = false
+	_hosting = false
+
+
+func still_with(who: Node3D) -> bool:
+	return mate == who and awake() and not _talking and _fright <= 0.0
+
+
+func can_host(who: Node3D) -> bool:
+	return (mate == null or mate == who) and awake() and not _talking and _night == Night.OUT and _station == Vector3.ZERO and not watching.is_finite() and _fright <= 0.0
+
+
+## Lays the work aside for whoever has come.
+func host(who: Node3D) -> void:
+	if mate == who:
+		return
+	_down_tools()
+	mate = who
+	arrived = true
+	_hosting = true
+
+
+func leave() -> void:
+	mate = null
+	arrived = false
+	_hosting = false
+	_speaking = false
+	_rest = minf(_rest, 1.0)
+
+
+func nod() -> void:
+	_rig.nod()
+
+
+## A hand up for friends, a nod for the rest.
+func salute(dear: bool) -> void:
+	if dear and not _busy and not _seated and _rig.toil == "":
+		_wave = 1.3
+	else:
+		_rig.nod()
+
+
+## The face that goes with what is being said.
+func air(speaks: bool, smile: float, brow: float, time := 3.5) -> void:
+	_speaking = speaks
+	_air = Vector2(smile, brow)
+	_air_left = time
+
+
+func _company(delta: float) -> bool:
+	if not is_instance_valid(mate):
+		return false
+	var to := Vector2(mate.position.x - position.x, mate.position.z - position.z)
+	if not _hosting and not arrived:
+		if to.length() > _gap:
+			_turn(_stride(Vector2(mate.position.x, mate.position.z), walk_speed * 1.1 * delta), delta)
+			_rig.travel("Walk", walk_speed * 1.1)
+			return true
+		arrived = true
+	_turn(to, delta)
+	_rig.play("Idle_Talking" if _speaking and _air_left > 0.0 else "Idle")
+	return true
+
+
+## Saw something that should not have happened.
+func shocked(_hero: Node3D) -> void:
+	_fright = 4.5
+
+
+## The hero's blade came down on a neighbour. Nobody dies of it here, but
+## nobody forgets it either.
+func struck_by(hero: Node3D) -> void:
+	var along := (global_position - hero.global_position) * Vector3(1, 0, 1)
+	_rig.jolt(along.normalized(), 1.3)
+	Sound.say(String(name), "alarm", global_position + Vector3.UP * 1.6, 0.0)
+	var again := _fright > 2.0
+	_fright = 7.0
+	if not again:
+		Crime.commit(hero, "struck", String(name), 12, self)
+
+
+## Children run from blood and bare steel; grown people who are not fighters
+## take a few steps back. True while it has the say.
+func _shy(delta: float) -> bool:
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	if hero == null or _night != Night.OUT:
+		return false
+	var away := Vector2(position.x - hero.global_position.x, position.z - hero.global_position.z)
+	var child := tall_as() < 0.9
+	var steel: bool = hero.armed and not Sound.battle and not hero.drill
+	if child and away.length() < 6.0 and (steel or hero.bloody()):
+		_fright = maxf(_fright, 2.2)
+	elif steel and away.length() < 2.6 and not stout():
+		_fright = maxf(_fright, 0.8)
+	if _fright <= 0.0:
+		return false
+	if _busy:
+		_down_tools()
+	var keep := 11.0 if child else 4.2
+	if away.length() > keep or (stout() and away.length() > 1.5):
+		_turn(-away, delta)
+		_rig.play("Idle")
+		return true
+	var d := away.normalized() if away.length() > 0.1 else Vector2(0, 1)
+	var pace := 3.2 if child else 1.1
+	var here := Vector2(position.x, position.z)
+	for off: float in [0.0, 0.7, -0.7, 1.4, -1.4]:
+		var way := d.rotated(off)
+		if Paths.current == null or not Paths.current.ready_to_use or Paths.current.is_free(here + way * 0.7):
+			position.x += way.x * pace * delta
+			position.z += way.y * pace * delta
+			_turn(way if child else -away, delta)
+			_rig.travel("Jog_Fwd" if child else "Walk", pace)
+			return true
+	_turn(-away, delta)
+	_rig.play("Idle")
+	return true
 
 
 # --- home for the night ---------------------------------------------------
@@ -646,7 +822,9 @@ func _maybe_bark(delta: float) -> void:
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
 	if hero.enabled and hero.global_position.distance_to(global_position) < (7.0 if hero.seated else 4.5) and Story.may_speak():
 		_bark_wait = randf_range(9.0, 16.0) if hero.seated else randf_range(28.0, 50.0)
-		hud(self).bark(self, Story.bark(String(name)))
+		var said: Array = Street.word(self, hero)
+		air(true, said[1], said[2], 1.2 + String(said[0]).length() * 0.05)
+		hud(self).bark(self, said[0])
 
 
 func _turn(d: Vector2, delta: float) -> void:
@@ -655,7 +833,7 @@ func _turn(d: Vector2, delta: float) -> void:
 
 ## Rows for the service window; villagers without any just talk.
 func services() -> Array:
-	return Folk.rows(self) + Steading.offers(self)
+	return Folk.rows(self) + ([] if Crime.shunned(String(name)) else Steading.offers(self))
 
 
 func panel_text() -> String:
@@ -670,6 +848,8 @@ func _spoken() -> String:
 	var who := String(name)
 	if say_next != "":
 		return say_next
+	if Crime.shunned(who):
+		return "Yasanın dışındasın. Halvard'la işini bitir, sonra konuşuruz."
 	if Folk.is_ill(who):
 		return "Başım ateş gibi, ellerim buz. Yaklaşma... ya da yaklaş. Yalnız kalmak daha kötü."
 	if _opening == "":
@@ -678,7 +858,7 @@ func _spoken() -> String:
 		if mind != "" and randf() < 0.6:
 			_opening = mind
 		else:
-			_opening = dialogue_lines[_line % dialogue_lines.size()]
+			_opening = Story.fill(Street.fresh(dialogue_lines + Tales.BARKS.get(who, {}).get("day", []) + Street.HELLO[Street.hour()]))
 		if not w.is_empty():
 			_opening += "\n" + w[2]
 	return _opening
@@ -716,7 +896,7 @@ func _next_line() -> String:
 	var mind := Folk.remark(String(name))
 	if mind != "" and _line % 2 == 0:
 		return mind
-	return dialogue_lines[(_line - 1) % dialogue_lines.size()]
+	return Story.fill(Street.fresh(dialogue_lines + Tales.BARKS.get(String(name), {}).get("day", [])))
 
 
 func _end_talk() -> void:

@@ -48,6 +48,14 @@ var _jaw := Node3D.new()
 var _tail := Node3D.new()
 var _mark := Label3D.new()
 var _shove := Vector2.ZERO
+var _coat: Beast
+## Where a bear stands in the water for fish, and how many it still wants.
+var fishing := Vector2.INF
+var _wants := 5
+var _cast := 0.0
+var _dip := 0.0
+var _chew := 0.0
+var _fish: Node3D
 
 
 func setup_as(what: String, hunt: Node3D, terrain: Node, at: Vector2, big := false) -> void:
@@ -67,6 +75,7 @@ func setup_as(what: String, hunt: Node3D, terrain: Node, at: Vector2, big := fal
 
 func _stature(male: bool) -> float:
 	hoofed = false
+	stride = "bear" if kind == "bear" else "trot"
 	if kind == "bear":
 		title = "Ayı"
 		health = 340.0
@@ -157,6 +166,7 @@ func _build() -> void:
 func _skin(tint: Color) -> void:
 	var beast := Beast.new()
 	beast.wear(self, kind, tint, _jaw, _tail if kind != "bear" else null)
+	_coat = beast
 	_head.add_child(_jaw)
 	var m: Array = Beast.facts(kind)["mouth"]
 	var at := Vector3(0, m[1], m[2])
@@ -305,6 +315,8 @@ func _roam(hero: Node3D, far: float, delta: float) -> float:
 	if _notice >= 0.9 and not Indoors.holds(hero.global_position):
 		turn_on_hero()
 		return 0.0
+	if fishing != Vector2.INF and state != State.ALERT:
+		return _fish_for(here, delta)
 	_hungry -= delta
 	if hunts and _hungry <= 0.0:
 		_hungry = 8.0
@@ -324,6 +336,51 @@ func _roam(hero: Node3D, far: float, delta: float) -> float:
 		if _notice <= 0.0:
 			state = State.GRAZE
 	return 0.0
+
+
+## Stands over the pool, still as a stump, until something moves in it.
+func _fish_for(here: Vector2, delta: float) -> float:
+	var to := fishing - here
+	_heading = atan2(-to.x, -to.y)
+	if to.length() > 2.7:
+		state = State.WALK
+		return amble
+	state = State.GRAZE
+	_wait = 3.0
+	var was := _cast
+	_cast += delta
+	if _chew > 0.0:
+		_chew -= delta
+		_cast = 0.0
+		if _chew <= 0.0:
+			_fish.hide()
+			_wants -= 1
+			if _wants <= 0:
+				home = here + Vector2.from_angle(randf() * TAU) * 14.0
+				fishing = Vector2.INF
+	elif was < 5.0 and _cast >= 5.0:
+		_dip = 1.0
+		Sound.play_at("splash", _ground_at(fishing), 0.0)
+	elif _cast > 5.7:
+		_cast = randf_range(-3.0, 1.5)
+		if randf() < 0.5:
+			if _fish == null:
+				_fish = Toil.fish()
+				var m: Array = Beast.facts(kind)["mouth"]
+				var held := Node3D.new()
+				held.add_child(_fish)
+				_coat.tie("jaw", held)
+				_fish.position = Vector3(0, m[1] - 0.01, m[2] + 0.03)
+				_fish.rotation = Vector3(0, PI * 0.5, 0)
+				_fish.scale = Vector3.ONE * 1.5
+			_fish.show()
+			_chew = 6.0
+			Sound.play_at("thrash", global_position, -4.0)
+	return 0.0
+
+
+func _ground_at(p: Vector2) -> Vector3:
+	return Vector3(p.x, _terrain.get_height(p.x, p.y), p.y)
 
 
 ## The pack settles on one animal: the nearest, but a fawn or a lame one first.
@@ -698,6 +755,20 @@ func _move_limbs(delta: float) -> void:
 		# Nose to the ground, not grazing.
 		_neck.rotation.x = lerpf(_neck.rotation.x, -1.0 if not bear else -0.55, ease)
 		_head.rotation.x = lerpf(_head.rotation.x, 0.3, ease)
+	if _fish and act != Act.ROAM:
+		_fish.hide()
+		fishing = Vector2.INF
+	if fishing != Vector2.INF and act == Act.ROAM and state == State.GRAZE and _speed < 0.3:
+		_dip = move_toward(_dip, 0.0, delta * 1.1)
+		var down := sin(clampf(_dip, 0.0, 1.0) * PI)
+		var chew := clampf(_chew, 0.0, 1.0)
+		_neck.rotation.x = lerpf(_neck.rotation.x, lerpf(-0.62 - down * 0.75, -0.30, chew), 1.0 - exp(-14.0 * delta))
+		_head.rotation.x = lerpf(_head.rotation.x, lerpf(-0.10 + down * 0.3, 0.15 + sin(_t * 7.0) * 0.06, chew), 1.0 - exp(-14.0 * delta))
+		_jaw.rotation.x = -maxf(down * 0.65, chew * (0.20 + 0.10 * sin(_t * 9.0)))
+		_body.rotation.x -= 0.06 + down * 0.20
+		_body.position.y -= down * 0.10
+		for i in 2:
+			_legs[i][0].rotation.x += 0.06 + down * 0.20 + (down * 0.5 if i == 0 else 0.0)
 	_body.position.y += _leap_fence()
 	_tail.rotation.x = lerpf(_tail.rotation.x, -0.45 if hot else (-0.25 if act == Act.RUN else 0.1 + sin(_t * 1.4) * 0.05), ease)
 	_tail.rotation.y = sin(_t * 2.0) * 0.12

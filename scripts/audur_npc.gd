@@ -18,6 +18,8 @@ func panel_text() -> String:
 
 
 func services() -> Array:
+	if Crime.shunned("Audur"):
+		return Folk.rows(self)
 	var rows: Array = []
 	for kind: String in OFFERS:
 		var o: Array = OFFERS[kind]

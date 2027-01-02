@@ -24,6 +24,8 @@ func panel_text() -> String:
 
 
 func services() -> Array:
+	if Crime.shunned("Bjorn"):
+		return Folk.rows(self)
 	var rows: Array = []
 	for res: String in PRICES:
 		var have: int = Inventory.get_amount(res)

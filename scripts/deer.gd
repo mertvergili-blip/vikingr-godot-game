@@ -24,6 +24,8 @@ var dash := 10.5
 var ears := 1.0
 var voice := "deer"
 var hoofed := true
+## How it moves: "deer", "trot" or "bear".
+var stride := "deer"
 ## How close to the village fires it dares to come.
 var shy := 33.0
 ## How much the neck reaches out to the grass, and by how much now.
@@ -382,8 +384,12 @@ func _move_limbs(delta: float) -> void:
 	var amp := lerpf(0.36, 0.78, fast) * smoothstep(0.0, 0.5, _speed)
 	# Cadence follows the ground covered, so hooves do not skate.
 	_gait += delta * _speed * PI / (2.0 * leg * size * sin(maxf(amp, 0.2))) / lerpf(1.0, 2.3, fast)
+	# Wolves and foxes trot, legs moving in crossed pairs; a bear ambles, both
+	# legs of one side nearly together; deer set their feet one after another.
+	var trot := (1.0 if stride == "trot" else 0.55 if stride == "deer" else 0.0) * smoothstep(1.5, 2.6, _speed) * (1.0 - fast)
+	var behind := 0.28 if stride == "bear" else lerpf(PI * 0.5, PI, trot)
 	for l: Array in _legs:
-		var walk: float = l[2] + (0.0 if l[3] else PI * 0.5)
+		var walk: float = l[2] + (0.0 if l[3] else behind)
 		var run: float = l[2] * 0.14 + (0.0 if l[3] else PI * 0.85)
 		var p := _gait + lerpf(walk, run, fast)
 		# Legs hang plumb on a slope.
@@ -395,6 +401,20 @@ func _move_limbs(delta: float) -> void:
 		_legs[1][1].rotation.x = lerpf(_legs[1][1].rotation.x, -1.3, 0.75)
 	_body.position.y = sin(_gait + 0.6) * 0.075 * fast + sin(_gait * 2.0) * 0.008 * minf(_speed, 1.0)
 	_body.rotation.x = sin(_gait + 1.9) * 0.085 * fast
+	_body.position.y += absf(sin(_gait)) * 0.022 * trot
+	if stride == "bear":
+		# The weight rolls from side to side, the rump swings after it.
+		var go := smoothstep(0.1, 0.8, _speed)
+		_body.rotation.z = sin(_gait) * lerpf(0.065, 0.02, fast) * go
+		_body.rotation.y = sin(_gait + 0.9) * 0.05 * go * (1.0 - fast)
+		_body.position.y += sin(_gait + 0.6) * 0.05 * fast
+		_body.rotation.x += sin(_gait + 1.9) * 0.07 * fast
+	elif stride == "deer" and not wounded:
+		# In flight it clears things that are not there.
+		var bound := maxf(sin(_gait + 0.6), 0.0) * smoothstep(8.0, 10.0, _speed) * (1.0 if fmod(_gait, TAU * 3.0) < TAU else 0.25)
+		_body.position.y += bound * 0.34
+		for l: Array in _legs:
+			l[1].rotation.x -= bound * 0.7
 	var graze := (state == State.GRAZE and fmod(_t, 13.0) > 3.0) or (state == State.DRINK and fmod(_t, 6.0) > 1.2)
 	stretch = lerpf(stretch, reach if graze else 0.0, ease * 0.3)
 	if stretch > 0.001:

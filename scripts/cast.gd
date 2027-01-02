@@ -13,7 +13,24 @@ static var _bodies: Dictionary = {}
 const LENT := {
 	"heroine": [1.72, true, true], "ragnhild": [1.68, true, true], "freydis": [1.72, true, true],
 	"groa": [1.66, true, true], "audur": [1.68, true, true], "bjorn": [1.84, false, false], "torstein": [1.74, false, false],
-	"gunnar": [1.80, true, false], "steinar": [1.84, false, false], "halvard": [1.83, true, false],
+	"sigrid": [1.68, true, true], "gunnar": [1.80, true, false], "steinar": [1.84, false, false], "halvard": [1.83, true, false],
+}
+
+## Both eyes, half the size of one, and the mouth with half its width, in
+## millimetres from the middle of the face (tools/mask_face.py).
+const FACE := {
+	"hero": [Vector4(-31.6, 38.6, 28.0, 38.4), Vector2(12.6, 4.8), Vector3(0.0, -31.4, 26.6)],
+	"heroine": [Vector4(-29.4, 48.4, 30.2, 48.7), Vector2(13.4, 5.0), Vector3(0.0, -14.0, 21.8)],
+	"halvard": [Vector4(-30.2, 46.5, 32.8, 45.9), Vector2(12.6, 4.5), Vector3(0.0, -20.4, 22.4)],
+	"bjorn": [Vector4(-33.6, 35.6, 33.6, 34.7), Vector2(12.6, 5.0), Vector3(2.2, -42.0, 25.2)],
+	"steinar": [Vector4(-34.2, 35.0, 33.0, 34.2), Vector2(14.0, 4.2), Vector3(0.0, -33.0, 26.6)],
+	"torstein": [Vector4(-32.8, 35.8, 37.2, 36.1), Vector2(11.2, 4.2), Vector3(1.4, -41.4, 30.8)],
+	"gunnar": [Vector4(-32.2, 37.0, 33.0, 37.5), Vector2(13.4, 4.8), Vector3(1.4, -33.6, 23.8)],
+	"audur": [Vector4(-33.6, 33.6, 33.6, 33.6), Vector2(14.6, 5.6), Vector3(-0.6, -41.2, 28.0)],
+	"freydis": [Vector4(-34.2, 32.8, 35.8, 33.0), Vector2(15.4, 6.2), Vector3(0.0, -42.8, 28.0)],
+	"ragnhild": [Vector4(-32.8, 32.2, 32.8, 32.5), Vector2(14.6, 5.6), Vector3(0.0, -35.6, 27.4)],
+	"groa": [Vector4(-35.8, 33.0, 35.8, 33.6), Vector2(14.0, 4.5), Vector3(0.0, -38.9, 30.2)],
+	"sigrid": [Vector4(-31.4, 27.7, 33.0, 27.4), Vector2(13.4, 5.0), Vector3(0.0, -41.2, 25.8)],
 }
 
 
@@ -29,7 +46,7 @@ static func lend(o: Dictionary) -> Dictionary:
 	var fur: bool = o.get("fur", false) or int(o.get("armor", 0)) > 0
 	var who := "gunnar"
 	if o.get("child", false):
-		who = "freydis" if woman else "heroine"
+		who = "freydis" if woman else "sigrid"
 	elif woman:
 		who = ("audur" if fur else "groa") if years >= 55 else "heroine" if fur else ["ragnhild", "freydis"][int(tunic.r * 100.0) % 2]
 	elif o.get("apron", false):
@@ -65,14 +82,19 @@ static func dress(model: Node, who: String, options: Dictionary) -> MeshInstance
 		var src: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
 		_bodies[who] = [src.mesh, src.skin]
 		scene.free()
+	var body := who
+	if options.get("child", false):
+		body += "_kid"
+		if not _bodies.has(body):
+			_bodies[body] = [Kid.reshape(_bodies[who][0], _bodies[who][1], FACE[who], who == "sigrid"), _bodies[who][1]]
 	var over: MeshInstance3D = null
 	if options.get("pelt", false) or (options.get("cape", Color(0, 0, 0, 0)) as Color).a > 0.0:
 		# The chief's cloak and the bear's hide are still sewn in code.
 		over = mi.duplicate()
 		mi.add_sibling(over)
 		Outfit.cover(over, options)
-	mi.mesh = _bodies[who][0]
-	mi.skin = _bodies[who][1]
+	mi.mesh = _bodies[body][0]
+	mi.skin = _bodies[body][1]
 	mi.set_surface_override_material(0, _cloth(who, options))
 	return mi
 
@@ -84,6 +106,9 @@ static func _cloth(who: String, options: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("fine", not Mats.plain)
 	if not Mats.plain:
 		m.set_shader_parameter("relief", load(FOLDER + who + "_n.jpg"))
+	m.set_shader_parameter("eyes", FACE[who][0])
+	m.set_shader_parameter("eye", FACE[who][1])
+	m.set_shader_parameter("mouth", FACE[who][2])
 	if options.get("lent", false):
 		var body: Array = LENT[who]
 		m.set_shader_parameter("beardless", 1.0 if body[2] else 0.0)

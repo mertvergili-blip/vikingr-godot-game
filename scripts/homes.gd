@@ -95,6 +95,8 @@ static func raise(who: String, build: String, into: String) -> Node3D:
 		Interactable.hud(p).bark(hero, line, 5.0)
 	p.position = s[1]
 	d.add_child(p)
+	if BEDS.has(who):
+		d.add_child(Crime.stash(who, BEDS[who][1]))
 	return root
 
 

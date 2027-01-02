@@ -1712,6 +1712,12 @@ func _land_blow() -> void:
 		# One foe, on either side, and the speed of the horse behind the blow.
 		mark = _nearest_foe(REACH + 0.7)
 		power *= 1.0 + Vector2(velocity.x, velocity.z).length() * 0.05
+	if not Sound.battle and not drill:
+		for v: Node3D in get_tree().get_nodes_in_group("villager"):
+			var to := (v.global_position - global_position) * Vector3(1, 0, 1)
+			if v.has_method("struck_by") and v.tall_as() > 0.9 and v.awake() and to.length() < 1.5 and to.normalized().dot(-rig.global_basis.z.normalized()) > 0.6:
+				v.struck_by(self)
+				break
 	for f: Node3D in _marks():
 		var to := (f.global_position - global_position) * Vector3(1, 0, 1)
 		if f == mark or (not mount and f.is_alive() and _gap(f) < REACH + Forge.reach() and to.normalized().dot(-rig.global_basis.z.normalized()) > blow[2]):

@@ -11,7 +11,7 @@ FOLDER = "assets/characters/cast/"
 # crown height, woman, sRGB of the cloth that takes dye
 CAST = {
     "heroine": (1.72, True, (60, 77, 107)), "ragnhild": (1.68, True, (107, 28, 33)), "freydis": (1.72, True, (0, 84, 84)),
-    "groa": (1.66, True, (77, 77, 107)), "audur": (1.68, True, (36, 36, 74)), "sigrid": (1.70, True, None),
+    "groa": (1.66, True, (77, 77, 107)), "audur": (1.68, True, (36, 36, 74)), "sigrid": (1.70, True, (134, 101, 48)),
     "bjorn": (1.84, False, None), "torstein": (1.74, False, None), "gunnar": (1.80, False, (78, 88, 56)),
     "steinar": (1.84, False, None), "halvard": (1.83, False, (95, 22, 24)), "hero": (1.84, False, None),
 }
@@ -32,7 +32,7 @@ def read(j, raw, i):
     return out / 65535.0 if a.get("normalized") and kind == "<u2" else out
 
 
-for who in sys.argv[1:] or CAST:
+for who in (sys.argv[1:] or CAST) if __name__ == "__main__" else ():
     top, woman, dyed = CAST[who]
     b = open(FOLDER + who + ".glb", "rb").read()
     n = struct.unpack("<I", b[12:16])[0]
@@ -63,7 +63,7 @@ for who in sys.argv[1:] or CAST:
         k = (np.array(dyed) / 255) ** 2.2 + 0.0005
         d = c + 0.0005
         cos = (d @ k) / np.linalg.norm(d, axis=1) / np.linalg.norm(k)
-        cloth = (cos > {"gunnar": 0.985, "halvard": 0.96}.get(who, 0.93)) * body
+        cloth = (cos > {"gunnar": 0.985, "halvard": 0.96, "sigrid": 0.955}.get(who, 0.93)) * body
         if who == "heroine":
             cloth = (c[:, 2] > c[:, 0] * 0.98) * (c.mean(1) > 0.015) * body
         if who == "gunnar":

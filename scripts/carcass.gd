@@ -39,6 +39,7 @@ static func lay(d: Deer, what: String, text: String) -> Carcass:
 
 
 func _ready() -> void:
+	add_to_group("carcass")
 	_day = GameClock.day
 	var joints: Dictionary = Beast.facts("doe" if kind == "fawn" else kind)["joints"]
 	_fore = joints["neck_a"][2] + 0.02

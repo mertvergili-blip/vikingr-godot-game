@@ -14,14 +14,90 @@ uniform vec3 mane : source_color = vec3(0.0);
 uniform float maned = 0.0;
 uniform float beardless = 0.0;
 
+// The face, in millimetres from its middle: both eyes, half the size of one,
+// and the mouth with half its width.
+uniform float lively = 0.0;
+uniform vec4 eyes = vec4(-32.0, 35.0, 32.0, 35.0);
+uniform vec2 eye = vec2(13.0, 5.0);
+uniform vec3 mouth = vec3(0.0, -35.0, 26.0);
+uniform float blink = 0.0;
+uniform float talk = 0.0;
+uniform float smile = 0.0;
+// Below zero the brows come down and together, above it they go up.
+uniform float brow = 0.0;
+uniform vec3 jaw = vec3(0.0, -1.0, 0.0);
+
 varying vec3 where;
 
 void vertex() {
 	where = VERTEX;
+	VERTEX += jaw * COLOR.a * talk * lively * 0.004;
+}
+
+// Where the picture has to be read so that this spot of the face moves.
+// z: how much of it is the inside of the mouth, w: the shadow of a lash.
+vec4 stir(vec2 f) {
+	vec2 s = f;
+	float dark = 0.0;
+	float lash = 0.0;
+	for (int i = 0; i < 2; i++) {
+		vec2 at = i == 0 ? eyes.xy : eyes.zw;
+		vec2 d = f - at;
+		float inner = clamp((i == 0 ? d.x : -d.x) / eye.x, -1.5, 1.5);
+		// Brows first: the whole fold above the eye goes along.
+		float fold = exp(-dot(d - vec2(0.0, 15.0), (d - vec2(0.0, 15.0)) * vec2(0.0025, 0.0120)));
+		float lift = brow > 0.0 ? brow * (2.6 + inner * 0.5) : brow * (1.5 + inner * 1.5);
+		s.y -= lift * fold;
+		// The lid is drawn down over the eye, its skin from just above it.
+		float across = d.x / (eye.x * 1.12);
+		float arch = 1.0 - across * across;
+		if (arch > 0.0) {
+			float top = eye.y * arch * 1.05;
+			float edge = mix(top, -eye.y * arch * 0.75, blink);
+			if (d.y > edge && d.y < top + eye.y * 1.1 && blink > 0.02) {
+				s.y = at.y + top + eye.y * 1.1 * (d.y - edge) / (top + eye.y * 1.1 - edge);
+				lash = smoothstep(1.3, 0.2, d.y - edge) * blink * 0.55;
+			}
+			// A real smile reaches the eyes: the lower lid comes up a little.
+			s.y -= max(smile, 0.0) * 1.0 * smoothstep(-eye.y * 2.6, -eye.y, d.y) * smoothstep(0.0, -eye.y * 0.8, d.y) * arch;
+		}
+	}
+	vec2 m = f - mouth.xy;
+	float q = m.x / mouth.z;
+	float corner = exp(-pow(abs(q) - 0.95, 2.0) * 9.0) * exp(-m.y * m.y * 0.006);
+	s.y -= smile * 5.0 * corner;
+	s.x -= sign(m.x) * max(smile, 0.0) * 3.4 * corner;
+	float open = talk * 6.0 * sqrt(max(1.0 - q * q * 1.35, 0.0));
+	float up = open * 0.28;
+	float down = open * 0.72;
+	if (m.y > up) {
+		s.y -= up * smoothstep(13.0, 0.0, m.y - up);
+	} else if (m.y < -down) {
+		s.y += down * smoothstep(34.0, 0.0, -down - m.y);
+	} else if (open > 0.05) {
+		dark = smoothstep(0.0, 0.7, min(up - m.y, m.y + down));
+		s.y = mouth.y;
+	}
+	return vec4(s, dark, lash);
 }
 
 void fragment() {
-	vec3 c = texture(look, UV).rgb;
+	vec2 uv = UV;
+	vec2 gx = dFdx(UV);
+	vec2 gy = dFdy(UV);
+	float inside = 0.0;
+	float lash = 0.0;
+	if (lively > 0.5) {
+		vec2 f = (UV2 - 0.5) * 300.0;
+		mat2 over = mat2(dFdx(f), dFdy(f));
+		if (abs(f.x) < 72.0 && f.y < 76.0 && f.y > -96.0 && abs(determinant(over)) > 1e-5) {
+			vec4 to = stir(f);
+			uv += mat2(gx, gy) * (inverse(over) * (to.xy - f));
+			inside = to.z;
+			lash = to.w;
+		}
+	}
+	vec3 c = textureGrad(look, uv, gx, gy).rgb;
 	// Only the woad-blue wool takes another dye.
 	float blue = smoothstep(0.10, 0.35, (c.b - max(c.r, c.g * 0.85)) / max(c.b, 0.004));
 	float flesh = smoothstep(0.06, 0.16, c.r - c.b) * smoothstep(0.16, 0.34, c.r);
@@ -38,11 +114,12 @@ void fragment() {
 	// needs more blood in it, and fur and linen a little warmth.
 	float skin = smoothstep(0.06, 0.16, c.r - c.b) * smoothstep(0.16, 0.34, c.r);
 	c *= mix(vec3(1.0, 0.92, 0.80), vec3(0.98, 0.74, 0.58), skin);
+	c = mix(c * (1.0 - lash), vec3(0.085, 0.020, 0.016), inside * 0.94);
 	float gore = gore_at(where, UV);
 	ALBEDO = gore_tone(c, gore);
 	ROUGHNESS = mix(0.82, 0.38, gore);
 	SPECULAR = 0.3;
 	if (fine) {
-		NORMAL_MAP = texture(relief, UV).rgb;
+		NORMAL_MAP = texture(relief, uv).rgb;
 	}
 }
