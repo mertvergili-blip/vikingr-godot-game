@@ -61,6 +61,7 @@ func _lighten() -> void:
 		if scene.has_node(part):
 			for m: MeshInstance3D in scene.get_node(part).find_children("*", "MeshInstance3D", true, false):
 				Joinery.fold(m)
+	_forget_small(scene)
 	# Every other tuft of grass, and only near the hero.
 	var green := scene.get_node_or_null("Vegetation")
 	if green:
@@ -69,6 +70,21 @@ func _lighten() -> void:
 			if tufts and tufts.visibility_range_end > 0.0 and tufts.visibility_range_end < 80.0:
 				tufts.visibility_range_end = minf(tufts.visibility_range_end, 40.0)
 				tufts.multimesh.visible_instance_count = tufts.multimesh.instance_count / 2
+
+
+## A pail or a shield is a speck long before the edge of the village.
+func _forget_small(scene: Node) -> void:
+	for m: GeometryInstance3D in scene.find_children("*", "GeometryInstance3D", true, false):
+		if m.visibility_range_end > 0.0 or m.visibility_range_begin > 0.0 or m is MultiMeshInstance3D or m.is_in_group("joined") or not (m is MeshInstance3D or m is CPUParticles3D):
+			continue
+		if m is MeshInstance3D and (m.skin or m.mesh == null or m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY):
+			continue
+		if m is CPUParticles3D:
+			m.visibility_range_end = 62.0
+			continue
+		var wide: float = m.get_aabb().get_longest_axis_size() * m.global_basis.get_scale().x
+		if wide < 4.5:
+			m.visibility_range_end = clampf(wide * 24.0, 26.0, 75.0)
 
 
 func _process(delta: float) -> void:

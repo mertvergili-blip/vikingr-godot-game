@@ -76,17 +76,6 @@ func _ready() -> void:
 func _sounds() -> void:
 	Sound.loop_at("amb_fire", self, Vector3(0, 2, 0), 16.0, 2.0)
 	Sound.loop_at("amb_fire", self, Vector3(12.9, 2.5, 3.6), 9.0, -5.0)
-	var anvil := Timer.new()
-	anvil.wait_time = 1.1
-	anvil.autostart = true
-	anvil.timeout.connect(_strike_anvil)
-	add_child(anvil)
-
-
-## Björn hammers in bursts while the sun is up.
-func _strike_anvil() -> void:
-	if GameClock.get_period() == "day" and fmod(Time.get_ticks_msec() / 1000.0, 23.0) < 7.0:
-		Sound.play_at("anvil", Vector3(13.5, 2.3, 3.0), -7.0)
 
 
 ## A hollow house under the floor of its room.

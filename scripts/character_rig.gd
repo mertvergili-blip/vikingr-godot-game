@@ -46,6 +46,8 @@ var _slung: Node3D
 var level := 0.0
 var thrust := 0.0
 var _spear: Node3D
+## Worn on the back; laid aside for work and loads.
+var _pole: Node3D
 ## Fishing: 0..1 how far the rod is held out, and its swing in radians.
 var fishing := 0.0
 var rod_swing := 0.0
@@ -88,6 +90,9 @@ var toil_at := Vector3.ZERO
 var _to_and_fro := 1.0
 var toil := ""
 var _trade := ""
+## Carried on the right shoulder.
+var _burden: Node3D
+var _heft := 0.0
 var _toil_k := 0.0
 var _tool: Node3D
 var _aid: Node3D
@@ -147,11 +152,13 @@ func setup(outfit: Dictionary) -> void:
 	_in_hand = null
 	_tool = null
 	_aid = null
+	_burden = null
 	toil = ""
 	_toil_k = 0.0
 	_soiled.clear()
 	_slung = null
 	_spear = null
+	_pole = null
 	rod = null
 	_model = SCENE.instantiate()
 	# The model faces +Z; gameplay code moves characters along -Z.
@@ -434,6 +441,8 @@ func _adjust() -> void:
 		_take()
 	if _toil_k > 0.0:
 		_ply()
+	if _burden or _heft > 0.0:
+		_bear()
 	if perch > 0.01:
 		_bend_arm(_arms[0], _skeleton.get_bone_global_pose(_bones["spine_03"]).origin + Vector3(0.20, -0.09, 0.33), Vector3(0.9, -1.0, -0.3), smoothstep(0.0, 1.0, perch))
 	if hail > 0.01:
@@ -441,6 +450,40 @@ func _adjust() -> void:
 
 
 # --- work --------------------------------------------------------------------
+
+## Puts something on the right shoulder, or takes it off again with null.
+func shoulder(item: Node3D) -> void:
+	if _burden:
+		_burden.queue_free()
+	_burden = item
+	if item:
+		item.visible = false
+		_skeleton.add_child(item)
+	_lay_aside()
+
+
+func _lay_aside() -> void:
+	if _pole:
+		_pole.visible = toil == "" and _burden == null
+
+
+func burdened() -> bool:
+	return _burden != null
+
+
+## Lies along the neck on the shoulder; the arm goes up around it.
+func _bear() -> void:
+	_heft = move_toward(_heft, 1.0 if _burden else 0.0, _dt * 4.0)
+	var k := smoothstep(0.0, 1.0, _heft)
+	_turn_bone(_bones["spine_02"], Quaternion(Vector3.BACK, 0.07 * k) * Quaternion(Vector3.RIGHT, 0.07 * k))
+	var chest := _skeleton.get_bone_global_pose(_bones["spine_03"]).origin
+	var upper := _skeleton.get_bone_global_pose(_arms[1][0]).origin
+	var at := Vector3(lerpf(chest.x, upper.x, 0.92), upper.y + 0.17, upper.z + 0.17)
+	_bend_arm(_arms[1], at + Vector3(-0.09, 0.02, 0.18), Vector3(-0.9, -0.5, 0.5), k)
+	if _burden:
+		_burden.visible = _heft > 0.5
+		_burden.transform = Transform3D(Basis(Vector3.UP, 0.10) * Basis(Vector3.RIGHT, 0.10), at)
+
 
 ## Takes up a trade, with its tool in the right hand and maybe something in the
 ## left; "" puts everything away.
@@ -455,6 +498,7 @@ func labour(kind: String, item: Node3D = null, other: Node3D = null) -> void:
 			now.visible = false
 			_skeleton.add_child(now)
 	toil = kind
+	_lay_aside()
 	if kind != "":
 		_trade = kind
 		toil_t = 0.0
@@ -871,7 +915,8 @@ func wear_sword() -> void:
 
 ## Spear slung over the back for walking in the woods.
 func wear_spear() -> void:
-	_sling(make_spear(), Transform3D(Basis(Vector3.BACK, 0.50), Vector3(-0.06, 1.18, -0.215)))
+	_pole = make_spear()
+	_sling(_pole, Transform3D(Basis(Vector3.BACK, 0.50), Vector3(-0.06, 1.18, -0.215)))
 
 
 # --- archery -----------------------------------------------------------------

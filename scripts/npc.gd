@@ -91,6 +91,10 @@ func _dress() -> void:
 func _pick_target() -> void:
 	# Zones are (x, z, radius).
 	var zone := night_zone if GameClock.get_period() == "night" else day_zone
+	var job: Array = Trades.of(String(name))
+	if not job.is_empty() and working_hours():
+		# A breath of air, not far from the work.
+		zone = Vector3(job[0]["stand"].x, job[0]["stand"].y, 3.2)
 	_target = Vector2(zone.x, zone.y) + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * zone.z
 	if Paths.current and Paths.current.ready_to_use and not Paths.current.is_free(_target):
 		_rest = 0.2
@@ -98,6 +102,8 @@ func _pick_target() -> void:
 
 
 func _process(delta: float) -> void:
+	if _busy and Engine.get_process_frames() - _plied > 1:
+		_down_tools()
 	_rig.hail = move_toward(_rig.hail, 1.0 if cheering else 0.0, delta * 2.6)
 	if _night == Night.OUT or _night == Night.KNOCK:
 		position.y = _terrain.get_height(position.x, position.z)
@@ -114,8 +120,11 @@ func _process(delta: float) -> void:
 	_maybe_bark(delta)
 	if _talking:
 		var to := _listener.global_position - global_position
-		_turn(Vector2(to.x, to.z), delta)
-		_rig.play("Idle_Talking")
+		if _seated:
+			_rig.play("Sitting_Talking")
+		else:
+			_turn(Vector2(to.x, to.z), delta)
+			_rig.play("Idle_Talking")
 		if to.length() > 5.0:
 			_end_talk()
 		return
@@ -133,6 +142,8 @@ func _process(delta: float) -> void:
 		_sat = minf(_sat, 0.7) - delta
 		_rig.play("Sitting_Exit", 1.5)
 		return
+	if _work(delta) or _romp(delta):
+		return
 	var to_target := _target - Vector2(position.x, position.z)
 	if _rest > 0.0:
 		_rest -= delta
@@ -145,6 +156,163 @@ func _process(delta: float) -> void:
 		_rig.travel("Walk", walk_speed)
 	else:
 		_rest = randf_range(3.0, 9.0)
+
+
+# --- the day's work -------------------------------------------------------
+
+## Which step of their trade they are at, and the strokes done in it.
+var _duty := 0
+var _strokes := 0
+var _stroke_t := 0.0
+var _busy := false
+var _seated := false
+var _plied := 0
+## Seconds off before the next round, and a breath between strokes.
+var _break := randf_range(0.0, 4.0)
+var _breath := 0.0
+
+
+static func working_hours() -> bool:
+	return GameClock.time_of_day > 0.265 and GameClock.time_of_day < 0.755
+
+
+func _down_tools() -> void:
+	_busy = false
+	_seated = false
+	_rig.labour("")
+	_rig.shoulder(null)
+
+
+## Goes to work, step by step; true while it has the say.
+func _work(delta: float) -> bool:
+	var job: Array = Trades.of(String(name))
+	if job.is_empty() or not working_hours():
+		_seated = false
+		return false
+	if _break > 0.0:
+		_break -= delta
+		_seated = false
+		return false
+	_plied = Engine.get_process_frames()
+	var step: Dictionary = job[_duty % job.size()]
+	var way: Dictionary = Toil.KINDS[step["do"]]
+	var stand: Vector3 = step["stand"]
+	var to := Vector2(stand.x, stand.y) - Vector2(position.x, position.z)
+	if to.length() > (0.3 if _rig.toil == step["do"] else 0.06):
+		_seated = false
+		if _rig.toil != "":
+			_rig.labour("")
+		if step.has("load") and not _rig.burdened() and _strokes == 0:
+			_busy = true
+			_rig.shoulder(Toil.bundle())
+		var pace := walk_speed * 1.05
+		if to.length() > 0.6:
+			_turn(_stride(Vector2(stand.x, stand.y), pace * delta), delta)
+		else:
+			# The last steps are sideways and back, facing the work already.
+			position.x += to.normalized().x * minf(pace * 0.8 * delta, to.length())
+			position.z += to.normalized().y * minf(pace * 0.8 * delta, to.length())
+			rotation.y = lerp_angle(rotation.y, stand.z, 1.0 - exp(-7.0 * delta))
+		_rig.travel("Walk", pace)
+		return true
+	rotation.y = lerp_angle(rotation.y, stand.z, 1.0 - exp(-7.0 * delta))
+	if absf(angle_difference(rotation.y, stand.z)) > 0.12:
+		_rig.play("Idle")
+		return true
+	_rig.toil_at = step["spot"]
+	if _rig.toil != step["do"]:
+		_busy = true
+		_stroke_t = 0.0
+		_rig.shoulder(null)
+		_rig.labour(step["do"], step["tool"].call() if step.has("tool") else null, step["aid"].call() if step.has("aid") else null)
+	_seated = way["clip"] == "Sitting_Idle"
+	_rig.play(way["clip"])
+	if _breath > 0.0:
+		_breath -= delta
+		_rig.toil_t = 0.0
+		return true
+	var before := _stroke_t
+	_stroke_t += delta / way["time"]
+	_rig.toil_t = minf(_stroke_t, 1.0)
+	if step.has("tick"):
+		step["tick"].call(_rig.toil_t)
+	if before < way["hit"] and _stroke_t >= way["hit"]:
+		if step.has("hit"):
+			step["hit"].call()
+		if step.has("sound"):
+			_sound_of(step)
+	if _stroke_t < 1.0:
+		return true
+	_stroke_t = 0.0
+	_strokes += 1
+	if _strokes < step["n"]:
+		if step.has("round"):
+			step["round"].call()
+		# Nobody works like a clock.
+		_breath = randf_range(0.0, 0.25) if randf() < 0.8 else randf_range(0.8, 1.8)
+		return true
+	_strokes = 0
+	_duty += 1
+	if step.has("round"):
+		step["round"].call()
+	if _duty % job.size() == 0 and _duty >= job.size() * 2:
+		_duty = 0
+		_break = randf_range(14.0, 30.0)
+		_pick_target()
+	return true
+
+
+# --- children ------------------------------------------------------------
+
+const YOUNG := ["Ulf", "Tove", "Leif"]
+const ROUND := 5.0
+static var _way_round := 1.0
+
+
+func _playing() -> bool:
+	return visible and not _talking and _station == Vector3.ZERO and not watching.is_finite() and tall_as() < 0.95 and not Folk.is_ill(String(name))
+
+
+## Tag around the fire: whoever is first runs, the others are after them; then
+## all stop for breath and it goes the other way.
+func _romp(delta: float) -> bool:
+	if not String(name) in YOUNG or not working_hours():
+		return false
+	var band: Array = YOUNG.map(func(n: String) -> Node: return get_node_or_null("../" + n)).filter(func(n: Node) -> bool: return n != null and n._playing())
+	if band.size() < 2 or not self in band:
+		return false
+	# Half a minute of running, then a rest, the same for all of them.
+	var beat := fmod(Time.get_ticks_msec() * 0.001, 44.0)
+	var place := band.find(self)
+	var here := Vector2(position.x, position.z)
+	if beat > 26.0 and here.length() < 8.0:
+		if place == 0 and beat > 43.0:
+			_way_round = -1.0 if int(Time.get_ticks_msec() * 0.001 / 44.0) % 2 else 1.0
+		var mate: Node3D = band[(place + 1) % band.size()]
+		_turn(Vector2(mate.position.x, mate.position.z) - here, delta)
+		_rig.play("Idle_Talking" if place % 2 == int(beat / 3.0) % 2 else "Idle")
+		return true
+	var turn := here.angle()
+	var ahead := 0.45
+	var pace := 3.1
+	if place > 0:
+		var gap: float = wrapf((Vector2(band[place - 1].position.x, band[place - 1].position.z).angle() - turn) * _way_round, 0.0, TAU) * ROUND
+		pace = clampf(1.2 + gap * 0.9, 0.0, 3.5) if gap < ROUND * PI else 3.1
+		if gap < 1.0 or gap > ROUND * TAU - 1.0:
+			pace = 1.6
+	var goal := Vector2.from_angle(turn + _way_round * ahead) * (ROUND + 0.5 * sin(beat * 0.7 + place * 2.0))
+	_turn(_stride(goal, pace * delta), delta)
+	_rig.travel("Jog_Fwd" if pace > 2.2 else "Walk", pace)
+	return true
+
+
+func _sound_of(step: Dictionary) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.global_position.distance_to(global_position) > 40.0:
+		return
+	var what: String = step["sound"][0]
+	var many: int = {"chop": 3, "step_wood": 4}.get(what, 0)
+	Sound.play_at(what + (str(randi() % many) if many else ""), step["spot"], step["sound"][1])
 
 
 ## Called over and over while lessons last; ZERO sends them off to play.

@@ -1,5 +1,6 @@
 [gd_scene load_steps=40 format=3]
 
+[ext_resource type="Script" path="res://scripts/trades.gd" id="trades"]
 [ext_resource type="Script" path="res://scripts/rites.gd" id="rites_gd"]
 [ext_resource type="Script" path="res://scripts/great_feast.gd" id="great_feast_gd"]
 [ext_resource type="Script" path="res://scripts/uprising.gd" id="uprising_gd"]
@@ -126,6 +127,9 @@ roam = 1.6
 resource_type = "milk"
 goat = true
 cooldown_time = 20.0
+
+[node name="Trades" type="Node3D" parent="."]
+script = ExtResource("trades")
 
 [node name="Halvard" parent="." instance=ExtResource("npc")]
 script = ExtResource("halvard")
