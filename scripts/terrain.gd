@@ -33,9 +33,12 @@ const BANK := 4.5
 
 var _noise := FastNoiseLite.new()
 var _ridge := FastNoiseLite.new()
+var _massif := FastNoiseLite.new()
 var _path_image: Image
 var _path_tex: ImageTexture
 var _chart: ImageTexture
+var _heights := PackedFloat32Array()
+var _height_tex: ImageTexture
 ## Off while the forest is dealt out, so that it stays where it always was.
 var shaped := true
 
@@ -61,6 +64,11 @@ func _init() -> void:
 	_ridge.frequency = 0.0085
 	_ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	_ridge.fractal_octaves = 4
+	_massif.seed = SEED + 9
+	_massif.frequency = 0.0062
+	_massif.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_massif.fractal_octaves = 3
+	_massif.fractal_gain = 0.34
 
 
 func shore_z(x: float) -> float:
@@ -74,6 +82,12 @@ func _raw(x: float, z: float) -> float:
 	var mount := smoothstep(62.0, 190.0, d)
 	var ridge := _ridge.get_noise_2d(x, z) * 0.5 + 0.5
 	var y := 1.5 + n * 0.5 + hill * (3.0 + n * 7.0) + mount * (8.0 + ridge * ridge * 46.0)
+	# Out of reach the single spikes give way to whole mountains.
+	var out := smoothstep(128.0, 168.0, d)
+	if shaped and out > 0.0:
+		var big := _massif.get_noise_2d(x, z) * 0.5 + 0.5
+		var mass := 10.0 + big * big * 62.0 + ridge * 7.0 + n * 6.0
+		y = lerpf(y, mass * smoothstep(118.0, 200.0, d) + 9.0, out)
 	var s := shore_z(x)
 	y = lerpf(y, lerpf(y, 1.2, 0.8), smoothstep(s - 26.0, s - 8.0, z) * (1.0 - mount * 0.5))
 	y = lerpf(y, -7.5, smoothstep(s - 5.0, s + 26.0, z))
@@ -169,6 +183,7 @@ func _build_ground() -> void:
 			var d := verts[mini(z + 1, RES) * n + x]
 			norms[z * n + x] = (d - u).cross(r - l).normalized()
 	_draw_chart(verts, norms)
+	_keep_heights(verts)
 	var idx := PackedInt32Array()
 	for z in RES:
 		for x in RES:
@@ -202,6 +217,32 @@ func _build_ground() -> void:
 	$MeshInstance3D.layers = 2
 	$MeshInstance3D.material_override = mat
 	$CollisionShape3D.shape = mesh.create_trimesh_shape()
+
+
+## The rendered heights, for what has to stand on them without asking twice.
+func _keep_heights(verts: PackedVector3Array) -> void:
+	_heights.resize(verts.size())
+	for i in verts.size():
+		_heights[i] = verts[i].y
+	var img := Image.create_from_data(RES + 1, RES + 1, false, Image.FORMAT_RF, _heights.to_byte_array())
+	_height_tex = ImageTexture.create_from_image(img)
+
+
+func heights() -> Texture2D:
+	return _height_tex
+
+
+## As get_height and slope, read from what is already worked out.
+func height_at(x: float, z: float) -> float:
+	var g := Vector2(x, z) / SIZE * RES + Vector2.ONE * RES * 0.5
+	var i := Vector2i(clampi(int(g.x), 0, RES - 1), clampi(int(g.y), 0, RES - 1))
+	var f := g - Vector2(i)
+	var o := i.y * (RES + 1) + i.x
+	return lerpf(lerpf(_heights[o], _heights[o + 1], f.x), lerpf(_heights[o + RES + 1], _heights[o + RES + 2], f.x), f.y)
+
+
+func slope_at(x: float, z: float) -> float:
+	return Vector2(height_at(x + 1.2, z) - height_at(x - 1.2, z), height_at(x, z + 1.2) - height_at(x, z - 1.2)).length() / 2.4
 
 
 ## The valley seen from above, one point for every corner of the ground.
@@ -241,6 +282,20 @@ func tread(r: Rect2, much: float) -> void:
 			var v := maxf(_path_image.get_pixel(x, y).r, much * (1.0 - smoothstep(-0.5, 0.9, off)))
 			_path_image.set_pixel(x, y, Color(v, v, v))
 	_path_tex.update(_path_image)
+	if much > 0.5:
+		get_tree().call_group("meadow", "bare", r, func(p: Vector2, more: float) -> bool: return r.grow(-more).has_point(p))
+
+
+## Ground trodden bare round a doorstep or a trough.
+func wear(at: Vector2, radius: float, much: float) -> void:
+	var k := PATH_RES / (2.0 * PATH_EXTENT)
+	for y in range(maxi(0, int((at.y - radius + PATH_EXTENT) * k)), mini(PATH_RES, int((at.y + radius + PATH_EXTENT) * k) + 2)):
+		for x in range(maxi(0, int((at.x - radius + PATH_EXTENT) * k)), mini(PATH_RES, int((at.x + radius + PATH_EXTENT) * k) + 2)):
+			var p := Vector2((x + 0.5) / k - PATH_EXTENT, (y + 0.5) / k - PATH_EXTENT)
+			var v := maxf(_path_image.get_pixel(x, y).r, much * (1.0 - smoothstep(radius * 0.35, radius, p.distance_to(at))))
+			_path_image.set_pixel(x, y, Color(v, v, v))
+	_path_tex.update(_path_image)
+	get_tree().call_group("meadow", "bare", Rect2(at, Vector2.ZERO).grow(radius), func(p: Vector2, _more: float) -> bool: return p.distance_to(at) < radius * 0.62)
 
 
 ## Water carries its depth in vertex color so shores fade out and foam.

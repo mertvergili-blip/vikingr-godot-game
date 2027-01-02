@@ -23,6 +23,9 @@ var _ambient := 0.5
 func _ready() -> void:
 	_env = (get_node(environment_path) as WorldEnvironment).environment
 	_sky_mat.shader = load("res://assets/shaders/sky.gdshader")
+	# The far fells belong to Norway; England is low.
+	if owner and owner.name == &"England":
+		_sky_mat.set_shader_parameter("ranges", 0.16)
 	# Drawn before any other see-through surface, or it paints over open water.
 	_sky_mat.render_priority = -128
 	_sky_mat.set_shader_parameter("noise_tex", Mats.tex("noise.jpg"))

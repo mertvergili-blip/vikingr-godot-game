@@ -81,6 +81,11 @@ func _ready() -> void:
 
 func _clear_ground() -> void:
 	get_tree().call_group("vegetation", "clear_house", global_transform, Vector2(room.out.x + 0.3, room.out.y + 1.2))
+	var ground := get_tree().get_first_node_in_group("terrain") as Terrain
+	if ground:
+		for far: float in [1.1, 2.6]:
+			var step := global_transform * Vector3(0, 0, room.out.y + far)
+			ground.wear(Vector2(step.x, step.z), 2.1 if far < 2.0 else 1.5, 0.95)
 
 
 func holds(at: Vector3) -> bool:

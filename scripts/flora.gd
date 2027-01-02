@@ -144,8 +144,8 @@ static func tree_mesh(kind: int, plain := false) -> ArrayMesh:
 	return birch() if kind == 3 else conifer(kind, plain)
 
 
-static func rock(variant: int, squash := Vector3(1.0, 0.7, 1.0)) -> ArrayMesh:
-	var key := "rock%d%s" % [variant, squash]
+static func rock(variant: int, squash := Vector3(1.0, 0.7, 1.0), rough := false) -> ArrayMesh:
+	var key := "rock%d%s%s" % [variant, squash, rough]
 	if _meshes.has(key):
 		return _meshes[key]
 	var noise := FastNoiseLite.new()
@@ -157,11 +157,12 @@ static func rock(variant: int, squash := Vector3(1.0, 0.7, 1.0)) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = variant * 17 + 3
 	var cuts: Array = []
-	for i in 9:
-		var n := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.25, 1), rng.randf_range(-1, 1)).normalized()
-		cuts.append([n, rng.randf_range(0.58, 0.86)])
-	var across := 18
-	var up := 11
+	var tilt := Vector3(rng.randf_range(-0.5, 0.5), 1, rng.randf_range(-0.5, 0.5)).normalized()
+	for i in 13:
+		var n := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.45, 0.75), rng.randf_range(-1, 1)).normalized()
+		cuts.append([n, rng.randf_range(0.56, 0.86)])
+	var across := 15 if rough else (22 if Mats.plain else 32)
+	var up := 9 if rough else (13 if Mats.plain else 20)
 	var pts: Array = []
 	for r in up + 1:
 		var row: Array = []
@@ -175,26 +176,52 @@ static func rock(variant: int, squash := Vector3(1.0, 0.7, 1.0)) -> ArrayMesh:
 				if into > 0.05:
 					var hit: float = c[1] / into
 					# Soft minimum: the corner between two faces is rounded.
-					var h := clampf(0.5 + 0.5 * (far - hit) / 0.045, 0.0, 1.0)
-					far = lerpf(far, hit, h) - 0.045 * h * (1.0 - h)
-			far *= 1.12 + noise.get_noise_3dv(d * 1.6) * 0.30
+					var h := clampf(0.5 + 0.5 * (far - hit) / 0.05, 0.0, 1.0)
+					far = lerpf(far, hit, h) - 0.05 * h * (1.0 - h)
+			far *= 1.16 + noise.get_noise_3dv(d * 1.6) * 0.34
+			# Beds of harder and softer stone, tilted, and small breaks.
+			far += 0.016 * sin((d * far).dot(tilt) * 21.0 + noise.get_noise_3dv(d * 2.0) * 4.0) + noise.get_noise_3dv(d * 7.0) * 0.045
 			row.append(d * far * squash)
 		pts.append(row)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(0)
+	# One normal for every face; a corner is smooth only between faces that
+	# hardly turn, so broken edges stay sharp.
+	var faces := {}
+	for r in up:
+		for k in across:
+			var q0: Array = [pts[r][k], pts[r][(k + 1) % across], pts[r + 1][(k + 1) % across], pts[r + 1][k]]
+			for tri: Array in [[0, 2, 1], [0, 3, 2]]:
+				var fn: Vector3 = (q0[tri[2]] - q0[tri[0]]).cross(q0[tri[1]] - q0[tri[0]])
+				if fn.length() < 0.000001:
+					continue
+				for i: int in tri:
+					var key3 := (q0[i] as Vector3).snapped(Vector3.ONE * 0.001)
+					if not faces.has(key3):
+						faces[key3] = []
+					faces[key3].append(fn)
 	for r in up:
 		for k in across:
 			var q := [pts[r][k], pts[r][(k + 1) % across], pts[r + 1][(k + 1) % across], pts[r + 1][k]]
-			for i: int in [0, 2, 1, 0, 3, 2]:
-				var v: Vector3 = q[i]
+			for c: int in 6:
+				var tri: Array = [[0, 2, 1], [0, 3, 2]][c / 3]
+				var v: Vector3 = q[tri[c % 3]]
+				var own: Vector3 = (q[tri[2]] - q[tri[0]]).cross(q[tri[1]] - q[tri[0]])
+				if own.length() < 0.000001:
+					continue
+				var nrm := Vector3.ZERO
+				for fn: Vector3 in faces[v.snapped(Vector3.ONE * 0.001)]:
+					if fn.normalized().dot(own.normalized()) > 0.86:
+						nrm += fn
+				st.set_normal(nrm.normalized())
 				# Lichen and moss where rain lies, damp earth round the foot.
-				var moss := smoothstep(0.30, 0.62, v.y / squash.y + noise.get_noise_3dv(v * 3.0) * 0.5) * 0.38
-				var foot := lerpf(0.58, 1.0, smoothstep(-0.25, 0.30, v.y / squash.y))
-				st.set_color(Color.WHITE.lerp(Color(0.66, 0.74, 0.42), moss) * foot)
+				var spot := noise.get_noise_3dv(v * 4.0 + Vector3.ONE * 9.0)
+				var moss := smoothstep(0.72, 1.25, nrm.normalized().y + noise.get_noise_3dv(v * 2.2) * 1.3) * 0.62
+				var foot := lerpf(0.40, 1.0, smoothstep(-0.30, 0.38, v.y / squash.y))
+				var bare := Color(0.80, 0.80, 0.80).lerp(Color(1.12, 1.06, 0.94), smoothstep(-0.25, 0.3, spot))
+				st.set_color(bare.lerp(Color(0.50, 0.60, 0.26), moss) * foot)
 				st.add_vertex(v)
-	st.generate_normals()
-	st.set_material(Mats.textured("rock", Color(0.95, 0.93, 0.88), 0.62, true))
+	st.set_material(Mats.textured("rock", Color(0.92, 0.91, 0.88), 0.8, true))
 	_meshes[key] = st.commit()
 	return _meshes[key]
 

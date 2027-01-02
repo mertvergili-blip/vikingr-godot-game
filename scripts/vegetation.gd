@@ -18,6 +18,7 @@ var _rng := RandomNumberGenerator.new()
 ## Wider patches on a phone: fewer pieces to draw.
 var CHUNK := 26.0 if Mats.plain else 18.0
 var _terrain: Node
+var _meadow: Meadow
 var _body := StaticBody3D.new()
 
 
@@ -29,6 +30,8 @@ func _ready() -> void:
 	_plant_trees()
 	_place_rocks()
 	_grow_grass()
+	_meadow = Meadow.grow(_terrain as Terrain)
+	add_child(_meadow)
 
 
 func _point(r_min: float, r_max: float) -> Vector2:
@@ -179,8 +182,12 @@ func _place_rocks() -> void:
 		# One shape, turned and sized so variously that nobody sees it is one.
 		sets = [sets[0] + sets[1] + sets[2]]
 	for v in sets.size():
-		for part: Array in _split(sets[v], 6 if Mats.plain else SLICES):
-			add_child(Flora.multimesh(Flora.rock(v), part))
+		for part: Array in _split(sets[v], 6 if Mats.plain else SLICES, 60.0 if Mats.plain else 90.0):
+			var off: bool = Mats.plain and Vector2(part[0].origin.x, part[0].origin.z).length() > 60.0
+			var mi := Flora.multimesh(Flora.rock(v, Vector3(1.0, 0.7, 1.0), off), part)
+			if off:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
 
 
 ## Sorts scenery into slices around the village, so that what lies behind the
@@ -198,7 +205,7 @@ func _split(all: Array, slices := SLICES, ring := 90.0) -> Array:
 
 func _grow_grass() -> void:
 	var chunks: Dictionary = {}
-	for i in (15000 if wild else 21000):
+	for i in (9000 if wild else 11000):
 		var p := _point(0.0, GRASS_RADIUS)
 		if _rng.randf() < smoothstep(25.0, GRASS_RADIUS, p.length()) * 0.3:
 			continue
@@ -215,7 +222,7 @@ func _grow_grass() -> void:
 		var s := _rng.randf_range(0.6, 1.35)
 		chunks[key].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.7, 1.2), s)), Vector3(p.x, y - 0.04, p.y)))
 	_sow_flowers(chunks)
-	var mesh := Flora.tuft("tuft.png", 0.62, Color(0.44, 0.52, 0.36))
+	var mesh := Flora.tuft("tuft.png", 0.54, Color(0.44, 0.52, 0.36))
 	for key: Vector2i in chunks:
 		var origin := Vector3((key.x + 0.5) * CHUNK, 0, (key.y + 0.5) * CHUNK)
 		var list: Array = chunks[key].map(func(t: Transform3D) -> Transform3D: return Transform3D(t.basis, t.origin - origin))
@@ -241,8 +248,9 @@ func clear(r: Rect2) -> void:
 
 
 func _clear_where(r: Rect2, inside: Callable) -> void:
+	_meadow.bare(r, inside)
 	for n: Node in get_children():
-		if n is MultiMeshInstance3D:
+		if n is MultiMeshInstance3D and n != _meadow:
 			var mm: MultiMesh = n.multimesh
 			if n.position != Vector3.ZERO and not Rect2(n.position.x - CHUNK * 0.5, n.position.z - CHUNK * 0.5, CHUNK, CHUNK).intersects(r):
 				continue
@@ -263,7 +271,7 @@ func _sow_flowers(chunks: Dictionary) -> void:
 	for key: Vector2i in chunks:
 		var origin := Vector3((key.x + 0.5) * CHUNK, 0, (key.y + 0.5) * CHUNK)
 		var list: Array = []
-		for i in range(0, chunks[key].size(), 9 if not wild else 24):
+		for i in range(0, chunks[key].size(), 5 if not wild else 14):
 			var t: Transform3D = chunks[key][i]
 			list.append(Transform3D(Basis(Vector3.UP, i * 1.7), t.origin - origin + Vector3(0.3, 0.02, 0.2)))
 		if list.is_empty():

@@ -33,6 +33,11 @@ void fragment() {
 	float woods = smoothstep(0.42, 0.62, n1.b * 0.75 + n2.g * 0.25) * smoothstep(34.0, 52.0, length(uv)) * smoothstep(1.6, 3.0, wpos.y);
 	grass = mix(grass, texture(floor_tex, uv * 0.24).rgb * 1.15, woods * 0.8);
 	vec3 dirt = texture(dirt_tex, uv * 0.28).rgb * (0.85 + 0.4 * n1.g);
+	// Trodden mud: darker where it stays damp, small stones and straw in it.
+	dirt *= mix(vec3(0.62, 0.56, 0.52), vec3(1.05), smoothstep(0.30, 0.62, n2.r * 0.6 + n1.b * 0.4));
+	vec3 n3 = texture(noise_tex, uv * 2.3).rgb;
+	dirt = mix(dirt, vec3(0.17, 0.16, 0.145) * (0.6 + 0.8 * n3.b), smoothstep(0.72, 0.78, n3.r) * 0.75);
+	dirt = mix(dirt, vec3(0.34, 0.26, 0.13), smoothstep(0.74, 0.82, n3.g) * smoothstep(0.4, 0.6, n1.g) * 0.55);
 	vec3 w = pow(abs(wnrm), vec3(4.0));
 	w /= w.x + w.y + w.z;
 	vec3 rock = texture(rock_tex, wpos.zy * 0.12).rgb * w.x + texture(rock_tex, uv * 0.12).rgb * w.y + texture(rock_tex, wpos.xy * 0.12).rgb * w.z;
@@ -42,12 +47,19 @@ void fragment() {
 	path = smoothstep(0.35, 0.65, path + (n2.g - 0.5) * 0.55);
 	float steep = smoothstep(0.80, 0.66, wnrm.y + (n2.r - 0.5) * 0.2);
 	float beach = 1.0 - smoothstep(0.55, 1.15, wpos.y + (n2.r - 0.5) * 0.8);
-	float peaks = smoothstep(38.0, 54.0, wpos.y + n1.g * 16.0) * smoothstep(0.5, 0.78, wnrm.y + (n2.g - 0.5) * 0.4);
+	// High up: bare dark stone in beds, snow only where it can lie, thicker
+	// towards the tops and in the gullies.
+	float high = smoothstep(17.0, 30.0, wpos.y + n1.g * 10.0);
+	vec3 far1 = texture(noise_tex, wpos.zy * vec2(0.021, 0.034)).rgb * w.x + texture(noise_tex, wpos.xy * vec2(0.021, 0.034)).rgb * w.z + n1 * w.y;
+	float beds = 0.5 + 0.5 * sin(wpos.y * 1.15 + (far1.r - 0.5) * 9.0 + wpos.x * 0.05);
+	vec3 crag = rock * mix(vec3(0.50, 0.52, 0.58), vec3(0.92, 0.88, 0.82), smoothstep(0.25, 0.75, far1.g)) * mix(0.72, 1.06, beds);
+	float peaks = smoothstep(36.0, 58.0, wpos.y + (far1.b - 0.5) * 44.0 + snow * 24.0) * smoothstep(0.50, 0.66, wnrm.y + (far1.r - 0.5) * 0.55 + smoothstep(35.0, 75.0, wpos.y) * 0.14);
 
 	vec3 c = mix(grass, dirt, path);
 	c = mix(c, sand, beach);
-	c = mix(c, rock * 1.15, steep);
-	c = mix(c, vec3(0.74, 0.78, 0.84), peaks);
+	c = mix(c, rock * 1.05, steep);
+	c = mix(c, crag, max(high * 0.85, steep * smoothstep(9.0, 18.0, wpos.y)));
+	c = mix(c, vec3(0.66, 0.71, 0.79), peaks);
 	// Winter: deep on the meadows, trodden thin on the paths, gone by the fire.
 	float lying = smoothstep(0.0, 0.45, snow * 1.55 - n2.r * 0.5 - path * 1.05 - 0.05) * smoothstep(0.55, 0.8, wnrm.y)
 		* smoothstep(0.15, 0.6, wpos.y) * smoothstep(2.6, 5.0, length(uv) + n2.g * 2.0);

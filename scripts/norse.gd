@@ -390,6 +390,7 @@ static func house(length: float, width: float, grand := false, build := "", room
 			Structures.shield(kit, Transform3D(Basis(), Vector3(s * 0.85, wall + 1.2, l + 0.13)), Color(0.45, 0.75, 1.0) if s < 0.0 else Color(1.5, 0.45, 0.35), 0.4)
 	root.add_child(Mats.instance(kit.commit()))
 	root.add_child(Mats.snow_cap(snow))
+	root.add_child(_years(profile, w, l, wall, over, dw, build))
 	if room:
 		_shell(root, room, ridge)
 	else:
@@ -397,6 +398,67 @@ static func house(length: float, width: float, grand := false, build := "", room
 		Structures._solid(root, Vector3(width + 1.9, ridge - wall + 0.6, length + 1.8), Vector3(0, (ridge + wall) * 0.5, 0))
 	root.add_child(Structures.smoke(Vector3(0, ridge + 0.3, 0), 0.8))
 	return root
+
+
+## What years of rain, smoke and mud leave on a house: splashes round the
+## foot, moss on the roof, soot where the smoke gets out, streaks under the
+## eaves. One see-through sheet, left out from afar.
+static func _years(profile: Array, w: float, l: float, wall: float, over: float, dw: float, build: String) -> MeshInstance3D:
+	var mat := Mats.grime()
+	var kit := MeshKit.new()
+	var off := LOG + 0.02 if build == "log" else 0.035
+	# A strip of the picture: 0 mud, 1 soot, 2 moss, 3 streaks.
+	var strip := func(row: int, a: Vector3, b: Vector3, low: float, high: float, n: Vector3, strong: float) -> void:
+		var u0 := (a.x + a.z) * 0.31
+		var u1 := u0 + a.distance_to(b) * 0.31
+		var t := Color(1, 1, 1, strong)
+		var p := [Vector3(a.x, high, a.z), Vector3(b.x, high, b.z), Vector3(b.x, low, b.z), Vector3(a.x, low, a.z)]
+		if (p[2] - p[0] as Vector3).cross(p[1] - p[0]).dot(n) < 0.0:
+			p = [p[1], p[0], p[3], p[2]]
+		kit.sheet(mat, p, [Vector2(u0, row * 0.25 + 0.004), Vector2(u1, row * 0.25 + 0.004), Vector2(u1, row * 0.25 + 0.246), Vector2(u0, row * 0.25 + 0.246)], [t, t, t, t], n)
+	for s: float in [-1.0, 1.0]:
+		var n := Vector3(s, 0, 0)
+		strip.call(0, Vector3(s * (w + off), 0, -l), Vector3(s * (w + off), 0, l), 0.30, 1.45, n, 0.95)
+		strip.call(3, Vector3(s * (w + off), 0, -l), Vector3(s * (w + off), 0, l), wall - 1.3, wall - 0.1, n, 0.8)
+		var z := Vector3(0, 0, s)
+		var e := s * (l + (0.18 + LOG if build == "log" else off))
+		if s > 0.0:
+			for q: float in [-1.0, 1.0]:
+				strip.call(0, Vector3(q * (dw * 0.5 + 0.2), 0, e), Vector3(q * w, 0, e), 0.30, 1.5, z, 0.95)
+		else:
+			strip.call(0, Vector3(-w, 0, e), Vector3(w, 0, e), 0.30, 1.45, z, 0.95)
+		# Smoke creeps out under the gable and blackens it.
+		var top: float = _under(profile, 0.0, l, over)
+		var half := 1.0
+		var g := [Vector3(-0.12, top - 0.05, e), Vector3(0.12, top - 0.05, e), Vector3(half, top - 1.25, e), Vector3(-half, top - 1.25, e)]
+		if s < 0.0:
+			g = [g[1], g[0], g[3], g[2]]
+		kit.sheet(mat, g, [Vector2(0.35, 0.255), Vector2(0.65, 0.255), Vector2(0.95, 0.496), Vector2(0.05, 0.496)], [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE], z)
+	for s: float in [-1.0, 1.0]:
+		var segs := 8
+		for i in segs:
+			var z0 := lerpf(-over, over, float(i) / segs)
+			var z1 := lerpf(-over, over, float(i + 1) / segs)
+			var sheets := [[1, 0.0, 0.34, 0.95]] if absf(z0 + z1) < over * 0.55 else []
+			if build != "log":
+				# The side away from the noon sun keeps the damp.
+				sheets.append([2, 0.55, 0.98, 1.0 if s < 0.0 else 0.6])
+				sheets.append([2, 0.12, 0.55, 0.75 if s < 0.0 else 0.3])
+			for k: Array in sheets:
+				var steps := 2
+				for j in steps:
+					var t0 := lerpf(k[1], k[2], float(j) / steps)
+					var t1 := lerpf(k[1], k[2], float(j + 1) / steps)
+					var v0: float = k[0] * 0.25 + 0.006 + 0.238 * j / steps
+					var v1: float = k[0] * 0.25 + 0.006 + 0.238 * (j + 1) / steps
+					var u0: float = (z0 * 0.17 + k[1]) if k[0] == 2 else 0.5 + z0 / (over * 0.9)
+					var u1: float = (z1 * 0.17 + k[1]) if k[0] == 2 else 0.5 + z1 / (over * 0.9)
+					var t := Color(1, 1, 1, k[3])
+					_slab(kit, mat, s, [_on(profile, s, t0, z0, over, 0.155), _on(profile, s, t0, z1, over, 0.155), _on(profile, s, t1, z1, over, 0.155), _on(profile, s, t1, z0, over, 0.155)],
+						[Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)], [t, t, t, t])
+	var mi := Mats.instance(kit.commit(), false)
+	mi.visibility_range_end = 48.0
+	return mi
 
 
 ## Walls, floor, loft and doorstep of a hollow house.

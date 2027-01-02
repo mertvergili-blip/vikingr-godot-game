@@ -77,6 +77,19 @@ static func flat(color: Color, roughness := 0.9, metallic := 0.0, glow := 0.0) -
 	return _cache[key]
 
 
+## Mud, soot, moss and rain streaks, laid over whatever is there.
+static func grime() -> StandardMaterial3D:
+	if not _cache.has("grime"):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = tex("grime.png")
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		m.roughness = 1.0
+		m.metallic_specular = 0.1
+		_cache["grime"] = m
+	return _cache["grime"]
+
+
 static func snow() -> ShaderMaterial:
 	if not _cache.has("snow"):
 		var m := ShaderMaterial.new()
