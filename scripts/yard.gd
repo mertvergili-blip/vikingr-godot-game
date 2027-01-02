@@ -313,14 +313,24 @@ static func tower(step: int) -> Node3D:
 				kit.beam(wood, Vector3(x * 1.3, 6.0, z * 1.3), Vector3(x * 1.3, 8.1, z * 1.3), 0.14)
 			for y: float in [6.55, 7.0]:
 				kit.beam(wood, Vector3(x * 1.36, y, -1.36), Vector3(x * 1.36, y, 1.36), 0.09)
-				kit.beam(wood, Vector3(-1.36, y, x * 1.36), Vector3(1.36, y, x * 1.36), 0.09)
+				# Open where the ladder comes up.
+				kit.beam(wood, Vector3(x * 0.42, y, 1.36), Vector3(x * 1.36, y, 1.36), 0.09)
+			Structures._solid(root, Vector3(0.1, 2.0, 2.9), Vector3(x * 1.38, 7.1, 0))
+			# Solid to people, clear to the camera.
+			(root.get_child(-1) as StaticBody3D).collision_layer = 2
+			Structures._solid(root, Vector3(2.9, 2.0, 0.1), Vector3(0, 7.1, x * 1.38))
+			# Solid to people, clear to the camera.
+			(root.get_child(-1) as StaticBody3D).collision_layer = 2
+		for y: float in [6.55, 7.0]:
+			kit.beam(wood, Vector3(-1.36, y, -1.36), Vector3(1.36, y, -1.36), 0.09)
+		Structures._solid(root, Vector3(2.9, 0.1, 2.9), Vector3(0, 6.04, 0))
 		_cover(kit, snow, 1.35, 1.35, 8.0, 9.2, "reed")
 		for s: float in [-1.0, 1.0]:
 			kit.beam(Norse.timber(true), Vector3(s * 0.26, -0.1, 2.3), Vector3(s * 0.26, 6.6, 1.5), 0.08)
 		for i in 15:
 			var y := 0.3 + i * 0.42
 			kit.beam(Norse.timber(true), Vector3(-0.26, y, 2.27 - y * 0.12), Vector3(0.26, y, 2.27 - y * 0.12), 0.055)
-		for i in 3:
+		for i: int in [0, 2]:
 			Structures.shield(kit, Transform3D(Basis(), Vector3(-0.85 + i * 0.85, 6.75, 1.44)), [Color(1.4, 0.5, 0.35), Color(0.5, 0.65, 1.0), Color(1.4, 0.5, 0.35)][i], 0.36)
 	root.add_child(Mats.instance(kit.commit()))
 	if step == 3:

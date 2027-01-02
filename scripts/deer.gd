@@ -115,7 +115,6 @@ func _build() -> void:
 ## Time saved up while far from the hero.
 var _owed := 0.0
 var _skips := 0
-var _every := 1 + randi() % 8
 
 
 func _process(delta: float) -> void:
@@ -123,14 +122,8 @@ func _process(delta: float) -> void:
 	if state != State.DOWN and state != State.FLEE:
 		_owed += delta
 		_skips += 1
-		if _skips < _every:
+		if _skips < (Heed.every(global_position, get_viewport().get_camera_3d()) if visible else 12):
 			return
-		_every = 1
-		if Mats.plain:
-			var cam := get_viewport().get_camera_3d()
-			var off := cam.global_position.distance_to(global_position) if cam else 0.0
-			if off > 25.0:
-				_every = 8 if not visible or not cam.is_position_in_frustum(global_position + Vector3.UP) else 3 if off > 40.0 else 2
 		delta = minf(_owed, 0.25)
 	_owed = 0.0
 	_skips = 0

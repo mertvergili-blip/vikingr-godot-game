@@ -575,9 +575,80 @@ func _hop(way: String, to: Vector3) -> void:
 	rig.press(0.17)
 
 
+## The watchtower's ladder: its foot, how high he stands on it, which way he
+## goes, and the step between ladder and floor at the top.
+const LADDER_TOP := 6.1
+var _ladder_at := Vector3.ZERO
+var _ladder_h := 0.0
+var _ladder_up := true
+var _ladder_step := 0.0
+var _ladder_rung := 0
+
+
+func climb(at: Vector3, up: bool) -> void:
+	if is_led() or mount or boat or not enabled:
+		return
+	_cancel_work()
+	if armed:
+		_arm(false)
+	sneaking = false
+	_ladder_at = at
+	_ladder_up = up
+	if up:
+		await lead([at + Vector3(0, 0, 2.72)], 0.0, false)
+		if (global_position - at - Vector3(0, 0, 2.72)).slide(Vector3.UP).length() > 1.0 or _passage != "":
+			return
+	_ladder_h = clampf(global_position.y - at.y, 0.0, 0.6) if up else LADDER_TOP
+	_ladder_step = 0.0 if up else 1.0
+	_ladder_rung = int(_ladder_h / 0.42)
+	velocity = Vector3.ZERO
+	_passage = "ladder"
+
+
+func _tick_ladder(delta: float) -> void:
+	var on := _ladder_at + Vector3(0, _ladder_h, 2.29 - 0.12 * _ladder_h + 0.36)
+	var floor_at := _ladder_at + Vector3(0, LADDER_TOP, 0.62)
+	rig.play("Idle")
+	rig.global_rotation.y = lerp_angle(rig.global_rotation.y, 0.0, 1.0 - exp(-10.0 * delta))
+	rig.ladder = Vector4(_ladder_at.x, _ladder_at.y, _ladder_at.z, _ladder_h)
+	if _ladder_up and _ladder_h < LADDER_TOP or not _ladder_up and _ladder_step <= 0.0:
+		_ladder_h = clampf(_ladder_h + delta * (1.25 if _ladder_up else -1.5), 0.0, LADDER_TOP)
+		global_position = global_position.lerp(on, 1.0 - exp(-14.0 * delta))
+		if int(_ladder_h / 0.42) != _ladder_rung:
+			_ladder_rung = int(_ladder_h / 0.42)
+			Sound.play("step_wood%d" % (_ladder_rung % 2), -9.0)
+		if not _ladder_up and _ladder_h <= 0.0:
+			_off_ladder()
+		return
+	_ladder_step = move_toward(_ladder_step, 1.0 if _ladder_up else 0.0, delta / 0.65)
+	var k := smoothstep(0.0, 1.0, _ladder_step)
+	global_position = on.lerp(floor_at, k) + Vector3.UP * 0.18 * sin(k * PI)
+	if k > 0.45:
+		rig.ladder = Vector4.INF
+	if _ladder_up and _ladder_step >= 1.0:
+		_off_ladder()
+
+
+func _off_ladder() -> void:
+	_passage = ""
+	rig.ladder = Vector4.INF
+	velocity = Vector3.ZERO
+	Sound.play("step_wood1", -6.0)
+	if _ladder_up and not Hero.has("tower_seen"):
+		Hero.flags["tower_seen"] = true
+		hud_note("Gözcü kulesi", "Ufku gözle: av hayvanları haritana işlenir")
+
+
+func hud_note(title: String, sub: String) -> void:
+	Interactable.hud(self).banner(title, sub)
+
+
 func _tick_passage(delta: float) -> void:
 	if _passage.begins_with("sit"):
 		_tick_sitting(delta)
+		return
+	if _passage == "ladder":
+		_tick_ladder(delta)
 		return
 	if _passage == "down":
 		_yaw = lerp_angle(_yaw, _hull.rotation.y, 1.0 - exp(-5.0 * delta))
@@ -1164,7 +1235,8 @@ func place(at: Vector3, yaw: float) -> void:
 	_led.clear()
 	_gave_up = true
 	if _passage != "":
-		var aboard := not _passage.begins_with("sit")
+		var aboard := not _passage.begins_with("sit") and _passage != "ladder"
+		rig.ladder = Vector4.INF
 		_passage = ""
 		if boat == null and aboard:
 			come_ashore(null)
@@ -1390,6 +1462,8 @@ func _tick_work(delta: float) -> void:
 
 ## Goes to the right place, takes the tool and sets to.
 func labour(what: Interactable) -> void:
+	if what.toil == "":
+		return
 	_await_release = true
 	var at: Vector3 = what.stand.call(self, what.begun)
 	if ((at - global_position) * Vector3(1, 0, 1)).length() > 0.22:

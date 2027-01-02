@@ -107,8 +107,21 @@ func _pick_target() -> void:
 		_target = Vector2(position.x, position.z)
 
 
+## Time saved up since the last turn, and frames gone by.
+var _owed := 0.0
+var _skips := randi() % 6
+
+
 func _process(delta: float) -> void:
-	if _busy and Engine.get_process_frames() - _plied > 1:
+	_owed += delta
+	_skips += 1
+	if _skips < Heed.every(global_position, get_viewport().get_camera_3d()) and not _talking:
+		return
+	delta = minf(_owed, 0.4)
+	_owed = 0.0
+	var gap := _skips
+	_skips = 0
+	if _busy and Engine.get_process_frames() - _plied > gap + 1:
 		_down_tools()
 	_rig.hail = move_toward(_rig.hail, 1.0 if cheering else 0.0, delta * 2.6)
 	if _night == Night.OUT or _night == Night.KNOCK:

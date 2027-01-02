@@ -301,6 +301,16 @@ func _build_marker(color: Color) -> Still:
 	return pic
 
 
+var _spied: Array = []
+var _spy_left := 0.0
+
+
+## Living things seen from a height stay on the map for a while.
+func spy(what: Array, time: float) -> void:
+	_spied = what
+	_spy_left = time
+
+
 ## Where to go next is looked up five times a second, not in every frame.
 var _look_in := 0.0
 var _goal_kept := []
@@ -328,6 +338,11 @@ func _process(delta: float) -> void:
 	_update_marker(_whisper, hint, player)
 	var others := _others_kept.filter(func(g: Array) -> bool: return not g.is_empty() and is_instance_valid(g[0])) if player and not _mission and not resting and not _alert else []
 	_map.goals = others.map(func(g: Array) -> Array: return [g, Color(0.62, 0.72, 0.45)]) + [[hint, Color(0.55, 0.76, 0.92)], [goal, UI.GOLD]]
+	_spy_left -= delta
+	if _spy_left > 0.0:
+		for n: Variant in _spied:
+			if is_instance_valid(n):
+				_map.goals.append([[n], Color(0.86, 0.42, 0.26)])
 	# The map shows them all; in the air only the nearest is named.
 	if player:
 		var here := player.global_position
@@ -426,8 +441,10 @@ func bark(who: Node3D, text: String, time := 4.0) -> void:
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(l)
-	_barks.append([who, l, time])
+	var pic := Still.of(l)
+	pic.side = 0.5
+	_root.add_child(pic)
+	_barks.append([who, pic, time])
 	# Strangers across the sea speak another tongue.
 	if not who.is_in_group("saxon"):
 		var loud := text.ends_with("!")

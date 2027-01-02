@@ -283,6 +283,40 @@ func _raise_tower(root: Node3D, stage: int) -> void:
 	_stand(Yard.tower(stage), root, at)
 	if stage == 3:
 		root.add_child(Yard.fire_basket(at + Vector3(0.95, 6.75, 0.95)))
+		var up := InteractPoint.create("Kuleye çık", 1.5, func() -> void: _hero().climb(at, true))
+		up.position = at + Vector3(0, 0.8, 2.9)
+		root.add_child(up)
+		var down := InteractPoint.create("Kuleden in", 0.8, func() -> void: _hero().climb(at, false))
+		down.position = at + Vector3(0, 6.6, 1.05)
+		root.add_child(down)
+		var look := InteractPoint.create("Ufku gözle", 1.0, _look_out)
+		look.position = at + Vector3(0, 6.6, -0.9)
+		root.add_child(look)
+
+
+func _hero() -> Node:
+	return get_tree().get_first_node_in_group("player")
+
+
+## From up there the game on the slopes is seen, and shown on the map a while.
+func _look_out() -> void:
+	var hud := Interactable.hud(self)
+	var here := (_hero() as Node3D).global_position
+	var seen: Array = []
+	var count := {}
+	for n: Node in get_tree().root.find_children("*", "Node3D", true, false):
+		var beast := n as Deer
+		if beast == null or beast is Horse or beast.state == Deer.State.DOWN or beast.global_position.distance_to(here) > 170.0:
+			continue
+		var what := "tavşan" if beast is Hare else "tilki" if beast is Fox else "yırtıcı" if beast is Predator else "geyik"
+		seen.append(beast)
+		count[what] = int(count.get(what, 0)) + 1
+	hud.spy(seen, 150.0)
+	if seen.is_empty():
+		hud.toast("Ufuk boş. Ne av var ne yelken")
+		return
+	var words: Array = count.keys().map(func(k: String) -> String: return "%d %s" % [count[k], k])
+	hud.toast("Gördüklerin: %s. Haritana işledin" % ", ".join(words))
 
 
 func _raise_naust(root: Node3D, stage: int) -> void:

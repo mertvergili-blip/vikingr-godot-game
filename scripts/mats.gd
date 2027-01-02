@@ -14,6 +14,10 @@ static func tex(file: String) -> Texture2D:
 	return load(TEX + file)
 
 
+static func known() -> Array:
+	return _cache.values()
+
+
 static func go_plain() -> void:
 	plain = true
 	for m: Material in _cache.values():

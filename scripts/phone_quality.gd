@@ -43,6 +43,10 @@ func _lighten() -> void:
 	for m: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if m.skin == null and m.mesh and m.get_aabb().get_longest_axis_size() * m.global_basis.get_scale().x < 2.6:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# People are a handful of dots beyond this, and every one is a body to bend.
+	for m: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		if m.skin and m.visibility_range_end == 0.0:
+			m.visibility_range_end = 72.0
 	var ground := scene.get_node_or_null("Terrain/MeshInstance3D") as MeshInstance3D
 	if ground:
 		# No hill throws its shadow within the thirty metres that have any.
@@ -70,6 +74,8 @@ func _lighten() -> void:
 			if tufts and tufts.visibility_range_end > 0.0 and tufts.visibility_range_end < 80.0:
 				tufts.visibility_range_end = minf(tufts.visibility_range_end, 40.0)
 				tufts.multimesh.visible_instance_count = tufts.multimesh.instance_count / 2
+
+	WarmUp.start(scene)
 
 
 ## A pail or a shield is a speck long before the edge of the village.
@@ -104,6 +110,7 @@ func _process(delta: float) -> void:
 	var view := get_viewport()
 	# When only thirty are asked for, thirty are enough.
 	var least := 25.0 if Engine.max_fps == 30 else MIN_FPS
+	Heed.strain = clampf(Heed.strain + (0.35 if _frames / _time < least else -0.1), 1.0, 2.5)
 	if _frames / _time < least and view.scaling_3d_scale > LOWEST:
 		view.scaling_3d_scale = maxf(view.scaling_3d_scale - 0.1, LOWEST)
 		_ceiling = view.scaling_3d_scale

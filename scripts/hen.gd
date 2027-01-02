@@ -137,7 +137,18 @@ func _pose(go: float, peck: float, delta: float) -> void:
 	_turn("head", -_bow * 0.40 + nod)
 
 
+var _owed := 0.0
+var _skips := randi() % 6
+
+
 func _process(delta: float) -> void:
+	_owed += delta
+	_skips += 1
+	if _skips < Heed.every(global_position, get_viewport().get_camera_3d()):
+		return
+	delta = minf(_owed, 0.4)
+	_owed = 0.0
+	_skips = 0
 	_t += delta
 	_call -= delta
 	var here := Vector2(position.x, position.z)

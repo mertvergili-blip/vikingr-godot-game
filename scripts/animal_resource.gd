@@ -268,7 +268,18 @@ func _mind_dam(here: Vector2) -> void:
 			_target = home + home.direction_to(here).rotated(2.2) * 1.5
 
 
+var _owed := 0.0
+var _skips := randi() % 6
+
+
 func _process(delta: float) -> void:
+	_owed += delta
+	_skips += 1
+	if _skips < Heed.every(global_position, get_viewport().get_camera_3d()) and not led and not taken and not stray:
+		return
+	delta = minf(_owed, 0.4)
+	_owed = 0.0
+	_skips = 0
 	_t += delta
 	if taken:
 		_lie_dead(delta)

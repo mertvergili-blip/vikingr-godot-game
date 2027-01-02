@@ -360,12 +360,9 @@ func _process(delta: float) -> void:
 
 ## Time to move on by in this frame: 0 while it is not this one's turn.
 func _ration(delta: float, cam: Camera3D, off: float) -> float:
-	var seen := off < 4.0 or (cam != null and (cam.is_position_in_frustum(global_position + Vector3.UP) or cam.is_position_in_frustum(global_position + Vector3.UP * 2.0)))
-	var every := 1
-	if seen:
-		every = 1 if off < 14.0 else 2 if off < 32.0 else 3
-	else:
-		every = 3 if off < 14.0 else 6
+	var every := Heed.every(global_position, cam)
+	if every > 3 and (get_parent() is Fighter or is_in_group("busy")):
+		every = 3
 	if every == 1:
 		if anim.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE:
 			anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
@@ -512,7 +509,9 @@ func _adjust() -> void:
 		_stand_to_shoot()
 	else:
 		_look_around()
-	if boat:
+	if ladder.is_finite():
+		_climb()
+	elif boat:
 		_pull_oars()
 	elif vault >= 0.0:
 		_leap_over()
@@ -1283,6 +1282,36 @@ func seat(at: Vector3, lean: Basis) -> void:
 	scale = size
 	var hip := _skeleton.global_transform * _skeleton.get_bone_global_pose(_bones["pelvis"]).origin
 	global_position += at - hip
+
+
+## Foot of the ladder being climbed, and how high he stands on it.
+var ladder := Vector4.INF
+
+
+## Hand over hand on the rungs of Yard.tower, the left hand with the right foot.
+func _climb() -> void:
+	for l: Dictionary in _legs:
+		l.held = false
+		l.slip = Vector3.ZERO
+		l.down = false
+	var to := _skeleton.global_transform.affine_inverse()
+	_turn_bone(_bones["spine_01"], Quaternion(Vector3.RIGHT, 0.16))
+	for i in 2:
+		# The model looks along +Z, so its left is +X and the world's is -X.
+		var s := 1.0 if i == 0 else -1.0
+		for foot: bool in [true, false]:
+			var ahead := 0.5 if (i == 0) == foot else 0.0
+			var u := ladder.w / 0.84 + ahead
+			var f := u - floorf(u)
+			var y := (floorf(u) + smoothstep(0.0, 0.5, f) - ahead) * 0.84 + (0.30 if foot else 1.56)
+			var out := 0.09 * sin(PI * clampf(f / 0.5, 0.0, 1.0))
+			var rung := Vector3(ladder.x - s * (0.13 if foot else 0.20), ladder.y + y, ladder.z + 2.27 - 0.12 * y + out)
+			if foot:
+				var l: Dictionary = _legs[i]
+				_bend_arm([l.thigh, l.calf, l.foot], to * (rung + Vector3(0, 0.10, 0.12)), Vector3(s * 0.35, 0.1, 1.0), 1.0)
+			else:
+				_bend_arm(_arms[i], to * (rung + Vector3(0, 0.0, 0.09)), Vector3(s * 0.6, -0.8, -0.2), 1.0)
+				_grip(i, Vector3(-s * 0.1, 0.5, 0.85).normalized(), Vector3(-s, 0, 0))
 
 
 ## Leans out to the catch and back again, hands on the oars all the way.
