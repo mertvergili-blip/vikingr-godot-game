@@ -11,8 +11,6 @@ extends Node3D
 const ResourceTree := preload("res://scenes/resource_tree.tscn")
 const GRASS_RADIUS := 78.0
 const SLICES := 8
-## Distance to the middle of a slice from which plain trees will do.
-const PLAIN_FROM := 62.0
 
 var _rng := RandomNumberGenerator.new()
 ## Wider patches on a phone: fewer pieces to draw.
@@ -91,19 +89,13 @@ func _plant_trees() -> void:
 	for kind in 4:
 		if choppable[kind].is_empty():
 			continue
-		var grove := Flora.multimesh(Flora.tree_mesh(kind), choppable[kind].map(func(t: Node3D) -> Transform3D: return t.transform * Transform3D(Basis.from_scale(Vector3.ONE * t.size), Vector3.ZERO)))
+		var sets := [[], [], [], []]
+		sets[kind] = choppable[kind].map(func(t: Node3D) -> Transform3D: return t.transform * Transform3D(Basis.from_scale(Vector3.ONE * t.size), Vector3.ZERO))
+		# One square: every tree keeps its number in both drawings.
+		var grove := Flora.wood(self, sets, 1000.0)
 		for i in choppable[kind].size():
-			choppable[kind][i].stand_in(grove.multimesh, i)
-		add_child(grove)
-	if Mats.plain:
-		_plant_plain(far)
-		return
-	for kind in 4:
-		for part: Array in _split(far[kind]):
-			var forest := Flora.multimesh(Flora.tree_mesh(kind), part)
-			# Mostly beyond shadow range; skipping them halves the triangle count.
-			forest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(forest)
+			choppable[kind][i].stand_in(grove, i)
+	Flora.wood(self, far)
 
 
 ## Ferns, shrubs and fallen trunks keep to the feet of the trees.
@@ -131,37 +123,6 @@ func _undergrowth(trees: Array[Vector2]) -> void:
 			add_child(mi)
 
 
-## Phones: full trees only in the nearest ring and only when close; beyond it
-## two kinds of plain ones, each drawn in a single go.
-func _plant_plain(far: Array) -> void:
-	var plain := [[], []]
-	for kind in 4:
-		for part: Array in _split(far[kind], 4, 62.0):
-			var close: bool = Vector2(part[0].origin.x, part[0].origin.z).length() <= 62.0
-			if close:
-				var forest := Flora.multimesh(Flora.tree_mesh(kind), part)
-				forest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				forest.visibility_range_end = PLAIN_FROM
-				add_child(forest)
-				var dim := Flora.multimesh(Flora.far_tree(kind == 3), part.map(_as_plain.bind(kind)))
-				dim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				dim.visibility_range_begin = PLAIN_FROM
-				add_child(dim)
-			else:
-				plain[1 if kind == 3 else 0].append_array(part.map(_as_plain.bind(kind)))
-	for birch in 2:
-		for part: Array in _split(plain[birch]):
-			var woods := Flora.multimesh(Flora.far_tree(birch == 1), part)
-			woods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(woods)
-
-
-## The three conifers share one plain shape, each at its own height.
-func _as_plain(t: Transform3D, kind: int) -> Transform3D:
-	var k: float = [1.0, 7.0 / 8.5, 10.5 / 8.5, 1.0][kind]
-	return t * Transform3D(Basis.from_scale(Vector3(lerpf(1.0, k, 0.5), k, lerpf(1.0, k, 0.5))), Vector3.ZERO)
-
-
 func _place_rocks() -> void:
 	var sets := [[], [], []]
 	for i in 260:
@@ -184,7 +145,7 @@ func _place_rocks() -> void:
 	for v in sets.size():
 		for part: Array in _split(sets[v], 6 if Mats.plain else SLICES, 60.0 if Mats.plain else 90.0):
 			var off: bool = Mats.plain and Vector2(part[0].origin.x, part[0].origin.z).length() > 60.0
-			var mi := Flora.multimesh(Flora.rock(v, Vector3(1.0, 0.7, 1.0), off), part)
+			var mi := Flora.multimesh(Flora.rock(v, off), part)
 			if off:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)

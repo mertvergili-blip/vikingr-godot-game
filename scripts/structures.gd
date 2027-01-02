@@ -338,7 +338,7 @@ static func wattle_fence(a: Vector3, b: Vector3) -> Node3D:
 
 static func rune_stone(height: float, seed_value: int) -> Node3D:
 	var root := Node3D.new()
-	var mi := Mats.instance(Flora.rock(seed_value % 3, Vector3(0.42, 1.0, 0.24)))
+	var mi := Mats.instance(Flora.stone(seed_value % 3))
 	mi.scale = Vector3.ONE * height * 0.62
 	mi.position.y = height * 0.42
 	root.add_child(mi)

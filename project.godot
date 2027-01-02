@@ -123,6 +123,10 @@ environment/defaults/default_clear_color=Color(0.4, 0.5, 0.6, 1)
 
 [shader_globals]
 
+eye_pos={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 hero_pos={
 "type": "vec3",
 "value": Vector3(0, -1000, 0)

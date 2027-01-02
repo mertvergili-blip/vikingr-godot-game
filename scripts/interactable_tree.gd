@@ -16,7 +16,7 @@ var _stump: MeshInstance3D
 var _chips: CPUParticles3D
 var _trunk: CollisionShape3D
 ## Standing still it is one of many in a shared drawing; see stand_in().
-var _grove: MultiMesh
+var _grove: Array[MultiMeshInstance3D] = []
 var _place := 0
 ## Lying on the ground, this way, waiting to be cut up.
 var _lying := Vector3.ZERO
@@ -42,7 +42,7 @@ func _ready() -> void:
 	_tree.scale = Vector3.ONE * size
 	add_child(_tree)
 	var kit := MeshKit.new()
-	kit.tube(Mats.textured("bark", Color(2.6, 2.5, 2.3) if kind == 3 else Color.WHITE), [Vector3(0, -0.3, 0), Vector3(0, 0.42, 0)], [0.25 * size, 0.19 * size], 9, 0.3)
+	kit.tube(Mats.textured("birchbark" if kind == 3 else "bark", Color(0.80, 0.77, 0.66) if kind == 3 else Color.WHITE), [Vector3(0, -0.3, 0), Vector3(0, 0.42, 0)], [0.25 * size, 0.19 * size], 9, 0.3)
 	kit.tube(Mats.textured("planks", Color(1.9, 1.6, 1.25)), [Vector3(0, 0.42, 0), Vector3(0, 0.425, 0)], [0.19 * size, 0.005], 9)
 	_stump = Mats.instance(kit.commit())
 	_stump.visible = false
@@ -77,21 +77,22 @@ func _ready() -> void:
 
 
 ## From now on `grove` draws this tree, until somebody takes an axe to it.
-func stand_in(grove: MultiMesh, place: int) -> void:
+func stand_in(grove: Array[MultiMeshInstance3D], place: int) -> void:
 	_grove = grove
 	_place = place
 	_tree.hide()
 
 
 func _step_out() -> void:
-	if _grove:
-		_grove.set_instance_transform(_place, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), position - Vector3(0, 5, 0)))
-		_tree.show()
+	for g in _grove:
+		g.multimesh.set_instance_transform(_place, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), position - Vector3(0, 5, 0)))
+	_tree.show()
 
 
 func _step_back() -> void:
-	if _grove and not _felled and _hits == 0:
-		_grove.set_instance_transform(_place, transform * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO))
+	if not _grove.is_empty() and not _felled and _hits == 0:
+		for g in _grove:
+			g.multimesh.set_instance_transform(_place, transform * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO))
 		_tree.hide()
 
 
@@ -215,7 +216,7 @@ func _cut_log(n: int) -> void:
 		tw.tween_property(_tree, "scale", Vector3.ONE * 0.05, 0.55).set_ease(Tween.EASE_IN)
 		tw.tween_callback(_tree.hide)
 		for i in CUTS:
-			var l := Toil.log_(LOG - 0.05, 0.16 * size, Color(2.6, 2.5, 2.3) if kind == 3 else Color.WHITE)
+			var l := Toil.log_(LOG - 0.05, 0.16 * size, "birchbark" if kind == 3 else "bark")
 			add_child(l)
 			_logs.append(l)
 			var at := _ground(global_position + _lying * (0.55 + LOG * (i + 0.5))) + Vector3.UP * 0.15 * size

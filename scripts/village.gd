@@ -56,7 +56,7 @@ func _ready() -> void:
 	for i in 7:
 		var a := TAU * i / 7.0
 		_put(Structures.rune_stone(2.4 + 0.7 * sin(i * 2.3), i), 28 + cos(a) * 4.6, -10 + sin(a) * 4.6, -a + PI * 0.5)
-	var altar := Mats.instance(Flora.rock(1, Vector3(1.0, 0.4, 0.7)))
+	var altar := Mats.instance(Flora.slab())
 	_put(altar, 28, -10, 0.4)
 
 	for p: Array in [[4.6, -8.6, 0.0], [5.5, -8.9, 1.0], [16.3, 5.4, 0.4], [10.3, 4.9, 0.0], [1.0, s - 5.2, 0.0], [-9.2, 14.2, 0.0]]:

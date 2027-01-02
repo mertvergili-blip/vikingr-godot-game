@@ -289,9 +289,9 @@ static func sheaf() -> Node3D:
 
 
 ## One log along X, with pale cut ends.
-static func log_(long: float, r: float, tone := Color.WHITE) -> Node3D:
+static func log_(long: float, r: float, bark := "bark") -> Node3D:
 	var kit := MeshKit.new()
-	kit.tube(Mats.textured("bark", tone), [Vector3(-long * 0.5, 0, 0), Vector3(long * 0.5, 0, 0)], [r, r * 0.94], 9, 0.5)
+	kit.tube(Mats.textured(bark, Color(0.80, 0.77, 0.66) if bark == "birchbark" else Color.WHITE), [Vector3(-long * 0.5, 0, 0), Vector3(long * 0.5, 0, 0)], [r, r * 0.94], 9, 0.5)
 	for s: float in [-1.0, 1.0]:
 		kit.tube(Mats.textured("planks", Color(1.7, 1.45, 1.15)), [Vector3(s * long * 0.5, 0, 0), Vector3(s * (long * 0.5 + 0.004), 0, 0)], [r * 0.95, 0.005], 9)
 	return Mats.instance(kit.commit())

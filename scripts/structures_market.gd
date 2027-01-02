@@ -174,7 +174,7 @@ static func beacon() -> Node3D:
 	var root := Node3D.new()
 	for k in 9:
 		var a := k * TAU / 9.0
-		var stone := Mats.instance(Flora.rock(k % 3, Vector3(1.0, 0.8, 1.0)))
+		var stone := Mats.instance(Flora.rock(k % 3))
 		stone.position = Vector3(cos(a) * 1.35, 0.1, sin(a) * 1.35)
 		stone.rotation.y = a * 2.0
 		stone.scale = Vector3.ONE * 0.36

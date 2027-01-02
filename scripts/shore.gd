@@ -398,9 +398,7 @@ func _mist() -> void:
 		var kind := 3 if i % 5 == 0 else i % 3
 		wood[kind].append(Transform3D(Basis(Vector3.UP, i * 1.7).scaled(Vector3.ONE * (0.8 + 0.4 * absf(sin(i * 0.9)))), _ground(p)))
 		Structures._solid(self, Vector3(0.6, 4.0, 0.6), _ground(p) + Vector3.UP * 2.0)
-	for kind in 4:
-		if not wood[kind].is_empty():
-			add_child(Flora.multimesh(Flora.tree_mesh(kind, Mats.plain), wood[kind]))
+	Flora.wood(self, wood)
 	# White stones on the right way, bones over the wrong ones.
 	for i in WAY.size():
 		var m := MeshInstance3D.new()
@@ -439,7 +437,7 @@ func _bone_pole(p: Vector2) -> void:
 
 func _sacred_tree() -> void:
 	var tree := MeshInstance3D.new()
-	tree.mesh = Flora.tree_mesh(3, Mats.plain)
+	tree.mesh = Flora.tree_mesh(3)
 	tree.scale = Vector3.ONE * 2.1
 	_put(tree, GROVE + Vector2(0, -2.2))
 	Structures._solid(self, Vector3(1.0, 4.0, 1.0), _ground(GROVE + Vector2(0, -2.2)) + Vector3.UP * 2.0)

@@ -110,15 +110,17 @@ static func snow_cap(kit: MeshKit) -> MeshInstance3D:
 	return mi
 
 
-static func foliage(file: String, tint := Color.WHITE, sway := 0.06) -> ShaderMaterial:
-	var key := "fol%s%s%s" % [file, tint, sway]
+static func foliage(file: String, tint := Color.WHITE, sway := 0.06, reach := 0.0) -> ShaderMaterial:
+	var key := "fol%s%s%s%s" % [file, tint, sway, reach]
 	if not _cache.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://assets/shaders/foliage.gdshader")
 		m.set_shader_parameter("tex", tex(file))
 		m.set_shader_parameter("tint", tint)
 		m.set_shader_parameter("sway", sway)
-		m.set_shader_parameter("turns", {"leaves.png": 1.0, "tuft.png": 0.6, "fern.png": 0.55}.get(file, 0.0))
+		m.set_shader_parameter("reach", reach)
+		m.set_shader_parameter("turns", {"birch.png": 1.0, "far_birch.png": 1.0, "tuft.png": 0.6, "fern.png": 0.55}.get(file, 0.0))
+		m.set_shader_parameter("bright", 1.45 if file in ["birch.png", "far_birch.png"] else 1.0)
 		m.set_shader_parameter("sinks", 1.0 if file in ["tuft.png", "fern.png"] else 0.0)
 		_cache[key] = m
 	return _cache[key]

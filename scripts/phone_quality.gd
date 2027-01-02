@@ -71,7 +71,7 @@ func _lighten() -> void:
 	if green:
 		for c in green.get_children():
 			var tufts := c as MultiMeshInstance3D
-			if tufts and tufts.visibility_range_end > 0.0 and tufts.visibility_range_end < 80.0:
+			if tufts and tufts.visibility_range_end > 0.0 and not tufts.is_in_group("wood"):
 				tufts.visibility_range_end = minf(tufts.visibility_range_end, 40.0)
 				tufts.multimesh.visible_instance_count = tufts.multimesh.instance_count / 2
 
