@@ -875,6 +875,12 @@ func succeed(cause: String) -> void:
 	Hero.might = int(taught.get("might", 1))
 	for f: String in ["wounds", "scars", "scar_day", "fever_day", "marked_day", "tattoo_refused"]:
 		Hero.flags.erase(f)
+	# Half of what the hands knew is handed down; the road is one's own.
+	var hands: Dictionary = Hero.flags.get("craft", {})
+	for c: String in hands:
+		hands[c] = int(hands[c]) / 2
+	for f: String in ["calling", "today", "meal"]:
+		Hero.flags.erase(f)
 	Fame.player_fame = int(Fame.player_fame * 0.6)
 	s["raids_before"] = Hero.raids
 	s["elder"] = spouse()

@@ -627,6 +627,7 @@ func _take(amount: float, from: Node3D, close: bool) -> void:
 	if not is_alive():
 		return
 	health -= amount * (1.5 if act == Act.ROAM else 1.0)
+	_by_hero = from.is_in_group("player")
 	wounded = health < full_health * 0.5
 	Sound.play_at("hit%d" % (randi() % 2), global_position, 0.0)
 	_tufts_fly()
@@ -674,7 +675,13 @@ func _tufts_fly() -> void:
 	get_tree().create_timer(1.2).timeout.connect(p.queue_free)
 
 
+var _by_hero := false
+
+
 func _die() -> void:
+	if _by_hero:
+		Craft.learn("fight", 4)
+		Calling.did("fight", 1)
 	_mark.text = ""
 	remove_from_group("beast")
 	Sound.play_at("whine" if kind == "wolf" else "bear", global_position, 0.0)

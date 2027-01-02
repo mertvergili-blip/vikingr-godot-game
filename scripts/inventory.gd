@@ -20,6 +20,8 @@ var resources: Dictionary = {
 
 func add(resource_name: String, amount: int) -> void:
 	resources[resource_name] = get_amount(resource_name) + amount
+	if amount < 0:
+		Craft.settle(resource_name)
 	resource_changed.emit(resource_name, resources[resource_name])
 
 

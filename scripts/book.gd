@@ -5,7 +5,7 @@ extends Control
 
 signal closed()
 
-const TABS := {"bag": "Heybe", "saga": "Saga", "folk": "Köy", "self": "Ben"}
+const TABS := {"bag": "Heybe", "saga": "Saga", "way": "Yol", "folk": "Köy", "self": "Ben"}
 const TOOL_NAMES := {"axe": ["Babanın baltası", "Keskin balta", "Usta baltası"], "sickle": ["", "Demir orak"], "hook": ["", "Çift kanca"], "boots": ["", "Yumuşak çizme"]}
 
 var _tab := "bag"
@@ -61,7 +61,7 @@ func _turn(tab: String) -> void:
 func _refresh() -> void:
 	UI.clear(_tabs)
 	for t: String in TABS:
-		var b := UI.small_button(TABS[t], 132)
+		var b := UI.small_button(TABS[t], 112)
 		b.add_theme_stylebox_override("normal", UI.button("", t == _tab).get_theme_stylebox("normal"))
 		b.pressed.connect(_turn.bind(t))
 		_tabs.add_child(b)
@@ -74,6 +74,7 @@ func _refresh() -> void:
 		"saga": _saga()
 		"folk": _folk()
 		"self": _self()
+		"way": _way()
 
 
 func _heading(text: String, sub: String) -> void:
@@ -85,8 +86,11 @@ func _heading(text: String, sub: String) -> void:
 
 func _bag() -> void:
 	_heading("Heybe", _hunger())
+	var v := _scroller()
+	if Kitchen.inside() != "":
+		v.add_child(_wrapped(Kitchen.inside(), 19, Color(0.20, 0.36, 0.14)))
 	for l: String in Wounds.lines():
-		_body.add_child(_wrapped(l, 19, UI.RUST))
+		v.add_child(_wrapped(l, 19, UI.RUST))
 	if Wounds.open():
 		var wrap := UI.small_button("Yaranı sar  (1 yün)", 300)
 		wrap.disabled = Inventory.get_amount("wool") < 1
@@ -95,19 +99,19 @@ func _bag() -> void:
 			Sound.play("harvest", -10.0)
 			get_tree().call_group("player", "show_wounds")
 			_refresh.call_deferred())
-		_body.add_child(wrap)
+		v.add_child(wrap)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 34)
 	grid.add_theme_constant_override("v_separation", 12)
-	_body.add_child(grid)
+	v.add_child(grid)
 	for res: String in Interactable.hud(self).NAMES:
 		var n: int = Inventory.get_amount(res)
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
 		h.custom_minimum_size = Vector2(312, 52)
 		h.add_child(UI.icon(res, 46))
-		var l := UI.ink("%s  ×%d" % [Interactable.hud(self).NAMES[res], n], 22)
+		var l := UI.ink("%s  ×%d%s" % [Interactable.hud(self).NAMES[res], n, "  (%d iyi)" % Craft.fine(res) if Craft.fine(res) > 0 else ""], 22)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(l)
 		h.modulate.a = 1.0 if n > 0 else 0.45
@@ -129,28 +133,28 @@ func _bag() -> void:
 		if TOOL_NAMES[t][level] != "":
 			gear.append(TOOL_NAMES[t][level])
 	if Forge.axe() != "":
-		gear.append(Forge.weapon_name())
+		gear.append(Craft.named("axe", Forge.weapon_name()))
 	if Hero.shield:
-		gear.append("%s kalkan%s" % [Forge.COLORS[Hero.flags.get("shield_color", "red")][0], ", demir çemberli" if Forge.rimmed() else ""])
+		gear.append("%s%s kalkan%s" % [Craft.MADE[Craft.quality("shield")] + " " if Craft.quality("shield") > 0 else "", Forge.COLORS[Hero.flags.get("shield_color", "red")][0], ", demir çemberli" if Forge.rimmed() else ""])
 	if Hero.sword:
-		gear.append("Kılıç")
+		gear.append(Craft.named("sword", "Kılıç"))
 	if Hero.bow:
 		gear.append("Babanın yayı, %d ok" % Hero.arrows)
 	if Hero.has("ring_found") and not Hero.has("ring_returned"):
 		gear.append("Torvald'ın gümüş halkası")
-	_body.add_child(UI.divider(660))
-	_body.add_child(_wrapped("Üzerinde: " + ", ".join(gear), 20))
+	v.add_child(UI.divider(660))
+	v.add_child(_wrapped("Üzerinde: " + ", ".join(gear), 20))
 	if Hero.sword:
 		var b := UI.small_button("Dövüşte: %s. Değiştir" % ("kılıç" if Forge.wields_sword() else Forge.weapon_name().to_lower()), 420)
 		b.pressed.connect(func() -> void:
 			Forge.swap()
 			_refresh.call_deferred())
-		_body.add_child(b)
+		v.add_child(b)
 
 
 func _hunger() -> String:
 	if Hero.food < 15.0:
-		return "Açlıktan başın dönüyor. Bir şeyler yemelisin."
+		return "Karnın boş. Sıcak bir yemek günü değiştirir."
 	if Hero.food < 45.0:
 		return "Karnın gurulduyor."
 	return "Tok ve hazırsın."
@@ -225,7 +229,7 @@ func _folk() -> void:
 
 
 func _self() -> void:
-	_heading(Hero.full_name(), "%s, %d yaşında" % [Fame.get_title(), Folk.hero_age()])
+	_heading(Hero.full_name(), "%s, %d yaşında" % [Fame.get_title() + (", " + Calling.title() if Calling.title() != "" else ""), Folk.hero_age()])
 	_meter("Şöhretin", float(Fame.player_fame), Fame.next_goal(), Color(0.62, 0.42, 0.13))
 	if Uprising.fate() == "":
 		_meter("Steinar'ın şöhreti", Fame.steinar_fame, Fame.next_goal(), UI.RUST)
@@ -254,6 +258,65 @@ func _self() -> void:
 	for line: String in Kin.lines():
 		_body.add_child(_wrapped(line, 19, UI.INK_SOFT))
 	_body.add_child(_wrapped("Freydis müttefikin." if Perks.allied else "Henüz seninle birlikte ant içen yok.", 21))
+
+
+func _scroller() -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(668, 305 if UI.touch() else 360)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_body.add_child(scroll)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 7)
+	scroll.add_child(v)
+	return v
+
+
+func _way() -> void:
+	var w := Calling.way()
+	if w == "":
+		_heading("Yolun", "Üç yol var. Birini seç, sonra istersen değiştirirsin.")
+	else:
+		_heading(Calling.WAYS[w]["n"], Calling.WAYS[w]["say"])
+	var v := _scroller()
+	if w != "":
+		var t := Calling.today()
+		var need: int = Calling.DAYS[t[1]][1]
+		v.add_child(UI.ink(("✓  Bugünün işi bitti" if int(t[2]) >= need else "Bugün: %s  (%d/%d, +5 altın)" % [Calling.DAYS[t[1]][0], t[2], need]), 21, UI.RUST))
+		for s: Array in Calling.steps(w):
+			var ok := Calling.done(s)
+			var l := UI.ink("%s  %s%s" % ["✓" if ok else "·", s[0], "  (%d/%d)" % [s[1], s[2]] if not ok and int(s[2]) > 1 else ""], 20, UI.INK_SOFT if ok else UI.INK)
+			v.add_child(l)
+		v.add_child(_wrapped("Sonunda: %s. Meydana adına taş dikilir." % Calling.WAYS[w]["gift"], 18, UI.INK_SOFT))
+	for other: String in Calling.WAYS:
+		if other == w:
+			continue
+		var h := HBoxContainer.new()
+		var l := _wrapped("%s. %s" % [Calling.WAYS[other]["n"], Calling.WAYS[other]["say"]], 19, UI.INK if w == "" else UI.INK_SOFT)
+		l.custom_minimum_size.x = 500
+		h.add_child(l)
+		var b := UI.small_button("Seç" if w == "" else "Değiştir", 120)
+		b.pressed.connect(func() -> void:
+			Calling.choose(other)
+			_refresh.call_deferred())
+		h.add_child(b)
+		v.add_child(h)
+	v.add_child(UI.divider(600))
+	v.add_child(UI.ink("Ellerinin bildiği", 24, UI.RUST, true))
+	var known := Craft.NAMES.keys()
+	known.sort_custom(func(a: String, b: String) -> bool: return Craft.practice(a) > Craft.practice(b))
+	for c: String in known:
+		var r := Craft.rank(c)
+		var h := HBoxContainer.new()
+		var l := UI.ink("%s: %s" % [Craft.NAMES[c], Craft.title(c)], 19)
+		l.custom_minimum_size.x = 290
+		h.add_child(l)
+		var top: int = Craft.STEPS[mini(r + 1, 3)]
+		var b := UI.bar(Color(0.62, 0.42, 0.13), 330, 9)
+		b.value = 1.0 if r == 3 else clampf(inverse_lerp(Craft.STEPS[r], top, Craft.practice(c)), 0.0, 1.0)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(b)
+		v.add_child(h)
+		v.add_child(UI.ink("    " + Craft.GIVES[c], 16, UI.INK_SOFT))
 
 
 func _meter(text: String, value: float, top: float, color: Color) -> void:

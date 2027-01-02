@@ -223,3 +223,222 @@ static func fire_basket(at: Vector3) -> Node3D:
 	root.add_child(Structures.fire_light(Vector3(0, 0.7, 0), 6.0, 0.9))
 	root.position = at
 	return root
+
+
+## Silver rings on the haft of a well made axe, twice as many for a master's.
+static func bands(quality: int) -> Node3D:
+	var kit := MeshKit.new()
+	var silver := Mats.flat(Color(0.86, 0.85, 0.80), 0.25, 0.85)
+	for i in 1 + quality:
+		kit.tube(silver, [Vector3(0, 0.13 + i * 0.055, 0), Vector3(0, 0.155 + i * 0.055, 0)], [0.0205, 0.0205], 9)
+	return Mats.instance(kit.commit(), false)
+
+
+## A turf roof on posts: w and l are half sizes, ridge along Z.
+static func _cover(kit: MeshKit, snow: MeshKit, w: float, l: float, wall: float, ridge: float, cover: String) -> void:
+	var run := Vector2(w + 0.5, ridge - wall + 0.34)
+	for s: float in [-1.0, 1.0]:
+		var turn := Basis(Vector3.BACK, -s * run.angle())
+		var at := Vector3(s * (w + 0.5) * 0.5, (ridge + wall - 0.34) * 0.5 + 0.1, 0)
+		for k in 3:
+			var t := (k - 1.0) * run.length() / 3.0
+			kit.box(Norse.sheet(cover), Transform3D(turn * Basis(Vector3.BACK, s * 0.06), at + turn * Vector3(s * t, 0.03 * (1 - k), 0)), Vector3(run.length() / 3.0 + 0.12, 0.18, l * 2 + 0.8 - k * 0.04), 0, 1.0)
+		kit.box(Structures._dark(), Transform3D(turn, at - turn * Vector3(0, 0.12, 0)), Vector3(run.length(), 0.05, l * 2 + 0.6), 0)
+		snow.box(Mats.snow(), Transform3D(turn, at + turn * Vector3(0, 0.13, 0)), Vector3(run.length() + 0.05, 0.12, l * 2 + 0.84), 0)
+		for z: float in [-l - 0.42, l + 0.42]:
+			kit.beam(Norse.timber(), Vector3(s * (w + 0.52), wall - 0.3, z), Vector3(-s * 0.25, ridge + 0.42, z), 0.08, 0.17)
+	kit.beam(Structures._dark(), Vector3(0, ridge + 0.12, -l - 0.4), Vector3(0, ridge + 0.12, l + 0.4), 0.16)
+
+
+## The ships' winter house: open to the sea at +Z, a boat on rollers inside.
+static func boathouse() -> Node3D:
+	var root := Node3D.new()
+	var kit := MeshKit.new()
+	var snow := MeshKit.new()
+	var w := 2.1
+	var l := 3.6
+	var wall := 1.7
+	var ridge := 3.6
+	for s: float in [-1.0, 1.0]:
+		Norse.stones(kit, Vector3(s * w, 0.05, -l), Vector3(s * w, 0.05, l), 0.26, s)
+		for i in 5:
+			var z := lerpf(-l, l, i / 4.0)
+			kit.beam(Norse.timber(), Vector3(s * w, -0.3, z), Vector3(s * w, wall + 0.1, z), 0.2)
+			kit.beam(Norse.timber(), Vector3(s * (w + 0.1), wall, z), Vector3(0, ridge, z), 0.12)
+		for r in 5:
+			kit.box(Norse.timber(r % 2 == 0), Transform3D(Basis(), Vector3(s * w, 0.42 + r * 0.28, 0)), Vector3(0.08, 0.27, l * 2), 2)
+		Structures._solid(root, Vector3(0.4, 3.0, l * 2 + 0.3), Vector3(s * w, 1.2, 0))
+	for r in 11:
+		var y := 0.42 + r * 0.28
+		var half := w if y < wall else w * maxf(1.0 - (y - wall) / (ridge - wall), 0.05)
+		kit.box(Norse.timber(r % 2 == 1), Transform3D(Basis(), Vector3(0, y, -l)), Vector3(half * 2.0, 0.27, 0.08), 0)
+	Structures._solid(root, Vector3(w * 2.0, 3.0, 0.4), Vector3(0, 1.2, -l))
+	for i in 5:
+		kit.tube(Mats.textured("bark"), [Vector3(-1.1, 0.12, -l + 1.0 + i * 1.4), Vector3(1.1, 0.12, -l + 1.0 + i * 1.4)], [0.10, 0.10], 8)
+	# Coils and a spare oar against the wall.
+	kit.tube(Norse.timber(true), [Vector3(w - 0.35, 0.3, -2.4), Vector3(w - 0.3, 1.5, 1.6)], [0.035, 0.03], 7)
+	kit.box(Norse.timber(true), Transform3D(Basis(Vector3.RIGHT, -0.29), Vector3(w - 0.3, 1.6, 1.95)), Vector3(0.03, 0.18, 0.8), 2)
+	_cover(kit, snow, w, l, wall, ridge, "turf")
+	root.add_child(Mats.instance(kit.commit()))
+	root.add_child(Mats.snow_cap(snow))
+	var hull := Structures.boat()
+	hull.position = Vector3(-0.1, 0.42, 0.3)
+	root.add_child(hull)
+	return root
+
+
+## Four legs and a roofed platform above the thatch. step 1 and 2 on the way.
+static func tower(step: int) -> Node3D:
+	var root := Node3D.new()
+	var kit := MeshKit.new()
+	var snow := MeshKit.new()
+	var wood := Norse.timber() if step == 3 else Mats.textured("planks", Color(1.35, 1.12, 0.85))
+	var top := 6.0 if step > 1 else 3.2
+	var leg := func(x: float, z: float, y: float) -> Vector3: return Vector3(x * lerpf(1.55, 1.1, y / 6.0), y, z * lerpf(1.55, 1.1, y / 6.0))
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			kit.beam(wood, leg.call(x, z, 0.0) + Vector3(0, -0.5, 0), leg.call(x, z, top), 0.22)
+			Structures._solid(root, Vector3(0.4, 3.0, 0.4), Vector3(x * 1.5, 1.2, z * 1.5))
+	for k in (3 if step > 1 else 1):
+		var a := 0.5 + k * 1.9
+		for s: float in [-1.0, 1.0]:
+			kit.beam(wood, leg.call(-1.0, s, a), leg.call(1.0, s, a + 1.7), 0.10)
+			kit.beam(wood, leg.call(s, 1.0, a), leg.call(s, -1.0, a + 1.7), 0.10)
+	if step > 1:
+		for i in 9:
+			kit.box(Structures._wood(), Transform3D(Basis(), Vector3(-1.32 + i * 0.33, 6.05, 0)), Vector3(0.31, 0.08, 2.9), 2)
+	if step == 3:
+		for x: float in [-1.0, 1.0]:
+			for z: float in [-1.0, 1.0]:
+				kit.beam(wood, Vector3(x * 1.3, 6.0, z * 1.3), Vector3(x * 1.3, 8.1, z * 1.3), 0.14)
+			for y: float in [6.55, 7.0]:
+				kit.beam(wood, Vector3(x * 1.36, y, -1.36), Vector3(x * 1.36, y, 1.36), 0.09)
+				kit.beam(wood, Vector3(-1.36, y, x * 1.36), Vector3(1.36, y, x * 1.36), 0.09)
+		_cover(kit, snow, 1.35, 1.35, 8.0, 9.2, "reed")
+		for s: float in [-1.0, 1.0]:
+			kit.beam(Norse.timber(true), Vector3(s * 0.26, -0.1, 2.3), Vector3(s * 0.26, 6.6, 1.5), 0.08)
+		for i in 15:
+			var y := 0.3 + i * 0.42
+			kit.beam(Norse.timber(true), Vector3(-0.26, y, 2.27 - y * 0.12), Vector3(0.26, y, 2.27 - y * 0.12), 0.055)
+		for i in 3:
+			Structures.shield(kit, Transform3D(Basis(), Vector3(-0.85 + i * 0.85, 6.75, 1.44)), [Color(1.4, 0.5, 0.35), Color(0.5, 0.65, 1.0), Color(1.4, 0.5, 0.35)][i], 0.36)
+	root.add_child(Mats.instance(kit.commit()))
+	if step == 3:
+		root.add_child(Mats.snow_cap(snow))
+	return root
+
+
+## Clay dome under a roof on posts, a kneading table and fish on the smoke rack.
+static func bakehouse() -> Node3D:
+	var root := Node3D.new()
+	var kit := MeshKit.new()
+	var snow := MeshKit.new()
+	var w := 1.75
+	var l := 1.7
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			kit.beam(Norse.timber(), Vector3(x * w, -0.4, z * l), Vector3(x * w, 2.15, z * l), 0.19)
+			Structures._solid(root, Vector3(0.3, 3.0, 0.3), Vector3(x * w, 1.2, z * l))
+		kit.beam(Norse.timber(), Vector3(x * w, 2.1, -l), Vector3(x * w, 2.1, l), 0.16)
+	for r in 5:
+		kit.box(Norse.timber(r % 2 == 0), Transform3D(Basis(), Vector3(0, 0.3 + r * 0.28, -l)), Vector3(w * 2.0, 0.27, 0.08), 0)
+	Structures._solid(root, Vector3(w * 2.0, 3.0, 0.3), Vector3(0, 1.2, -l))
+	# The oven: stones below, a dome of clay, a mouth with embers.
+	var at := Vector3(-0.5, 0, -0.75)
+	kit.box(Norse.sheet("stones"), Transform3D(Basis(), at + Vector3(0, 0.25, 0)), Vector3(1.7, 0.75, 1.5), 1, 1.0)
+	var clay := Mats.textured("dirt", Color(1.9, 1.35, 1.0), 1.0)
+	var rings: Array = []
+	var wide: Array = []
+	for i in 8:
+		var a := i * PI * 0.5 / 7.0
+		rings.append(at + Vector3(0, 0.60 + sin(a) * 0.78, -0.08))
+		wide.append(maxf(cos(a) * 0.72, 0.03))
+	kit.tube(clay, rings, wide, 16, 1.0)
+	kit.tube(clay, [at + Vector3(0, 1.25, -0.2), at + Vector3(0, 1.75, -0.25)], [0.16, 0.13], 9)
+	kit.box(Mats.flat(Color(0.03, 0.02, 0.02)), Transform3D(Basis(), at + Vector3(0, 0.82, 0.55)), Vector3(0.50, 0.40, 0.16))
+	kit.box(Mats.flat(Color(0.95, 0.28, 0.04), 1.0, 0.0, 1.6), Transform3D(Basis(), at + Vector3(0, 0.67, 0.60)), Vector3(0.42, 0.07, 0.10))
+	kit.tube(clay, [at + Vector3(-0.32, 0.62, 0.62), at + Vector3(-0.28, 0.98, 0.62), at + Vector3(0, 1.12, 0.60), at + Vector3(0.28, 0.98, 0.62), at + Vector3(0.32, 0.62, 0.62)], [0.07, 0.07, 0.075, 0.07, 0.07], 7)
+	Structures._solid(root, Vector3(1.7, 2.0, 1.5), at + Vector3(0, 0.7, 0))
+	# Table with loaves.
+	kit.box(Norse.timber(true), Transform3D(Basis(), Vector3(1.25, 0.78, 0.35)), Vector3(0.62, 0.07, 1.7), 2)
+	for z: float in [-0.35, 1.05]:
+		kit.beam(Norse.timber(), Vector3(1.05, 0, z), Vector3(1.05, 0.76, z), 0.08)
+		kit.beam(Norse.timber(), Vector3(1.45, 0, z), Vector3(1.45, 0.76, z), 0.08)
+	Structures._solid(root, Vector3(0.62, 1.2, 1.7), Vector3(1.25, 0.5, 0.35))
+	var crust := Mats.textured("dirt", Color(2.0, 1.25, 0.65))
+	for i in 5:
+		var p := Vector3(1.15 + (i % 2) * 0.24, 0.815, -0.25 + i * 0.28)
+		kit.tube(crust, [p, p + Vector3(0, 0.02, 0), p + Vector3(0, 0.07, 0), p + Vector3(0, 0.095, 0)], [0.10, 0.125, 0.095, 0.01], 10)
+	# Split fish hung in the smoke.
+	kit.tube(Norse.timber(true), [Vector3(-w, 1.95, 0.9), Vector3(w, 1.95, 0.9)], [0.025, 0.025], 6)
+	var flesh := Mats.flat(Color(0.52, 0.30, 0.14), 0.7)
+	for i in 7:
+		var x := -1.4 + i * 0.27
+		kit.tube(flesh, [Vector3(x, 1.95, 0.9), Vector3(x, 1.86, 0.9), Vector3(x, 1.68, 0.9), Vector3(x, 1.52, 0.9), Vector3(x, 1.44, 0.9)], [0.008, 0.022, 0.045, 0.018, 0.03], 6)
+	_cover(kit, snow, w, l, 2.15, 3.25, "reed")
+	# Keeps the eye of the camera under the roof or well above it.
+	Structures._solid(root, Vector3(w * 2.0 + 0.8, 0.9, l * 2.0 + 0.8), Vector3(0, 2.65, 0))
+	root.add_child(Mats.instance(kit.commit()))
+	root.add_child(Mats.snow_cap(snow))
+	root.add_child(Structures.fire_light(at + Vector3(0, 0.9, 1.0), 3.0, 0.8))
+	return root
+
+
+## A standing stone with the sign of the way that was walked, cut and painted.
+static func way_stone(way: String) -> Node3D:
+	var root := Structures.rune_stone(2.5, 4)
+	var kit := MeshKit.new()
+	var red := Mats.flat(Color(0.62, 0.13, 0.08), 0.9)
+	var z := 0.44
+	match way:
+		"sword":
+			kit.box(red, Transform3D(Basis(), Vector3(0, 1.35, z)), Vector3(0.07, 0.95, 0.03))
+			kit.box(red, Transform3D(Basis(), Vector3(0, 1.02, z)), Vector3(0.36, 0.07, 0.03))
+		"sea":
+			for i in 5:
+				var a := PI * (i + 0.5) / 5.0
+				kit.box(red, Transform3D(Basis(Vector3.BACK, a + PI * 0.5), Vector3(cos(a) * 0.3, 1.2 - sin(a) * 0.2, z)), Vector3(0.24, 0.06, 0.03))
+			kit.box(red, Transform3D(Basis(), Vector3(0, 1.4, z)), Vector3(0.05, 0.75, 0.03))
+			kit.box(red, Transform3D(Basis(), Vector3(0, 1.55, z)), Vector3(0.38, 0.34, 0.025))
+		_:
+			for s: float in [-1.0, 1.0]:
+				kit.box(red, Transform3D(Basis(Vector3.BACK, s * 0.7), Vector3(-s * 0.17, 1.6, z)), Vector3(0.07, 0.5, 0.03))
+				kit.box(red, Transform3D(Basis(), Vector3(s * 0.24, 1.2, z)), Vector3(0.06, 0.5, 0.03))
+			kit.box(red, Transform3D(Basis(), Vector3(0, 0.96, z)), Vector3(0.52, 0.06, 0.03))
+	root.add_child(Mats.instance(kit.commit(), false))
+	return root
+
+
+## Iron pot on a chain under three poles, or a flat stone with dough on it.
+static func pot(flat: bool) -> Node3D:
+	var root := Node3D.new()
+	var kit := MeshKit.new()
+	var iron := Mats.flat(Color(0.16, 0.16, 0.17), 0.6, 0.5)
+	if flat:
+		kit.tube(Mats.textured("rock", Color(0.6, 0.58, 0.56)), [Vector3(0, 0.50, 0), Vector3(0, 0.51, 0), Vector3(0, 0.55, 0), Vector3(0, 0.555, 0)], [0.02, 0.27, 0.27, 0.02], 14)
+		for i in 3:
+			var p := Vector3(cos(i * TAU / 3.0) * 0.13, 0.555, sin(i * TAU / 3.0) * 0.13)
+			kit.tube(Mats.textured("dirt", Color(2.3, 1.8, 1.2)), [p, p + Vector3(0, 0.01, 0), p + Vector3(0, 0.035, 0), p + Vector3(0, 0.045, 0)], [0.07, 0.10, 0.085, 0.01], 10)
+		for a: float in [0.4, 2.5, 4.6]:
+			kit.tube(Mats.textured("rock"), [Vector3(cos(a) * 0.2, 0.0, sin(a) * 0.2), Vector3(cos(a) * 0.2, 0.5, sin(a) * 0.2)], [0.07, 0.05], 6)
+	else:
+		kit.tube(iron, [Vector3(0, 0.38, 0), Vector3(0, 0.40, 0), Vector3(0, 0.50, 0), Vector3(0, 0.62, 0), Vector3(0, 0.70, 0), Vector3(0, 0.70, 0), Vector3(0, 0.63, 0)], [0.03, 0.15, 0.225, 0.235, 0.20, 0.185, 0.19], 14)
+		kit.tube(Mats.flat(Color(0.52, 0.34, 0.16), 0.4), [Vector3(0, 0.655, 0), Vector3(0, 0.66, 0)], [0.19, 0.01], 14)
+		for i in 6:
+			kit.box(Mats.flat([Color(0.70, 0.36, 0.14), Color(0.80, 0.74, 0.52), Color(0.34, 0.20, 0.12)][i % 3], 0.6), Transform3D(Basis.from_euler(Vector3(i, i * 2.0, 0)), Vector3(cos(i * 1.05) * 0.11, 0.662, sin(i * 1.05) * 0.11)), Vector3(0.05, 0.03, 0.04))
+		for s: float in [-1.0, 1.0]:
+			kit.tube(iron, [Vector3(s * 0.2, 0.68, 0), Vector3(s * 0.14, 0.90, 0), Vector3(0, 1.0, 0)], [0.008, 0.008, 0.008], 5)
+		kit.tube(iron, [Vector3(0, 1.0, 0), Vector3(0, 1.62, 0)], [0.007, 0.007], 5)
+		for a: float in [0.5, 2.6, 4.7]:
+			kit.tube(Mats.textured("bark", Color(1.2, 1.05, 0.9)), [Vector3(cos(a) * 0.62, 0.0, sin(a) * 0.62), Vector3(-cos(a) * 0.05, 1.78, -sin(a) * 0.05)], [0.03, 0.022], 6)
+	root.add_child(Mats.instance(kit.commit()))
+	return root
+
+
+## A wooden bowl of something hot, held at 0.
+static func bowl() -> Node3D:
+	var kit := MeshKit.new()
+	var wood := Mats.textured("planks", Color(0.95, 0.72, 0.50), 2.0)
+	kit.tube(wood, [Vector3(0, -0.03, 0), Vector3(0, -0.028, 0), Vector3(0, 0.0, 0), Vector3(0, 0.035, 0), Vector3(0, 0.03, 0)], [0.005, 0.035, 0.06, 0.072, 0.064], 11)
+	kit.tube(Mats.flat(Color(0.52, 0.34, 0.16), 0.4), [Vector3(0, 0.022, 0), Vector3(0, 0.024, 0)], [0.063, 0.003], 11)
+	return Mats.instance(kit.commit())

@@ -312,6 +312,10 @@ class StrawMan extends Node3D:
 		return true
 
 	func hit(power: float, from: Node3D) -> void:
+		# Straw teaches only so much.
+		if Craft.practice("fight") < 40:
+			Craft.learn("fight", 1)
+		Calling.did("drill", 1)
 		var d := global_position - from.global_position
 		var push := Vector2(d.x, d.z).normalized()
 		if from.strike in ["side", "back", "low"]:

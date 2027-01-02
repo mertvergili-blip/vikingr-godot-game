@@ -212,6 +212,8 @@ func dress() -> void:
 	rig.setup(Hero.outfit())
 	rig.scale = Hero.build()
 	_axe = CharacterRig.make_axe(Forge.axe())
+	if Craft.quality("axe") > 0:
+		_axe.add_child(Yard.bands(Craft.quality("axe")))
 	rig.hold("hand_r", _axe)
 	_sword = CharacterRig.make_sword()
 	rig.hold("hand_r", _sword)
@@ -1061,7 +1063,7 @@ func take(what: Interactable) -> void:
 	var off := (at - global_position) * Vector3(1, 0, 1)
 	if off.length() > 0.72:
 		await lead([at * Vector3(1, 0, 1) - off.normalized() * 0.56 + Vector3.UP * global_position.y], atan2(-off.x, -off.z), true, false)
-		if _gave_up or not is_instance_valid(what) or not what.can_interact() or not enabled or _fallen or mount or boat or _reel > 0.0 or _work:
+		if _gave_up or not is_instance_valid(what) or what.toil == "" or not what.can_interact() or not enabled or _fallen or mount or boat or _reel > 0.0 or _work:
 			return
 	_work = what
 	_work_t = 0.0
@@ -1492,7 +1494,7 @@ func _tick_toil(delta: float) -> void:
 	if _work_t < 0.25:
 		return
 	var before := _toil_t
-	_toil_t += delta / way["time"]
+	_toil_t += delta * Craft.pace(what.toil) / way["time"]
 	rig.toil_t = minf(_toil_t, 1.0)
 	if before < way["hit"] and _toil_t >= way["hit"] and what.stroke.is_valid():
 		what.stroke.call(what.begun)
@@ -1712,7 +1714,7 @@ func _nearest_foe(reach: float) -> Node3D:
 
 func _land_blow() -> void:
 	var blow: Array = BLOWS[strike]
-	var power: float = (Forge.strength() + Hero.might * 1.5) * Perks.damage() * blow[0] * (2.2 if _heavy else 1.0) * Wounds.force()
+	var power: float = (Forge.strength() + Craft.edge() + Hero.might * 1.5) * Craft.arm() * Perks.damage() * blow[0] * (2.2 if _heavy else 1.0) * Wounds.force()
 	if _surge > 0.0:
 		power *= 1.5
 		_surge = 0.0
@@ -1825,7 +1827,7 @@ func hit(amount: float, from: Node3D) -> void:
 			Interactable.hud(self).toast(Fighter.FIRST_SIGHT["brute"])
 			Hero.take_damage(amount * 0.5 * (0.7 if Hero.favour("thor") else 1.0))
 			return
-		stamina = maxf(stamina - ((0.09 if Forge.rimmed() else 0.16) if _shield else 0.28) * Wounds.burden() * (0.35 if wall > 0 else 1.0), 0.0)
+		stamina = maxf(stamina - ((0.09 if Forge.rimmed() else 0.16) * (1.0 - 0.15 * Craft.quality("shield")) if _shield else 0.28) * Wounds.burden() * (0.35 if wall > 0 else 1.0), 0.0)
 		if stamina <= 0.02:
 			_guard_down()
 		amount *= (0.04 if Forge.rimmed() else 0.12) if _shield else 0.5
@@ -2185,7 +2187,7 @@ func _physics_process(delta: float) -> void:
 		sneaking = false
 	if sprinting:
 		_ran = 0.0
-	stamina = clampf(stamina + delta * (-0.16 / (1 + Perks.tools["boots"]) if sprinting else (0.05 if _guarding > 0.0 else 0.24 * Wounds.breath())), 0.0, 1.0)
+	stamina = clampf(stamina + delta * (-0.16 / (1 + Perks.tools["boots"]) if sprinting else (0.05 if _guarding > 0.0 else 0.24 * Wounds.breath() * (1.35 if Kitchen.fed("porridge") else 1.0))), 0.0, 1.0)
 	if stamina <= 0.0:
 		_exhausted = true
 	elif stamina > 0.3:
@@ -2193,8 +2195,6 @@ func _physics_process(delta: float) -> void:
 
 	var speed := (SWIM if _swimming else (SPRINT if sprinting else (SNEAK if sneaking else JOG))) * Perks.speed() * Wounds.speed()
 	rig.puff = move_toward(rig.puff, clampf((0.28 - stamina) * 3.0, 0.0, 0.8) if armed or _exhausted else 0.0, delta * 2.0)
-	if Hero.food <= 0.0:
-		speed *= 0.75
 	if not _led.is_empty():
 		speed = LED_WALK
 	if _guarding > 0.0:

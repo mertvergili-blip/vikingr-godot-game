@@ -16,8 +16,16 @@ const PLANS := {
 		"done": "Yarın bu eve yeni insanlar yerleşecek", "saga": "Köye bir ev yaptım. Kapısını ilk ben açtım, içi reçine kokuyordu."},
 	"dock": {"title": "Uzun iskele", "short": "İskele", "wood": 24, "gold": 10, "work": 14, "ask": Vector2(3.0, 0.0), "area": Rect2(), "fame": 10,
 		"done": "Ucunda derin su var: orada çekiş daha bereketli", "saga": "İskeleyi derin suya kadar uzattım."},
+	"oven": {"title": "Köy fırını", "short": "Fırın", "wood": 16, "gold": 15, "work": 12, "ask": Vector2(31.2, 4.6), "area": Rect2(31.9, -2.2, 5.2, 5.2), "fame": 8,
+		"done": "Ambar her gün 4 öğün fazla dolar. Burada da yemek pişer", "saga": "Köye bir fırın ördüm. Sabahları önce ekmek kokuyor, sonra gün doğuyor."},
+	"tower": {"title": "Gözcü kulesi", "short": "Kule", "wood": 26, "gold": 10, "work": 16, "ask": Vector2(-23.8, 2.0), "area": Rect2(-29.0, -3.6, 4.4, 4.4), "fame": 10,
+		"done": "Kurtlar artık köye yaklaşmadan görülür", "saga": "Kuleyi diktim. Tepesinden bütün fiyort avucumun içi gibi."},
+	"naust": {"title": "Kızakhane", "short": "Kızakhane", "wood": 32, "gold": 25, "work": 18, "ask": Vector2(23.6, 21.2), "area": Rect2(25.2, 19.0, 5.6, 8.4), "fame": 12,
+		"done": "Gemi kışı kuruda geçirir: seferde iki bölme fazla yer", "saga": "Gemilere bir ev yaptım. Kışın artık omurgaları çatlamayacak."},
 }
-const ORDER: Array[String] = ["hut", "field", "house", "dock"]
+const ORDER: Array[String] = ["hut", "field", "house", "dock", "oven", "tower", "naust"]
+## Marked out only once the first ones stand or a way of life asks for them.
+const LATER := {"oven": "hearth", "tower": "sword", "naust": "sea"}
 const YARD := Rect2(-32, 6, 8.5, 11)
 const HUT := Vector2(-29.6, 13.2)
 const NEST := Vector2(-29.6, 7.4)
@@ -41,6 +49,7 @@ var _birds_key := ""
 var _nest: InteractPoint
 var _feed: InteractPoint
 var _eggs: Array = []
+var _stone: Node3D
 
 
 func _ready() -> void:
@@ -68,6 +77,10 @@ static func built(id: String) -> bool:
 	return Hero.has("built_" + id)
 
 
+static func offered(id: String) -> bool:
+	return not LATER.has(id) or built(id) or Hero.flags.has("site_" + id) or Calling.way() == LATER[id] or ["hut", "field", "house", "dock"].filter(built).size() >= 2
+
+
 func _ground(p: Vector2) -> Vector3:
 	return Vector3(p.x, _terrain.get_height(p.x, p.y), p.y)
 
@@ -92,7 +105,10 @@ func _stage(id: String) -> int:
 ## Makes the world match what the saga says. Called before the fields are
 ## restored, and whenever something changes.
 func sync() -> void:
+	raise_stone()
 	for id: String in PLANS:
+		if not offered(id):
+			continue
 		var key := "%d/%d" % [_stage(id), part(id, "wood")] if _stage(id) == 0 else str(_stage(id))
 		if _shown.get(id, "") == key:
 			continue
@@ -153,6 +169,20 @@ func _mark(id: String, root: Node3D) -> void:
 			post.rotation.y = -1.9
 			pile.position = at + Vector3(0.9, 0, -3.1)
 			pile.rotation.y = PI * 0.5
+		"oven":
+			post.position = at + Vector3(-0.2, 0, 1.0)
+			post.rotation.y = -0.6
+			pile.position = at + Vector3(2.6, 0, 1.2)
+			pile.rotation.y = PI * 0.5
+		"tower":
+			post.position = at + Vector3(0.9, 0, 0.5)
+			post.rotation.y = 0.9
+			pile.position = at + Vector3(-2.6, 0, 1.4)
+			pile.rotation.y = PI * 0.5
+		"naust":
+			post.position = at + Vector3(-0.4, 0, -0.9)
+			post.rotation.y = PI + 0.6
+			pile.position = at + Vector3(-1.4, 0, 2.0)
 		"dock":
 			post.position = at + Vector3(-1.1, 0, 0.4)
 			post.rotation.y = PI
@@ -232,6 +262,49 @@ func _raise_field(root: Node3D, stage: int) -> void:
 		root.add_child(plot)
 
 
+func _raise_oven(root: Node3D, stage: int) -> void:
+	var at := _ground(Vector2(34.4, 0.4))
+	if stage == 0:
+		root.add_child(Yard.rope_ring(_corners(Rect2(32.2, -1.8, 4.4, 4.4))))
+		return
+	_terrain.tread(Rect2(31.8, -2.2, 5.4, 6.0), 0.75)
+	_stand(Yard.bakehouse() if stage == 3 else Yard.frame(3.6, 3.6, 1.9, stage), root, at)
+	if stage == 3:
+		root.add_child(Structures.smoke(at + Vector3(-0.5, 2.1, -0.9), 0.35))
+		root.add_child(Cookfire.over(at + Vector3(-0.5, 0.02, 0.05), 1.25, Vector3.BACK))
+
+
+func _raise_tower(root: Node3D, stage: int) -> void:
+	var at := _ground(Vector2(-26.8, -1.4))
+	if stage == 0:
+		root.add_child(Yard.rope_ring(_corners(Rect2(-28.6, -3.2, 3.6, 3.6))))
+		return
+	_terrain.tread(Rect2(-29.0, -3.6, 4.6, 4.8), 0.6)
+	_stand(Yard.tower(stage), root, at)
+	if stage == 3:
+		root.add_child(Yard.fire_basket(at + Vector3(0.95, 6.75, 0.95)))
+
+
+func _raise_naust(root: Node3D, stage: int) -> void:
+	var at := _ground(Vector2(28.0, 23.0))
+	if stage == 0:
+		root.add_child(Yard.rope_ring(_corners(Rect2(25.6, 19.2, 4.8, 7.6))))
+		return
+	_terrain.tread(Rect2(25.2, 19.0, 5.6, 9.0), 0.55)
+	_stand(Yard.boathouse() if stage == 3 else Yard.frame(7.4, 4.4, 1.9, stage), root, at)
+
+
+## The stone the village puts up for somebody who went their way to the end.
+func raise_stone() -> void:
+	if _stone != null:
+		return
+	for w: String in Calling.WAYS:
+		if Calling.fulfilled(w):
+			_stone = Yard.way_stone(w)
+			_stand(_stone, self, _ground(Vector2(5.4, 8.0)), -0.5)
+			return
+
+
 func _raise_dock(root: Node3D, stage: int) -> void:
 	var z := _shore() + 11.0
 	if stage == 0:
@@ -276,7 +349,7 @@ func bring(id: String) -> void:
 func _make_room(id: String) -> void:
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
 	var at := Vector2(hero.global_position.x, hero.global_position.z)
-	var full: Rect2 = {"house": Rect2(4.9, 11.2, 8.0, 5.6), "hut": Rect2(HUT.x - 2.3, HUT.y - 2.0, 4.6, 4.0)}.get(id, Rect2())
+	var full: Rect2 = {"house": Rect2(4.9, 11.2, 8.0, 5.6), "hut": Rect2(HUT.x - 2.3, HUT.y - 2.0, 4.6, 4.0), "oven": Rect2(32.2, -1.8, 4.6, 4.6), "tower": Rect2(-28.8, -3.4, 4.0, 4.0), "naust": Rect2(25.4, 19.0, 5.2, 8.0)}.get(id, Rect2())
 	if full.has_point(at):
 		hero.place(ask(id) + Vector3(0, 0.1, 0), hero.rig.global_rotation.y)
 
@@ -340,7 +413,10 @@ static func current() -> String:
 		if not built(id) and Hero.flags.has("site_" + id):
 			return id
 	for id: String in ORDER:
-		if not built(id):
+		if not built(id) and Calling.way() != "" and LATER.get(id, "") == Calling.way():
+			return id
+	for id: String in ORDER:
+		if not built(id) and offered(id):
 			return id
 	return ""
 
@@ -566,8 +642,9 @@ func _gather() -> void:
 		return
 	Hero.flags["eggs"] = 0
 	Inventory.add("egg", n)
+	var good := Craft.harvest("egg", n)
 	Sound.play("gain", -9.0)
-	_hud().pop_gain("egg", n, _nest.global_position + Vector3.UP * 1.5)
+	_hud().pop_gain("egg", n, _nest.global_position + Vector3.UP * 1.5, good)
 	SaveGame.request()
 
 

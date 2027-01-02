@@ -355,7 +355,9 @@ func _trade(who: String) -> Array:
 			if have > 0:
 				var each := price(who, res)
 				var most := mini(have, purse / each)
-				rows.append({"icon": res, "title": "%s  ×%d" % [_name(res), have], "detail": "Tanesi %d altın%s" % [each, "  ·  bugün çok aranıyor" if res == wanted() else ""],
+				while most > 0 and Craft.worth(res, most, each) > purse:
+					most -= 1
+				rows.append({"icon": res, "title": "%s  ×%d%s" % [_name(res), have, Craft.tag(res)], "detail": "Tanesi %d altın%s" % [each, "  ·  bugün çok aranıyor" if res == wanted() else ""],
 					"buttons": [["1 sat", most > 0, _sell.bind(who, res, 1)], ["%d sat" % most if most > 1 else "Hepsi", most > 1, _sell.bind(who, res, most)]]})
 	var gold: int = Inventory.get_amount("gold")
 	if who == "Orm":
@@ -380,12 +382,13 @@ func _haggle(who: String) -> void:
 
 
 func _sell(who: String, res: String, amount: int) -> void:
-	var sum := price(who, res) * amount
+	var sum := Craft.worth(res, amount, price(who, res))
 	if Inventory.get_amount(res) < amount or sum > PURSE - _mark(who, "spent"):
 		return
 	_set_mark(who, "spent", _mark(who, "spent") + sum)
 	Inventory.add(res, -amount)
 	Inventory.add("gold", sum)
+	Forge.earn(sum)
 	Sound.play("coin", -6.0)
 
 
@@ -504,6 +507,7 @@ func _sell_wood(amount: int) -> void:
 	_set_mark("Gro", "wood", _mark("Gro", "wood") + amount)
 	Inventory.add("wood", -amount)
 	Inventory.add("gold", amount * _wood_price())
+	Forge.earn(amount * _wood_price())
 	Sound.play("coin", -6.0)
 
 

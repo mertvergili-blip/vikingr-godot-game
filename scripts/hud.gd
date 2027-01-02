@@ -526,7 +526,7 @@ func _share_the_middle(delta: float) -> void:
 	_toasts.position.y = 112.0 if is_instance_valid(_champion) or is_instance_valid(_count) else 78.0
 	# Older news stands in the way of large words; it has been read by then.
 	var clear := _middle_taken() or is_instance_valid(_banner)
-	_toasts.visible = not clear
+	_toasts.visible = not clear and not _book.visible
 	if _middle_taken():
 		_rumors.modulate.a = 0.0
 	elif not clear:
@@ -646,7 +646,11 @@ func _refresh_quest() -> void:
 		return
 	UI.clear(_quest_rows)
 	if not QuestManager.is_active():
-		_quest_title.text = "Kendi yolun"
+		_quest_title.text = Calling.WAYS[Calling.way()]["n"] if Calling.way() != "" else "Kendi yolun"
+		for l: String in Calling.lines():
+			_quest_rows.add_child(UI.label(l, 18, UI.GOLD if l.begins_with("Bugün") else UI.TEXT))
+		UI.clickthrough(_quest_rows)
+		_told = ["?"]
 		_refresh_rumors()
 		return
 	if Story.pending("Halvard") == "halvard_meet":
@@ -853,7 +857,7 @@ func toast(text: String) -> void:
 
 func _next_toast() -> void:
 	# One at a time, and in a fight only the latest: the rest is read later.
-	if not _news.is_empty() and _toasts.get_child_count() == 0 and not is_instance_valid(_banner):
+	if not _news.is_empty() and _toasts.get_child_count() == 0 and not is_instance_valid(_banner) and not _book.visible:
 		_show_toast(_news.pop_front())
 
 
@@ -878,13 +882,15 @@ func _show_toast(text: String) -> void:
 	tw.tween_callback(pic.queue_free)
 
 
-func pop_gain(res: String, amount: int, at: Vector3) -> void:
+func pop_gain(res: String, amount: int, at: Vector3, good := 0) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam.is_position_behind(at):
 		return
 	var h := HBoxContainer.new()
 	h.add_child(UI.icon(res, 38))
 	h.add_child(UI.label("+%d" % amount, 28, UI.GOLD))
+	if good > 0:
+		h.add_child(UI.label("%d iyi cins" % good, 20, Color(0.82, 0.92, 1.0)))
 	h.position = cam.unproject_position(at) - Vector2(40, 20)
 	_root.add_child(h)
 	UI.clickthrough(h)

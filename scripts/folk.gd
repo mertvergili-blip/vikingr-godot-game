@@ -65,6 +65,10 @@ const DEEDS := {
 	"built_field": {"own": "Tarlayı iki katına çıkardın", "heard": "", "who": {"Sigrid": 7, "Gunnar": 3, "Halvard": 3}, "spread": 0},
 	"built_house": {"own": "Köye kendi ellerinle bir ev yaptın", "heard": "", "who": {"Halvard": 5, "Bjorn": 3, "Ragnhild": 3, "Sigrid": 2, "Steinar": -2}, "spread": 0},
 	"built_dock": {"own": "İskeleyi derin suya uzattın", "heard": "", "who": {"Torstein": 7, "Freydis": 4, "Halvard": 2}, "spread": 0},
+	"built_oven": {"own": "Köye fırın yaptın, sabahlar ekmek kokuyor", "heard": "", "who": {"Sigrid": 7, "Ragnhild": 4, "Dalla": 3, "Halvard": 3}, "spread": 0},
+	"built_tower": {"own": "Kuleyi diktin, gece daha rahat uyuyoruz", "heard": "", "who": {"Gunnar": 6, "Halvard": 5, "Freydis": 3, "Audur": 2}, "spread": 0},
+	"built_naust": {"own": "Gemilere ev yaptın", "heard": "", "who": {"Torstein": 7, "Toke": 5, "Freydis": 4, "Halvard": 3}, "spread": 0},
+	"fed": {"own": "Kazanından bana da sıcak yemek verdin", "heard": "", "who": {}, "self": 2, "spread": 0},
 	"home_given": {"own": "Başımızın üstündeki çatıyı sen kurdun", "heard": "", "who": {"Toke": 8, "Dalla": 8}, "spread": 0},
 	"cloth": {"own": "Denizin öte yanından bana mavi kumaş getirdin", "heard": "Auður'a karşı kıyıdan kumaş getirmişsin", "who": {"Audur": 9}, "spread": 1},
 	"beacon": {"own": "Hrafney'in ateşini yaktın, artık denizde yolumu bulurum", "heard": "", "who": {"Torstein": 6, "Freydis": 4, "Halvard": 4, "Audur": 2}, "spread": 0},
@@ -411,7 +415,7 @@ func _make_peace_rows(npc: Node, out: Array) -> void:
 		var mine := 2 if who < other else 3
 		var theirs := 5 - mine
 		if int(f[mine]) == 0:
-			out.append({"icon": "honor", "title": "%s ile küs" % label(other), "detail": "Barıştırmak istersen önce ikisini de dinle.",
+			out.append({"icon": "", "title": "%s ile küs" % label(other), "detail": "Barıştırmak istersen önce ikisini de dinle.",
 				"buttons": [["Dinle", true, _hear_out.bind(npc, other, mine)]]})
 		elif int(f[theirs]) == 0:
 			out.append({"icon": "honor", "title": "%s ile küs" % label(other), "detail": "Bu tarafı dinledin. Şimdi %s ile konuş." % label(other), "buttons": []})
@@ -637,7 +641,7 @@ func _day_passed(day: int) -> void:
 		_winter_day(day)
 	else:
 		# A wider field and a longer pier feed more mouths.
-		food = mini(food + 2 + (3 if Steading.built("field") else 0) + (2 if Steading.built("dock") else 0), MAX_FOOD)
+		food = mini(food + 2 + (3 if Steading.built("field") else 0) + (2 if Steading.built("dock") else 0) + (4 if Steading.built("oven") else 0), MAX_FOOD)
 		wood = mini(wood + 1, MAX_WOOD)
 		for who: String in ill.keys():
 			ill.erase(who)

@@ -30,7 +30,7 @@ func services() -> Array:
 	for res: String in PRICES:
 		var have: int = Inventory.get_amount(res)
 		if have > 0:
-			rows.append({"icon": res, "title": "%s  ×%d" % [Interactable.hud(self).NAMES[res], have], "detail": "Tanesi %d altın" % PRICES[res],
+			rows.append({"icon": res, "title": "%s  ×%d%s" % [Interactable.hud(self).NAMES[res], have, Craft.tag(res)], "detail": "Tanesi %d altın" % PRICES[res],
 				"buttons": [["1 sat", true, _sell.bind(res, 1)], ["Hepsi", true, _sell.bind(res, have)]]})
 	for tool: String in TOOLS:
 		var level: int = Perks.tools[tool]
@@ -56,8 +56,10 @@ func _arm(what: String, price: int, label: String) -> void:
 
 
 func _sell(res: String, amount: int) -> void:
+	var sum := Craft.worth(res, amount, PRICES[res])
 	Inventory.add(res, -amount)
-	Inventory.add("gold", amount * PRICES[res])
+	Inventory.add("gold", sum)
+	Forge.earn(sum)
 	Sound.play("coin", -6.0)
 
 

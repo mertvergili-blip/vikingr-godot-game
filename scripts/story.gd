@@ -140,6 +140,9 @@ func rumors() -> Array[String]:
 		out.append("Dağdaki kulübede tek başına gecele")
 	if h.nick != "" and h.tattoo == "" and not h.has("tattoo_refused"):
 		out.append("Auður seni görmek istiyor")
+	if QuestManager.is_active():
+		for line: String in Calling.lines():
+			out.push_front(line)
 	for line: String in Steading.rumors() + Companions.rumors() + Kin.rumors() + Visitors.rumors() + LongFoe.rumors() + Training.rumors() + Forge.rumors() + Rowboat.rumors() + Neighbours.rumors():
 		out.push_front(line)
 	if Errands.wild_horse():
@@ -328,6 +331,11 @@ func bark(who: String) -> String:
 		var said := HighSeat.bark()
 		if said != "":
 			return said
+	if Craft.best() != "" and randf() < 0.18:
+		return {"wood": "Kestiğin kütük cetvelle çizilmiş gibi.", "field": "Senin biçtiğin başak ayrı durur.", "fish": "Balıklar seni görünce teslim oluyor diyorlar.", "hunt": "Ormanda senin ayak sesini duyan yok.",
+			"herd": "Hayvanlar sana koşuyor. Sırrın ne?", "cook": "Kazanının kokusu evime kadar geldi.", "smith": "Çekicinin sesi Björn'ünkünden temiz.", "fight": "Balta tutuşuna baktım. Kimse karşına çıkmaz.", "sea": "Rüzgâr seni tanıyor, belli."}[Craft.best()]
+	if Calling.title() != "" and randf() < 0.15:
+		return "%s geçiyor. Yol verin." % Calling.title()
 	if GameClock.is_winter() and randf() < 0.5:
 		return ["Ambarda ne kaldı, baktın mı?", "Kar sesi yutuyor.", "Bu kış uzun olacak.", "Odunu idareli yakın."].pick_random()
 	var kinds: Array[String] = ["night" if GameClock.get_period() == "night" else "day"]

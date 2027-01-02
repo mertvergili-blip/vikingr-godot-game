@@ -98,7 +98,7 @@ const fail = (why) => { console.error(why); $('line').textContent = 'Oyun açıl
 const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
 if (missing.length) fail(missing.join(', '));
 else engine.startGame({ onProgress: (now, all) => {
-	if (!(now > 0 && all > 0)) return;
+	if (!(now > 0 && all > 0) || !$('bar')) return;
 	$('bar').firstChild.style.width = (now / all * 100) + '%';
 	$('much').textContent = now < all ? `%${Math.floor(now / all * 100)}  ·  ${Math.round(now / 1e6)} / ${Math.round(all / 1e6)} MB` : 'Köy kuruluyor';
 } }).then(() => $('status').remove(), fail);

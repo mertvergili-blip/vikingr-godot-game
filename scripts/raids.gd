@@ -86,7 +86,7 @@ static func most() -> int:
 
 
 static func spaces(plan: Dictionary) -> int:
-	return SPACES + (1 if "Hakon" in plan["crew"] else 0)
+	return SPACES + (1 if "Hakon" in plan["crew"] else 0) + Craft.rank("sea") + (2 if Hero.has("built_naust") else 0)
 
 
 static func days(plan: Dictionary) -> int:

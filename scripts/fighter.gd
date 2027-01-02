@@ -627,7 +627,12 @@ func hit(amount: float, from: Node3D) -> void:
 	_hurt(amount, from, by_hero)
 
 
+## Whose blow came last.
+var _by_hero := false
+
+
 func _hurt(amount: float, from: Node3D, by_hero: bool) -> void:
+	_by_hero = by_hero
 	amount *= {"brute": 0.66, "archer": 1.3}.get(kind, 1.0)
 	if broken and by_hero:
 		amount = 60.0 if champion != "" else 999.0
@@ -778,6 +783,9 @@ func _die() -> void:
 	if _silence:
 		_silence.queue_free()
 		_silence = null
+	if _by_hero:
+		Craft.learn("fight", 4)
+		Calling.did("fight", 1)
 	died.emit(self)
 
 

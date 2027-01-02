@@ -149,6 +149,7 @@ func _market() -> Array:
 func _sell(g: String, each: int) -> void:
 	Journey.plan[g] = int(Journey.plan[g]) - 1
 	Journey.loot += each
+	Forge.earn(each)
 	Sound.play("coin", -4.0)
 
 

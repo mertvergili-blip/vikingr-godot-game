@@ -264,7 +264,7 @@ func raid() -> void:
 		if _terrain.get_height(p.x, p.y) > 1.2 and _terrain.slope(p.x, p.y) < 0.5:
 			from = p
 			break
-	for i in 2:
+	for i in (1 if Steading.built("tower") else 2):
 		var w := release("wolf", from + Vector2(i * 1.8, i), i == 0)
 		w.raider = true
 		w.hunts = true
@@ -274,7 +274,7 @@ func raid() -> void:
 		_raid.append(w)
 	Hero.flags["raid_day"] = GameClock.day
 	Sound.play("howl", -5.0)
-	Interactable.hud(self).toast("Kurtlar ağıla iniyor! Koyunları koru")
+	Interactable.hud(self).toast("Kuleden haber: batıdan bir kurt iniyor" if Steading.built("tower") else "Kurtlar ağıla iniyor! Koyunları koru")
 	get_tree().call_group("dog", "bark_at_night")
 
 

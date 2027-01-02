@@ -48,12 +48,11 @@ func _process(delta: float) -> void:
 	if not SaveGame.active:
 		return
 	food = maxf(food - HUNGER_PER_SECOND * delta, 0.0)
-	if food <= 0.0:
-		health = maxf(health - 0.25 * delta, 25.0)
-	elif Wounds.bleeding() and health > 35.0:
+	if Wounds.bleeding() and health > 35.0:
 		health -= 0.35 * delta
-	elif food > 25.0 and health > 0.0:
-		health = minf(health + 0.55 * delta, MAX_HEALTH)
+	elif health > 0.0:
+		# An empty stomach heals slowly, a warm soup twice as fast.
+		health = minf(health + (0.55 if food > 25.0 else 0.2) * (2.0 if Kitchen.fed("soup") else 1.0) * delta, MAX_HEALTH)
 
 
 func full_name() -> String:

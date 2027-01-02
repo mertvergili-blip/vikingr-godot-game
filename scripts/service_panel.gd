@@ -49,7 +49,7 @@ func open(npc: Node) -> void:
 	_role.text = npc.npc_title
 	_refresh()
 	visible = true
-	if not npc is RaidPlan:
+	if not npc is RaidPlan and not npc is Kitchen:
 		Sound.say(npc.npc_name, "greet", null, -5.0)
 
 

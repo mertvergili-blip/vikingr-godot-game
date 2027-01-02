@@ -12,6 +12,7 @@ const WORK := {
 	"bearded": ["Sakallı balta", "+5 vuruş gücü", {"iron": 4, "wood": 3, "gold": 15}, 0],
 	"broad": ["Geniş balta", "+10 vuruş, daha uzağa yetişir ama daha çok yorar", {"iron": 8, "wood": 4, "hide": 2, "gold": 40}, 50],
 	"shield": ["Yuvarlak kalkan", "Darbeleri karşılar", {"wood": 6, "iron": 2, "hide": 1, "gold": 20}, 50],
+	"rework": ["Silahını yeniden döv", "Örste sen döversin. İyi vurursan silahın daha iyi olur", {"iron": 2, "wood": 1}, 0],
 	"rim": ["Kalkana demir çember", "Karşılanan darbe neredeyse hiç işlemez", {"iron": 4, "gold": 15}, 50],
 }
 const COLORS := {"red": ["Kırmızı", Color(1.5, 0.45, 0.35)], "blue": ["Mavi", Color(0.45, 1.05, 2.3)], "black": ["Siyah", Color(0.30, 0.29, 0.31)]}
@@ -26,6 +27,7 @@ func _ready() -> void:
 	add_to_group("forge")
 	_terrain = get_node("../Terrain")
 	_lay_pools.call_deferred()
+	_lay_anvil.call_deferred()
 
 
 func _ground(p: Vector2) -> Vector3:
@@ -311,9 +313,12 @@ func _show_ore() -> void:
 
 
 func _process(delta: float) -> void:
+	_keep_hot(delta)
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = 1.0
+		if SaveGame.active and not Interactable.hud(self).talking() and not Curtain.is_closed():
+			Calling.check()
 		_show_ore()
 
 
@@ -325,6 +330,8 @@ static func rumors() -> Array[String]:
 	var out: Array[String] = []
 	if ready():
 		out.append("Björn'ün örsünde işin hazır")
+	elif Hero.flags.get("order", "") != "":
+		out.append("Örste Björn'ün yerine sen döv")
 	elif Hero.has("iron_seek") and range(POOLS.size()).any(fresh):
 		out.append("Ormanda pas renkli sularda demir ara")
 	return out
@@ -334,6 +341,8 @@ static func rumors() -> Array[String]:
 func goal() -> Array:
 	if ready():
 		return [get_node_or_null("../Bjorn"), "Siparişin hazır"]
+	if Hero.flags.get("order", "") != "":
+		return [_anvil, "Örs"]
 	if not Hero.has("iron_seek") or _pools.is_empty():
 		return []
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
@@ -344,10 +353,106 @@ func goal() -> Array:
 	return [best, "Bataklık demiri"] if best else []
 
 
+# --- At the anvil ---------------------------------------------------------
+
+const BLOWS := 6
+## Seconds from one heating to the next, and how long the iron stays soft.
+const HEAT := 4.6
+const SOFT := 2.3
+var _anvil: InteractPoint
+var _iron_bar: MeshInstance3D
+var _bar_mat: StandardMaterial3D
+var _spark: CPUParticles3D
+var _heat_t := 0.0
+var _good := 0
+var _blow := 0
+var _well := false
+
+
+func _lay_anvil() -> void:
+	var s := Transform3D(Basis(Vector3.UP, -1.35), _ground(Vector2(13.5, 3.0)))
+	var at := s * Vector3(0.96, 0.86, 0.30)
+	_bar_mat = Mats.flat(Color(1.0, 0.36, 0.08), 0.8, 0.0, 2.2).duplicate()
+	var kit := MeshKit.new()
+	kit.box(_bar_mat, Transform3D(), Vector3(0.26, 0.035, 0.07))
+	_iron_bar = Mats.instance(kit.commit(), false)
+	add_child(_iron_bar)
+	_iron_bar.global_transform = Transform3D(s.basis, at)
+	_spark = Structures._particles(at, 18, 0.45, 0.035, true, [Color(1, 0.9, 0.5, 1), Color(1, 0.55, 0.15, 1), Color(0.9, 0.2, 0.0, 0)], [1.0, 0.5])
+	_spark.one_shot = true
+	_spark.preprocess = 0.0
+	_spark.explosiveness = 1.0
+	_spark.emitting = false
+	_spark.direction = Vector3.UP
+	_spark.spread = 80.0
+	_spark.initial_velocity_min = 1.0
+	_spark.initial_velocity_max = 3.2
+	_spark.gravity = Vector3(0, -7.0, 0)
+	add_child(_spark)
+	_anvil = InteractPoint.create("", 1.05, _after_blow)
+	_anvil.toil = "hammer"
+	_anvil.strokes = 1
+	_anvil.available = func() -> bool: return Hero.flags.get("order", "") != "" and not ready()
+	_anvil.stand = func(_who: Node3D, _n: int) -> Vector3:
+		var p: Vector3 = s * Vector3(1.66, 0, 0.30)
+		return Vector3(p.x, _ground(Vector2(p.x, p.z)).y, p.z)
+	_anvil.spot = func(_who: Node3D, _n: int) -> Vector3: return at + Vector3.UP * 0.02
+	_anvil.kit = func() -> Array:
+		_well = _heat_t < SOFT
+		return [Toil.hammer(), Toil.tongs()]
+	_anvil.stroke = func(_n: int) -> void:
+		Sound.play_at("anvil" if _well else "clang0", at, -3.0 if _well else -12.0)
+		if _well:
+			_spark.restart()
+	add_child(_anvil)
+	_anvil.global_position = s * Vector3(1.5, 0, 0.30)
+
+
+## Björn turns the iron in the coals and lays it back again and again.
+func _keep_hot(delta: float) -> void:
+	if _anvil == null:
+		return
+	var on := _anvil.can_interact()
+	_iron_bar.visible = on
+	if not on:
+		_blow = 0
+		_good = 0
+		return
+	_heat_t = fmod(_heat_t + delta, HEAT)
+	var hot := smoothstep(HEAT - 0.5, HEAT, _heat_t) if _heat_t > SOFT + 0.4 else 1.0 - 0.85 * smoothstep(SOFT - 0.4, SOFT + 0.4, _heat_t)
+	_bar_mat.albedo_color = Color(0.20, 0.15, 0.13).lerp(Color(1.0, 0.42, 0.08), hot)
+	_bar_mat.emission = Color(0.5, 0.05, 0.01).lerp(Color(1.0, 0.50, 0.12), hot)
+	_bar_mat.emission_energy_multiplier = 2.8 * hot
+	_anvil.prompt_text = "%s  %d/%d" % ["Demir kızgın: vur" if _heat_t < SOFT else "Demir soğudu, bekle", _blow, BLOWS]
+
+
+func _after_blow() -> void:
+	_blow += 1
+	if _well:
+		_good += 1
+	else:
+		Interactable.hud(self).toast("Soğuk demire vurdun")
+	if _blow < BLOWS:
+		return
+	var score := 0.75 * _good / BLOWS + 0.15 * Craft.rank("smith")
+	var made := 2 if score >= 0.85 else 1 if score >= 0.5 else 0
+	_blow = 0
+	_good = 0
+	Craft.learn("smith", 10)
+	_hand_over(self, made)
+
+
+## Money made by trade, for those who walk the way of the sea.
+static func earn(gold: int) -> void:
+	Hero.flags["earned"] = int(Hero.flags.get("earned", 0)) + gold
+	Craft.learn("sea", 1)
+	Calling.did("sold", gold)
+
+
 # --- Orders -------------------------------------------------------------
 
 static func ready() -> bool:
-	return Hero.flags.get("order", "") != "" and GameClock.day > int(Hero.flags.get("order_day", 0))
+	return not Hero.flags.get("order", "") in ["", "rework"] and GameClock.day > int(Hero.flags.get("order_day", 0))
 
 
 static func axe() -> String:
@@ -395,6 +500,7 @@ static func _wanted(what: String) -> bool:
 		"broad": return axe() != "broad"
 		"shield": return not Hero.shield
 		"rim": return Hero.shield and not rimmed()
+		"rework": return Craft.quality(Craft.in_hand()) < 2
 	return false
 
 
@@ -409,8 +515,8 @@ static func rows(smith: Node) -> Array:
 	var hud := Interactable.hud(smith)
 	var order: String = Hero.flags.get("order", "")
 	if order != "":
-		out.append({"icon": "iron", "title": WORK[order][0], "detail": "İşin bitti. Kenarı hâlâ ılık." if ready() else "Örsün üstünde. Yarın hazır.",
-			"buttons": [["Al", ready(), take.bind(smith)]]})
+		out.append({"icon": "iron", "title": WORK[order][0], "detail": "İşin bitti. Kenarı hâlâ ılık." if ready() else "Örsün üstünde. Kendin döversen hemen biter ve daha iyi olabilir",
+			"buttons": [["Al", ready(), take.bind(smith)]] if order != "rework" else []})
 	else:
 		for what: String in WORK:
 			if not _wanted(what):
@@ -464,7 +570,7 @@ static func place(what: String, color: String, smith: Node) -> void:
 	if color != "":
 		Hero.flags["order_color"] = color
 	Sound.play("anvil", -6.0)
-	Interactable.hud(smith).toast("Björn işe koyuldu. Yarın gel, al")
+	Interactable.hud(smith).toast("Örsün başına geç, kendin döv" if what == "rework" else "Yarın gel, al. İstersen örste kendin döv")
 	SaveGame.request()
 
 
@@ -475,23 +581,32 @@ static func _dress() -> void:
 
 
 static func take(smith: Node) -> void:
-	if not ready():
-		return
+	if ready():
+		_hand_over(smith, 0)
+
+
+static func _hand_over(smith: Node, made: int) -> void:
 	var what: String = Hero.flags["order"]
 	Hero.flags.erase("order")
 	match what:
 		"bearded", "broad":
 			Hero.flags["axe"] = what
 			Hero.flags["wield"] = "axe"
+			Hero.flags["q_axe"] = made
+		"rework":
+			var of := "q_" + Craft.in_hand()
+			Hero.flags[of] = maxi(int(Hero.flags.get(of, 0)), made)
 		"shield":
 			Hero.shield = true
+			Hero.flags["q_shield"] = made
 			Hero.flags["shield_color"] = Hero.flags.get("order_color", "red")
 		"rim":
 			Hero.flags["shield_rim"] = true
+			Hero.flags["q_shield"] = maxi(Craft.quality("shield"), made)
 	Sound.play("anvil", -6.0)
 	Hero.write({"bearded": "Björn bana sakallı bir balta dövdü. Çengeli kalkan kenarına göre bükülmüş.", "broad": "Geniş baltayı iki elimle kaldırdım. Björn gülmedi, demek ki iyi kaldırdım.",
-		"shield": "Kendi kalkanım oldu. Boyası daha kokuyor.", "rim": "Kalkanımın kenarına demir geçti. Artık kılıç dişlemez."}[what])
-	Interactable.hud(smith).banner(WORK[what][0], "Artık senin")
+		"shield": "Kendi kalkanım oldu. Boyası daha kokuyor.", "rework": "Silahımı örste kendim yeniden dövdüm. Artık onu tanıyorum.", "rim": "Kalkanımın kenarına demir geçti. Artık kılıç dişlemez."}[what])
+	Interactable.hud(smith).banner(WORK[what][0] if what != "rework" else Craft.named(Craft.in_hand(), "Kılıç" if wields_sword() else weapon_name()), ["Sade iş", "İyi dövülmüş", "Usta işi"][made] + "  ·  Artık senin")
 	_dress()
 
 

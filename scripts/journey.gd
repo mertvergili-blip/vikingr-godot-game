@@ -98,6 +98,7 @@ func settle() -> Array:
 		Outcome.VICTORY:
 			Inventory.add("gold", loot)
 			Hero.raids += 1
+			Craft.learn("sea", 12)
 			QuestManager.raid_completed = true
 			if deal == "":
 				Fame.add_player_fame(20)
@@ -115,6 +116,11 @@ func settle() -> Array:
 			lines = ["Karanlık. Sonra tuz kokusu.", "Birileri seni kürekler arasına yatırmıştı.", "Yaşıyorsun. Bu da bir başlangıç."]
 	if deal != "" and outcome == Outcome.VICTORY:
 		lines = []
+	if not plan.is_empty() and outcome == Outcome.VICTORY:
+		var seen: Array = Hero.flags.get("places_seen", [])
+		if not seen.has(place()):
+			seen.append(place())
+		Hero.flags["places_seen"] = seen
 	if not plan.is_empty():
 		if outcome == Outcome.VICTORY and deal == "":
 			deal = "raided"
