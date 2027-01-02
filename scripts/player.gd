@@ -57,6 +57,8 @@ var _toiling := false
 var _toil_t := 0.0
 ## How bloody the hands are, until they are washed or it wears off.
 var _gore := 0.0
+## Seconds for which the camera stays where the player's own finger put it.
+var _own_view := 0.0
 ## And how bloody the weapons are.
 var _red := 0.0
 var _landed := 0.0
@@ -1171,6 +1173,7 @@ func look(relative: Vector2) -> void:
 	# Finer hands while aiming.
 	var fine := sensitivity * lerpf(1.0, 0.42, _aim)
 	_yaw -= relative.x * fine
+	_own_view = 2.0
 	_pitch = clampf(_pitch - relative.y * fine * (-1.0 if invert_y else 1.0), -1.2, 0.5)
 
 
@@ -1435,12 +1438,13 @@ func _tick_toil(delta: float) -> void:
 func _follow_work(what: Interactable, delta: float, clip: String) -> void:
 	var at: Vector3 = what.stand.call(self, what.begun)
 	var off := (at - global_position) * Vector3(1, 0, 1)
-	if off.length() > 0.05 and off.length() < 1.6 and _work_t > 0.3:
-		var go := off.limit_length(delta * 1.1)
+	if off.length() > 0.05 and off.length() < 2.4 and _work_t > 0.3:
+		var pace := clampf(off.length() * 2.2, 0.8, 1.7)
+		var go := off.limit_length(delta * pace)
 		global_position += go
 		global_position.y = maxf(global_position.y, terrain.get_height(global_position.x, global_position.z))
 		if clip == "Idle":
-			rig.travel("Walk", 1.1)
+			rig.travel("Walk", pace)
 			return
 	rig.play(clip)
 
@@ -1820,9 +1824,9 @@ func _update_camera(delta: float) -> void:
 	Interactable.hud(self).set_aim(_aim if _pull >= 0.0 else 0.0, _strength(), Hero.arrows)
 	# Over the right shoulder while aiming.
 	arm.position.x = lerpf(arm.position.x, 0.52 * _aim, 1.0 - exp(-12.0 * delta))
-	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (1.25 if boat or _passage == "down" else lerpf(1.6, 2.45, clampf(_vault_k, 0.0, 1.0)) if _vault else 2.45 if mount else 0.95 if _swimming else (1.1 if sneaking or seated or _passage == "sit_in" else 1.6)), 1.0 - exp(-16.0 * delta))
+	pivot.global_position = pivot.global_position.lerp(global_position + Vector3.UP * (1.25 if boat or _passage == "down" else lerpf(1.6, 2.45, clampf(_vault_k, 0.0, 1.0)) if _vault else 2.45 if mount else 0.95 if _swimming or _toiling else (1.1 if sneaking or seated or _passage == "sit_in" else 1.6)), 1.0 - exp(-16.0 * delta))
 	pivot.rotation = Vector3(_pitch, _yaw, 0)
-	var back := minf(_zoom, 2.3) if Indoors.holds(global_position) else lerpf(_zoom + (2.2 if boat or _hull != null else 0.5 if mount else 0.0), 1.75, _aim)
+	var back := minf(_zoom, 2.3) if Indoors.holds(global_position) else lerpf((minf(_zoom, 3.0) if _toiling else _zoom) + (2.2 if boat or _hull != null else 0.5 if mount else 0.0), 1.75, _aim)
 	# Close behind in a doorway, so that the wall never cuts the view short.
 	back = minf(back, lerpf(back, 1.5, Indoors.tightness(global_position)))
 	var open := _clear_of_eaves(back)
@@ -1831,6 +1835,12 @@ func _update_camera(delta: float) -> void:
 	if is_led() and _vault == null and _led_turn:
 		_yaw = lerp_angle(_yaw, _led_yaw, 1.0 - exp(-5.0 * delta))
 		_pitch = lerpf(_pitch, -0.14, 1.0 - exp(-5.0 * delta))
+	_own_view = maxf(_own_view - delta, 0.0)
+	if _toiling and _own_view <= 0.0:
+		# Round to the side, where hands and work can be seen.
+		var side := rig.global_rotation.y + 1.25 * (1.0 if angle_difference(rig.global_rotation.y, _yaw) >= 0.0 else -1.0)
+		_yaw = lerp_angle(_yaw, side, 1.0 - exp(-1.8 * delta))
+		_pitch = lerpf(_pitch, -0.42, 1.0 - exp(-1.8 * delta))
 	var wide := 74.0 if Vector2(velocity.x, velocity.z).length() > JOG + 1.0 else 66.0
 	wide = lerpf(wide, 46.0, _aim)
 	camera.fov = lerpf(camera.fov, wide, 1.0 - exp(-5.0 * delta))

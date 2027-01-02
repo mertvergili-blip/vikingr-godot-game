@@ -25,7 +25,7 @@ const KINDS := {
 	"milk": {"clip": "Fixing_Kneeling", "time": 0.90, "hit": 0.25, "long": 0.0, "edge": Vector3(0, 0, 1),
 		"r": [[0.0, Vector3(-0.05, 0.02, 0.0), Vector3(0, 1, 0.15)], [0.25, Vector3(-0.05, -0.05, 0.0), Vector3(0, 1, 0.15)], [0.5, Vector3(-0.05, 0.03, 0.0), Vector3(0, 1, 0.15)], [1.0, Vector3(-0.05, 0.02, 0.0), Vector3(0, 1, 0.15)]],
 		"l": [[0.0, Vector3(0.05, 0.03, 0.0), Vector3(0, 1, 0.15)], [0.5, Vector3(0.05, 0.03, 0.0), Vector3(0, 1, 0.15)], [0.75, Vector3(0.05, -0.05, 0.0), Vector3(0, 1, 0.15)], [1.0, Vector3(0.05, 0.03, 0.0), Vector3(0, 1, 0.15)]],
-		"b": [[0.0, 0.14, 0.0, 0.0], [1.0, 0.14, 0.0, 0.0]]},
+		"b": [[0.0, 0.02, 0.0, 0.0], [1.0, 0.02, 0.0, 0.0]]},
 	"sickle": {"clip": "Idle", "time": 1.05, "hit": 0.48, "long": 0.30, "edge": Vector3(1, 0, 0),
 		"r": [[0.0, Vector3(-0.44, 0.10, 0.02), Vector3(0.05, -0.10, 1.0)], [0.28, Vector3(-0.50, 0.06, 0.06), Vector3(-0.15, -0.12, 1.0)], [0.55, Vector3(0.16, 0.0, -0.06), Vector3(0.75, -0.10, 0.65), 1], [0.75, Vector3(0.10, 0.10, -0.10), Vector3(0.5, 0.0, 0.85)], [1.0, Vector3(-0.44, 0.10, 0.02), Vector3(0.05, -0.10, 1.0)]],
 		"l": [[0.0, Vector3(0.20, 0.34, 0.0), Vector3(0, 1, 0.1)], [0.28, Vector3(0.03, 0.30, 0.05), Vector3(0, 1, 0.1)], [0.55, Vector3(0.05, 0.30, 0.0), Vector3(0, 1, 0.1)], [0.78, Vector3(0.34, 0.52, -0.28), Vector3(0.3, 0.8, 0.3)], [1.0, Vector3(0.20, 0.34, 0.0), Vector3(0, 1, 0.1)]],
@@ -38,6 +38,9 @@ const KINDS := {
 		"r": [[0.0, Vector3(-0.03, 0.18, -0.08), Vector3(0.10, 0.25, 0.95)], [0.30, Vector3(-0.16, 0.66, -0.34), Vector3(0.02, 0.92, 0.25)], [0.46, Vector3(0, 0.03, 0), Vector3(0.14, -0.12, 0.98), 1], [0.56, Vector3(0, 0.09, 0), Vector3(0.14, 0.05, 0.98)], [0.66, Vector3(0, 0.035, 0), Vector3(0.14, -0.08, 0.98)], [1.0, Vector3(-0.03, 0.18, -0.08), Vector3(0.10, 0.25, 0.95)]],
 		"l": [[0.0, Vector3(0.20, 0.06, -0.34), Vector3(-0.45, -0.1, 0.9)], [0.66, Vector3(0.20, 0.06, -0.34), Vector3(-0.45, -0.1, 0.9)], [0.82, Vector3(0.21, 0.09, -0.35), Vector3(-0.45, -0.05, 0.9)], [1.0, Vector3(0.20, 0.06, -0.34), Vector3(-0.45, -0.1, 0.9)]],
 		"b": [[0.0, 0.16, 0.03, 0.0], [0.30, 0.04, 0.0, -0.20], [0.46, 0.30, 0.06, 0.08, 1], [1.0, 0.16, 0.03, 0.0]]},
+	"fell": {"clip": "Idle", "time": 1.15, "hit": 0.55, "long": 0.44, "edge": Vector3(1, 0, 0), "haft": -0.17,
+		"r": [[0.0, Vector3(-0.28, 0.04, -0.20), Vector3(0.05, 0.05, 1.0)], [0.36, Vector3(-0.86, 0.46, -0.84), Vector3(-0.72, 0.62, -0.30)], [0.55, Vector3(0, 0, 0), Vector3(0.42, -0.06, 0.90), 1], [0.70, Vector3(0, 0, 0), Vector3(0.42, -0.06, 0.90)], [1.0, Vector3(-0.28, 0.04, -0.20), Vector3(0.05, 0.05, 1.0)]],
+		"b": [[0.0, 0.16, 0.05, -0.05], [0.36, 0.06, 0.03, -0.62], [0.55, 0.36, 0.12, 0.26, 1], [0.70, 0.36, 0.12, 0.24], [1.0, 0.16, 0.05, -0.05]]},
 	"split": {"clip": "Idle", "time": 1.55, "hit": 0.56, "long": 0.46, "edge": Vector3(0, -1, 0), "haft": -0.17,
 		"r": [[0.0, Vector3(-0.05, 0.10, -0.10), Vector3(0.05, -0.30, 0.95)], [0.18, Vector3(-0.05, 0.14, -0.10), Vector3(0.05, -0.20, 0.97)], [0.42, Vector3(-0.06, 1.52, -0.72), Vector3(0.0, 0.62, -0.78)], [0.56, Vector3(0, 0.0, 0), Vector3(0.0, -0.18, 0.98), 1], [0.72, Vector3(0, 0.0, 0), Vector3(0.0, -0.18, 0.98)], [1.0, Vector3(-0.05, 0.10, -0.10), Vector3(0.05, -0.30, 0.95)]],
 		"b": [[0.0, 0.30, 0.06, 0.0], [0.18, 0.28, 0.06, 0.0], [0.42, -0.14, 0.0, 0.0], [0.56, 0.58, 0.20, 0.0, 1], [0.72, 0.56, 0.20, 0.0], [1.0, 0.30, 0.06, 0.0]]},
@@ -94,7 +97,7 @@ static func tool(kind: String) -> Node3D:
 		"shears": return shears()
 		"sickle": return sickle()
 		"hammer": return hammer()
-		"split": return CharacterRig.make_axe()
+		"split", "fell": return CharacterRig.make_axe()
 		"stir": return stick(0.66)
 		"mend": return needle()
 	return null
@@ -194,9 +197,76 @@ static func needle() -> Node3D:
 	return Mats.instance(kit.commit())
 
 
+## A bag of seed, held against the belly.
+static func pouch() -> Node3D:
+	var kit := MeshKit.new()
+	var sack := Mats.textured("cloth", Color(0.95, 0.78, 0.55), 2.0)
+	kit.tube(sack, [Vector3(0, -0.20, 0), Vector3(0, -0.15, 0), Vector3(0, -0.05, 0), Vector3(0, 0.04, 0), Vector3(0, 0.07, 0)], [0.02, 0.10, 0.115, 0.075, 0.095], 11)
+	kit.tube(Mats.flat(Color(0.78, 0.62, 0.30)), [Vector3(0, 0.060, 0), Vector3(0, 0.072, 0)], [0.088, 0.005], 11)
+	return Mats.instance(kit.commit())
+
+
+static func nail() -> Node3D:
+	var kit := MeshKit.new()
+	kit.tube(_iron(), [Vector3(0, -0.02, 0), Vector3(0, 0.05, 0)], [0.004, 0.006], 5)
+	return Mats.instance(kit.commit())
+
+
+## A bound sheaf of corn lying on its side, along +Z.
+static func sheaf() -> Node3D:
+	var kit := MeshKit.new()
+	var straw := Mats.textured("thatch", Color(1.5, 1.2, 0.65), 1.5)
+	kit.tube(straw, [Vector3(0, 0.09, -0.46), Vector3(0, 0.09, -0.44), Vector3(0, 0.08, 0), Vector3(0, 0.11, 0.30), Vector3(0, 0.12, 0.48)], [0.02, 0.115, 0.070, 0.12, 0.06], 9)
+	kit.tube(Mats.flat(Color(0.62, 0.46, 0.20)), [Vector3(0, 0.08, -0.02), Vector3(0, 0.08, 0.02)], [0.076, 0.076], 9)
+	for i in 10:
+		var a := i * 2.4
+		var o := Vector3(cos(a) * 0.08, 0.11 + sin(a) * 0.05, 0.34 + 0.03 * (i % 4))
+		kit.tube(Mats.flat(Color(0.86, 0.68, 0.33)), [o, o + Vector3(cos(a) * 0.02, sin(a) * 0.02, 0.10), o + Vector3(cos(a) * 0.05, sin(a) * 0.04, 0.20)], [0.006, 0.014, 0.002], 5)
+	return Mats.instance(kit.commit())
+
+
+## One log along X, with pale cut ends.
+static func log_(long: float, r: float, tone := Color.WHITE) -> Node3D:
+	var kit := MeshKit.new()
+	kit.tube(Mats.textured("bark", tone), [Vector3(-long * 0.5, 0, 0), Vector3(long * 0.5, 0, 0)], [r, r * 0.94], 9, 0.5)
+	for s: float in [-1.0, 1.0]:
+		kit.tube(Mats.textured("planks", Color(1.7, 1.45, 1.15)), [Vector3(s * long * 0.5, 0, 0), Vector3(s * (long * 0.5 + 0.004), 0, 0)], [r * 0.95, 0.005], 9)
+	return Mats.instance(kit.commit())
+
+
+## A hole in the ground `wide` metres from middle to rim; its depth is a
+## shader value, so it can be dug deeper without building anything anew.
+static func pit(wide: float) -> MeshInstance3D:
+	var disc := PlaneMesh.new()
+	disc.size = Vector2.ONE * wide * 2.5
+	var m := ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/pit.gdshader")
+	m.render_priority = 2
+	m.set_shader_parameter("soil", Mats.tex("dirt.jpg"))
+	m.set_shader_parameter("wide", wide)
+	var mi := MeshInstance3D.new()
+	mi.mesh = disc
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## Loose earth thrown up in a heap.
+static func heap(rust := false) -> Node3D:
+	var kit := MeshKit.new()
+	kit.tube(Mats.textured("dirt", Color(0.72, 0.50, 0.38)), [Vector3(0, -0.05, 0), Vector3(0.01, 0.06, 0.02), Vector3(-0.02, 0.19, -0.01), Vector3(0.01, 0.27, 0.0)], [0.50, 0.40, 0.20, 0.03], 11, 0.6)
+	for i in 9:
+		var a := i * 2.4
+		var r := 0.22 + 0.10 * (i % 3)
+		var s := 0.03 + 0.012 * (i % 4)
+		var o := Vector3(cos(a) * r, 0.20 - r * 0.33, sin(a) * r)
+		kit.tube(Mats.textured("dirt", Color(0.60, 0.42, 0.32)), [o - Vector3(0, s, 0), o, o + Vector3(0, s, 0)], [0.005, s * 1.2, 0.005], 6)
+	return Mats.instance(kit.commit())
+
+
 static func bucket(milk := 0.0) -> Node3D:
 	var kit := MeshKit.new()
-	var wood := Mats.textured("planks", Color(1.10, 0.84, 0.60), 2.0)
+	var wood := Mats.textured("planks", Color(0.95, 0.80, 0.62), 2.0)
 	var n := 14
 	for i in n:
 		var q: Array = []
@@ -231,9 +301,6 @@ static func bucket(milk := 0.0) -> Node3D:
 	white.visible = milk > 0.0
 	root.add_child(white)
 	return root
-
-
-static var _flesh := {}
 
 
 ## A cut of meat with a rind of fat.

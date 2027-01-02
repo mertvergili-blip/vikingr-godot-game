@@ -4,7 +4,7 @@ extends Node3D
 ## Iron and what the smith makes of it. Ore lies in rusty pools in the woods
 ## and comes back after two days; an order left with Björn is done next day.
 
-const POOLS := [Vector2(-22, -27), Vector2(13, -29), Vector2(44, -14), Vector2(-46, 12)]
+const POOLS := [Vector2(-22, -27), Vector2(27, -33), Vector2(44, -14), Vector2(-46, 12)]
 const REFILL := 2
 const DIG := 2
 ## good -> [name, what it does, costs, fame it takes]
@@ -45,17 +45,86 @@ func _lay_pools() -> void:
 		pool.add_child(Mats.instance(_reeds(at, i)))
 		var ore := Mats.instance(_lumps(at, i))
 		pool.add_child(ore)
-		var p := InteractPoint.create("Demir çıkar", 1.5, _dig.bind(i), 2.4, "PickUp_Table")
-		p.work_sound = "dig"
-		p.reaches = 3
-		p.grasp = func(who: Node3D, n: int) -> Vector3: return Interactable.at_hand(who, p.global_position, 0.06, (n - 1) * 0.20)
-		p.held = _lump
-		p.touched = func(n: int) -> void:
-			if n > 0:
-				Sound.play("dig", -8.0)
+		var hole := _pit(pool, at, i)
+		var p := InteractPoint.create("Demir çıkar", 1.5, _dig.bind(i), 2.4)
+		p.toil = "shovel"
+		p.strokes = STROKES
+		# The pit is dug at the edge, on the side towards the village.
+		var way := Vector3(-at.x, 0, -at.y).normalized()
+		p.stand = func(_who: Node3D, _n: int) -> Vector3:
+			var s: Vector3 = hole[0].global_position + way * 0.74
+			return Vector3(s.x, _terrain.get_height(s.x, s.z), s.z)
+		p.spot = func(_who: Node3D, n: int) -> Vector3: return hole[0].global_position - Vector3.UP * (0.02 + 0.045 * n)
+		p.stroke = _scoop.bind(i)
 		p.available = func() -> bool: return fresh(i)
 		pool.add_child(p)
-		_pools.append([pool, ore, p])
+		_pools.append([pool, ore, p, hole])
+		_show_pit(i, 0.0 if fresh(i) else 1.0)
+
+
+const STROKES := 6
+
+
+## The hole, what comes out of it, and the lumps of ore in the heap.
+func _pit(pool: Node3D, at: Vector2, i: int) -> Array:
+	var way := Vector3(-at.x, 0, -at.y).normalized()
+	var mid := way * (_edge(i, atan2(way.z, way.x)) + 0.25)
+	var hole := Toil.pit(0.44)
+	pool.add_child(hole)
+	hole.position = _rel(at, mid.x, mid.z, 0.055)
+	var n := Vector3(_rel(at, mid.x - 0.3, mid.z, 0).y - _rel(at, mid.x + 0.3, mid.z, 0).y, 0.6, _rel(at, mid.x, mid.z - 0.3, 0).y - _rel(at, mid.x, mid.z + 0.3, 0).y).normalized()
+	hole.quaternion = Quaternion(Vector3.UP, n)
+	# Thrown out to the left of whoever stands facing the water.
+	var side := way.cross(Vector3.UP) * 0.86 + way * 0.10
+	var heap := Toil.heap()
+	pool.add_child(heap)
+	heap.position = _rel(at, mid.x + side.x, mid.z + side.z, 0.0)
+	var lumps := Node3D.new()
+	heap.add_child(lumps)
+	for k in 5:
+		var l := _lump()
+		lumps.add_child(l)
+		l.position = Vector3(cos(k * 2.4) * 0.19, 0.20 + 0.02 * k, sin(k * 2.4) * 0.19)
+		l.scale = Vector3.ONE * 1.25
+	return [hole, heap, lumps]
+
+
+func _show_pit(i: int, k: float) -> void:
+	var hole: Array = _pools[i][3]
+	var m: ShaderMaterial = hole[0].material_override
+	hole[0].visible = k > 0.0
+	m.set_shader_parameter("depth", 0.07 + 0.40 * k)
+	m.set_shader_parameter("wide", 0.28 + 0.16 * k)
+	m.set_shader_parameter("wet", smoothstep(0.45, 0.9, k))
+	hole[1].visible = k > 0.0
+	hole[1].scale = Vector3(0.35 + 0.65 * k, 0.2 + 0.8 * k, 0.35 + 0.65 * k)
+	for c in 5:
+		hole[2].get_child(c).visible = fresh(i) and k * STROKES >= c + 1.5
+
+
+func _scoop(n: int, i: int) -> void:
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	var hole: Array = _pools[i][3]
+	Sound.play_at("dig", hole[0].global_position, -3.0)
+	create_tween().tween_method(func(k: float) -> void: _show_pit(i, k), float(n) / STROKES, (n + 1.0) / STROKES, 0.5)
+	# And out over the edge, half a second later.
+	await get_tree().create_timer(0.85, false).timeout
+	if not is_inside_tree() or hero.get("_work") != _pools[i][2]:
+		return
+	Sound.play_at("harvest", hole[1].global_position, -12.0)
+	var p := Structures._particles(Vector3.ZERO, 14, 0.55, 0.07, false, [Color(0.30, 0.18, 0.11), Color(0.28, 0.16, 0.10), Color(0.25, 0.15, 0.1, 0.0)], [1.0, 0.7])
+	p.one_shot = true
+	p.preprocess = 0.0
+	p.explosiveness = 0.9
+	p.direction = (hole[1].global_position - hole[0].global_position).normalized() + Vector3.UP * 0.1
+	p.spread = 24.0
+	p.initial_velocity_min = 0.5
+	p.initial_velocity_max = 1.6
+	p.gravity = Vector3(0, -8, 0)
+	p.emitting = true
+	add_child(p)
+	p.global_position = hero.rig.tool_end()
+	get_tree().create_timer(1.2).timeout.connect(p.queue_free)
 
 
 ## Open, fairly level ground near `p`, clear of trees, stones and targets.
@@ -96,13 +165,13 @@ func _water(at: Vector2, i: int) -> ArrayMesh:
 	wet.roughness = 0.22
 	wet.metallic_specular = 0.35
 	wet.render_priority = 1
-	var soil := Color(0.55, 0.27, 0.14)
-	var rust := Color(0.19, 0.06, 0.018)
+	var soil := Color(0.46, 0.30, 0.17)
+	var rust := Color(0.15, 0.062, 0.018)
 	var mesh := ArrayMesh.new()
 	# Rings as [share of the radius, height, colour].
 	for layer: Array in [
 		[mud, [[0.75, 0.035, soil], [1.12, 0.035, soil], [1.32, 0.030, Color(soil, 0.75)], [1.75, 0.025, Color(soil, 0.0)]]],
-		[wet, [[0.0, 0.050, Color(0.06, 0.022, 0.010)], [0.55, 0.050, Color(0.10, 0.034, 0.012)], [0.90, 0.050, rust], [1.06, 0.045, Color(0.32, 0.11, 0.03, 0.0)]]]]:
+		[wet, [[0.0, 0.050, Color(0.06, 0.022, 0.010)], [0.55, 0.050, Color(0.10, 0.034, 0.012)], [0.90, 0.050, rust], [1.06, 0.045, Color(0.28, 0.13, 0.04, 0.0)]]]]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		st.set_normal(Vector3.UP)
@@ -132,6 +201,8 @@ func _reeds(at: Vector2, i: int) -> ArrayMesh:
 	rng.seed = 90 + i
 	for clump in 7:
 		var a := rng.randf() * TAU
+		if absf(angle_difference(a, atan2(-at.y, -at.x))) < 0.5:
+			a += 1.2
 		for k in 9:
 			var b := a + rng.randf_range(-0.16, 0.16)
 			var r := _edge(i, b) * rng.randf_range(0.98, 1.22)
@@ -176,6 +247,15 @@ func _dig(i: int) -> void:
 		return
 	Hero.flags["bog_%d" % i] = GameClock.day
 	(_pools[i][2] as InteractPoint).gain("iron", DIG)
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	for l: Node3D in _pools[i][3][2].get_children():
+		var from := l.global_position
+		var was := l.transform
+		var t := create_tween()
+		t.tween_method(func(k: float) -> void: l.global_position = from.lerp(hero.global_position + Vector3.UP * 1.0, k) + Vector3.UP * sin(k * PI) * 0.3, 0.0, 1.0, 0.4)
+		t.tween_callback(func() -> void:
+			l.visible = false
+			l.transform = was)
 	if not Hero.has("iron_found"):
 		Hero.flags["iron_found"] = true
 		Interactable.hud(self).toast("Bataklık demiri. Björn bundan balta döver")
@@ -186,6 +266,8 @@ func _dig(i: int) -> void:
 func _show_ore() -> void:
 	for i in _pools.size():
 		_pools[i][1].visible = fresh(i)
+		if fresh(i) and _pools[i][2].begun == 0 and _pools[i][3][0].visible and not _busy(i):
+			_show_pit(i, 0.0)
 
 
 func _process(delta: float) -> void:
@@ -193,6 +275,10 @@ func _process(delta: float) -> void:
 	if _tick <= 0.0:
 		_tick = 1.0
 		_show_ore()
+
+
+func _busy(i: int) -> bool:
+	return get_tree().get_first_node_in_group("player").get("_work") == _pools[i][2]
 
 
 static func rumors() -> Array[String]:

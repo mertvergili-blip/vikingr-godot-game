@@ -501,7 +501,9 @@ func _ply() -> void:
 	if _tool:
 		_tool.visible = _toil_k > 0.35
 		_tool.transform = _tool_at
-		if _trade == "shears":
+		if _trade == "shovel":
+			(_tool.get_node("Load") as Node3D).visible = toil_t > 0.40 and toil_t < 0.79
+		elif _trade == "shears":
 			var open := 0.16 * absf(cos(toil_t * PI * 2.0))
 			(_tool.get_child(0) as Node3D).rotation.z = open
 			(_tool.get_child(1) as Node3D).rotation.z = -open
