@@ -996,6 +996,38 @@ static func make_seax() -> Node3D:
 	return _prop("seax")
 
 
+## Height on the Head bone, half width, half depth, how far back: measured
+## off each head with its hair.
+const CROWNS := {"": [0.192, 0.095, 0.108, -0.018], "braids": [0.189, 0.090, 0.116, -0.031], "hero": [0.187, 0.081, 0.107, -0.003], "heroine": [0.142, 0.075, 0.090, -0.016]}
+
+
+## A plain gold band with a raised front, worn on the brow.
+static func make_crown(head := "") -> Node3D:
+	var fit: Array = CROWNS.get(head, CROWNS[""])
+	var kit := MeshKit.new()
+	var gold := Mats.flat(Color(0.83, 0.58, 0.20), 0.30, 0.8)
+	var rows: Array = [[], []]
+	var thick: Array = []
+	for k in 33:
+		var a := k * TAU / 32.0
+		var peak := pow(maxf(cos(a), 0.0), 8.0) * 0.016
+		for r in 2:
+			rows[r].append(Vector3(sin(a) * fit[1], (0.013 + peak) if r == 1 else -0.013, cos(a) * fit[2]))
+		thick.append(0.0042)
+	for k in 32:
+		kit.quad(gold, [rows[0][k], rows[0][k + 1], rows[1][k + 1], rows[1][k]], [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], Color.WHITE)
+		kit.quad(gold, [rows[1][k], rows[1][k + 1], rows[0][k + 1], rows[0][k]], [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], Color.WHITE)
+	for r in 2:
+		kit.tube(gold, rows[r], thick, 6)
+	kit.box(Mats.flat(Color(0.42, 0.02, 0.03), 0.15, 0.1), Transform3D(Basis(Vector3.FORWARD, PI * 0.25), Vector3(0, 0.003, fit[2] + 0.002)), Vector3(0.015, 0.015, 0.008), 0)
+	var band := Mats.instance(kit.commit())
+	# The neck carries the head a little forward; the band sits level.
+	band.transform = Transform3D(Basis(Vector3.RIGHT, -0.26), Vector3(0, fit[0], fit[3]))
+	var root := Node3D.new()
+	root.add_child(band)
+	return root
+
+
 ## Twisted silver, worn on the forearm.
 static func make_arm_ring() -> Node3D:
 	var kit := MeshKit.new()

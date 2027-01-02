@@ -100,6 +100,7 @@ func _gather_share() -> void:
 		Hero.flags["share_season"] = int(Hero.flags["share_season"]) + 1
 		_collect()
 		Allies.send_goods()
+		Kingdom.send_goods()
 
 
 func _collect() -> void:
@@ -188,7 +189,7 @@ func services() -> Array:
 		var on := share() == kind
 		out.append({"icon": "gold", "title": "%s  ·  %d altın" % [SHARES[kind][0], takings(kind)], "detail": SHARES[kind][3],
 			"buttons": [["Seçili" if on else "Seç", not on, _name_share.bind(kind)]]})
-	out = Uprising.seat_rows() + out
+	out = Kingdom.seat_rows() + Uprising.seat_rows() + out
 	out.append_array(get_node("../Rites").feast_rows())
 	return out
 
@@ -274,7 +275,8 @@ func _settle(id: String, i: int) -> void:
 	var c: Dictionary = Cases.LIST[id]
 	var r: Dictionary = c["rule"][i]
 	for side: String in ["a", "b"]:
-		Folk.deed(Cases.DEEDS[r[side]], c[side])
+		if Folk.PEOPLE.has(c[side]):
+			Folk.deed(Cases.DEEDS[r[side]], c[side])
 	if r.has("bribe"):
 		Folk.deed("bribed")
 	var done: Array = Hero.flags.get("cases_done", [])
@@ -311,12 +313,26 @@ func _bear_fruit() -> void:
 # --- People in the hall -------------------------------------------------
 
 func _put(who: String, at: Vector3, yaw: float, clip: String) -> void:
+	if Kingdom.FOLK.has(who):
+		var k: Array = Kingdom.FOLK[who]
+		add_guest(who, k[1], Vector3.ONE * float(k[2]), at, yaw)
+		return
 	var n := get_node_or_null("../" + who)
 	if n == null:
 		return
 	var a := Actor.double(n)
 	a.name = who
 	a.clip = clip
+	a.position = at
+	a.rotation.y = yaw
+	_court.add_child(a)
+	_sides[who] = a
+
+
+## Someone who has no place of their own in this village.
+func add_guest(who: String, look: Dictionary, build: Vector3, at: Vector3, yaw: float) -> void:
+	var a := Actor.of(look, build, 1.62 * build.y)
+	a.name = who
 	a.position = at
 	a.rotation.y = yaw
 	_court.add_child(a)
@@ -360,13 +376,13 @@ func look_on(a: Actor) -> void:
 
 
 func _talk(tree: String, who: String) -> void:
-	var n: Node3D = get_node("../" + who)
-	Interactable.hud(self).converse(tree, n.npc_name, n.npc_title, null, func() -> void: _talked.emit.call_deferred())
+	var n: Node3D = get_node_or_null("../" + who)
+	Interactable.hud(self).converse(tree, n.npc_name if n else who, n.npc_title if n else Kingdom.FOLK[who][0], null, func() -> void: _talked.emit.call_deferred())
 	await _talked
 	_hero().set_enabled(false)
 	get_tree().call_group("touch_controls", "set_playing", false)
 
 
 func _say(who: String, text: String, time: float) -> void:
-	Interactable.hud(self).caption(get_node("../" + who).npc_name, text, time)
+	Interactable.hud(self).caption(Folk.label(who), Story.fill(text), time)
 	await get_tree().create_timer(time + 0.3).timeout

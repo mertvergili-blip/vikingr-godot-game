@@ -74,6 +74,7 @@ const DEEDS := {
 	"share_light": {"own": "Payı hafif tuttun, ambarda yiyecek kaldı", "heard": "", "who": {"Halvard": 1, "Bjorn": 2, "Audur": 2, "Freydis": 2, "Torstein": 2, "Ragnhild": 2, "Gunnar": 2, "Sigrid": 2, "Kenneth": 2, "Toke": 2, "Dalla": 2}, "spread": 0},
 	"share_heavy": {"own": "Payı ağır tuttun, soframız küçüldü", "heard": "", "who": {"Halvard": -4, "Bjorn": -5, "Audur": -5, "Freydis": -4, "Torstein": -5, "Ragnhild": -5, "Gunnar": -5, "Sigrid": -5, "Kenneth": -5, "Toke": -5, "Dalla": -5}, "spread": 0},
 	"share_back": {"own": "Payımızı kapımıza geri getirdin", "heard": "", "who": {"Halvard": 3, "Bjorn": 4, "Audur": 4, "Freydis": 4, "Torstein": 4, "Ragnhild": 4, "Gunnar": 4, "Sigrid": 4, "Kenneth": 4, "Toke": 4, "Dalla": 4}, "spread": 0},
+	"crowned": {"own": "Fiyordu kara yelkenden kurtardın, kralımızsın", "heard": "", "who": {"Halvard": 6, "Audur": 4, "Bjorn": 4, "Freydis": 4, "Gunnar": 4, "Sigrid": 4, "Ragnhild": 4, "Torstein": 4, "Ulf": 5, "Kenneth": 4, "Toke": 4, "Dalla": 4, "Steinar": 2}, "spread": 0},
 	"stood_by": {"own": "O gece yan yana dövüştük", "heard": "", "who": {}, "self": 6, "spread": 0},
 	"mercy": {"own": "Sana silah çektim, beni bağışladın", "heard": "", "who": {}, "self": 9, "spread": 0},
 	"steinar_spared": {"own": "Steinar'ı yendin ama öldürmedin", "heard": "", "who": {"Halvard": 6, "Audur": 6, "Freydis": 4, "Sigrid": 4, "Ragnhild": 4, "Torstein": 4, "Kenneth": 4, "Toke": 2, "Dalla": 3, "Ulf": 3, "Bjorn": 1, "Gunnar": 1, "Steinar": 14}, "spread": 0},

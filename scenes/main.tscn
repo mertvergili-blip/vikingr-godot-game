@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/rites.gd" id="rites_gd"]
 [ext_resource type="Script" path="res://scripts/great_feast.gd" id="great_feast_gd"]
 [ext_resource type="Script" path="res://scripts/uprising.gd" id="uprising_gd"]
+[ext_resource type="Script" path="res://scripts/kingdom.gd" id="kingdom_gd"]
 [ext_resource type="Script" path="res://scripts/troubles.gd" id="troubles_gd"]
 [ext_resource type="Script" path="res://scripts/errands.gd" id="errands_gd"]
 [ext_resource type="Script" path="res://scripts/steading.gd" id="steading_gd"]
@@ -243,3 +244,6 @@ script = ExtResource("great_feast_gd")
 
 [node name="Uprising" type="Node3D" parent="."]
 script = ExtResource("uprising_gd")
+
+[node name="Kingdom" type="Node3D" parent="."]
+script = ExtResource("kingdom_gd")

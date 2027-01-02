@@ -6,6 +6,27 @@ class_name Cases
 ## remembers, sa/sb: what they say, later: what comes of it two days on.
 
 const LIST := {
+	# Brought across the water, once there is a king to hear them.
+	"shoal": {"a": "Ketil", "b": "Kark", "told": "İki köyden iki adam, ıslak bir ağın iki ucunu tutuyordu.",
+		"at": "Hrafney'in güneyindeki sığlıkta balık kaynıyor, kralım. Ağımı attım. Bu adam gece gelmiş, ipini kesmiş! Pazarın çorbası boş kaldı.",
+		"aq": [["Orada hep mi avlanırsın?", "...Bu yaz başladım. Bizim taraf boşaldı. Yirmi tezgâh doyuruyorum ben."], ["Sığlığın sahibi olduğunu bilmiyor muydun?", "Suyun sahibi mi olur? Taş gördüm, üst üste üç taş. Ne olduğunu sormadım."]],
+		"bt": "Kestim. Saklamam. O sığlık Hrafney'in kışıdır. Ağaç yok, tarla yok, o var.",
+		"bq": [["Neden önce konuşmadın?", "Konuştum. Üç gün bağırdım kayıktan. Silfrvik'te rüzgâr hep arkadan eser, duymazlar."], ["O üç taş ne?", "Gro'nun iki oğlunun taşı. Orada battılar. Gro kimseye söylemez. Ben de söylememiş olayım.", true]],
+		"rule": [
+			{"t": "Taşların içi Hrafney'in, dışı herkesin. Ketil her mevsim taşların önünden başını eğip geçsin.", "truth": true, "e": {"honor": 2, "fame": 8}, "a": "fair", "b": "fair", "sa": "Bilmiyordum... Bilseydim ağ değil ekmek bırakırdım.", "sb": "Gro bunu duyunca susacak. Onun suskunluğu teşekkürdür.", "later": "Ketil üç taşın dibine bir somun ekmek bırakmış. Ertesi sabah kapısında bir sepet balık bulmuş.", "after_goods": {"fish": 4}},
+			{"t": "Sığlık Hrafney'in. Silfrvik kendi suyunda avlansın.", "e": {"fame": 3}, "a": "against", "b": "for", "sa": "Peki. Ama pazarda balık pahalanır, haberin olsun.", "sb": "Kış kışımıza kaldı."},
+			{"t": "Deniz herkesindir. Kark ağı ödesin.", "e": {"fame": 2}, "a": "for", "b": "against", "sa": "Ben de öyle dedim!", "sb": "Neyle ödeyeyim? Taşla mı?", "later": "Gro üç gündür tepeden inmiyormuş. Kimse nedenini söylemiyor."},
+			{"t": "Yeni ağ benden, sığlık nöbetleşe. 4 yün.", "needs": {"wool": 4}, "e": {"wool": -4, "honor": 1, "fame": 5}, "a": "for", "b": "for", "sa": "Kral ağı ha? Balık da kral olur artık.", "sb": "Nöbet olur. Ama ilk gün bizim."}]},
+	"mast": {"a": "Haki", "b": "Inga", "told": "Kapıdan önce bir gemici, sonra dizine kadar gelen bir kız girdi.",
+		"at": "Fırtına en iyi direğimi aldı, akıntı Hrafney'e vurdu. Gittim, yarısı yok! Yakmışlar. Direksiz gemi kayıktır, kralım.",
+		"aq": [["Direğin olduğu belli miydi?", "Üstünde Silfrvik'in damgası vardı. Koca damga."], ["Kalan yarısı ne işe yarar?", "Kısa bir gemiye olur. Ya da on gece ateşe."]],
+		"bt": "Onu ben buldum. Kumda yatıyordu. Kocaman bir ağaçtı. Hiç o kadar büyüğünü görmemiştim.",
+		"bq": [["Damgayı gördün mü?", "Gördüm. Bir kuş sandım. Kuşlara iyi davranırız biz."], ["Neden yaktınız?", "Ninemin elleri tutmuyordu. Ağacı ben yaktım, o uyurken. Sabah elleri açıldı. Kızmadı ama ağladı.", true]],
+		"rule": [
+			{"t": "Kalan yarısı Hrafney'in ocağına. Haki'ye yeni direk kralın ormanından. 8 odun.", "truth": true, "needs": {"wood": 8}, "e": {"wood": -8, "honor": 2, "fame": 8}, "a": "fair", "b": "fair", "sa": "...Nineye mi? Söyleseydin be kızım. Öteki yarısını da ben taşırdım.", "sb": "Sana bir kuzgun tüyü getirdim. En büyüğünü.", "later": "Haki her ay Hrafney'e bir kayık odun bırakıyormuş. Inga ona gemiye çizsin diye kuş çizmiş."},
+			{"t": "Denizin getirdiği, bulanındır.", "e": {"fame": 2}, "a": "against", "b": "for", "sa": "Damgayı boşuna mı vurduk?", "sb": "Deniz de öyle dedi bana."},
+			{"t": "Kalan yarısını geri verin.", "e": {"fame": 2}, "a": "for", "b": "against", "sa": "Hakkım kadarı bu.", "sb": "Peki... Ninem kalın giyinir.", "later": "Hrafney'de bu ay iki gece ateş yanmamış. Arnkel bile yüzünü buruşturmuş."},
+			{"t": "Zararı ben öderim. 20 altın.", "needs": {"gold": 20}, "e": {"gold": -20, "honor": 1, "fame": 5}, "a": "for", "b": "for", "sa": "Yeni direk, yeni yelken. Sağ ol kralım.", "sb": "Altın yanmıyor diye ninem sevmez. Ama teşekkür ederim."}]},
 	"sheep": {"a": "Ragnhild", "b": "Gunnar", "told": "Ragnhild'in elinde kanlı bir tutam yün var.",
 		"at": "En iyi koyunum öldü, reis. Kurt ağıla girmiş, çünkü kapı açıktı. O gece ağıla Gunnar bakıyordu. Koyunumu ödesin.",
 		"aq": [["Kapıyı açık gören oldu mu?", "Ben gördüm, sabah. Sürgü yerdeydi. Gunnar'ın gözü de yerdeydi."], ["Kurt başka koyun aldı mı?", "Bir tek onu. En yünlüsünü. Ulf ona isim bile koymuştu."]],
@@ -112,6 +133,8 @@ static func tree(path: String) -> Dictionary:
 
 
 static func _fit(who: String) -> bool:
+	if Kingdom.FOLK.has(who):
+		return Kingdom.crowned()
 	return Folk.here(who) and not Folk.is_ill(who)
 
 

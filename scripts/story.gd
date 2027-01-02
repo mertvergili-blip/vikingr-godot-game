@@ -11,6 +11,8 @@ func pending(who: String) -> String:
 	var plot := Uprising.pending(who)
 	if plot != "":
 		return plot
+	if Kingdom.pending(who) != "":
+		return Kingdom.pending(who)
 	match who:
 		"Halvard":
 			if h.raids > 0 and not h.has("feast_done"):
@@ -137,7 +139,7 @@ func rumors() -> Array[String]:
 		out.push_front("Yan iş: " + Errands.title(Errands.job()))
 	if duel_open():
 		out.push_front("Düello: Steinar'ın yanına git ve konuş")
-	for line: String in Council.rumors() + Allies.rumors() + HighSeat.rumors() + Uprising.rumors():
+	for line: String in Council.rumors() + Allies.rumors() + HighSeat.rumors() + Uprising.rumors() + Kingdom.rumors():
 		out.push_front(line)
 	return out
 
@@ -196,7 +198,7 @@ func side_goals(tree: SceneTree) -> Array:
 	var friends := tree.get_first_node_in_group("companions")
 	if friends:
 		out = friends.goals() + out
-	for g: String in ["training", "forge", "rowboat", "neighbours", "high_seat", "uprising"]:
+	for g: String in ["training", "forge", "rowboat", "neighbours", "high_seat", "uprising", "kingdom"]:
 		var place := tree.get_first_node_in_group(g)
 		if place and not place.goal().is_empty():
 			out.append(place.goal())
@@ -214,7 +216,16 @@ func fill(text: String) -> String:
 		text = text.replace("{news_from}", Folk.label(n[0])).replace("{news}", n[2])
 	if "{votes}" in text:
 		text = text.replace("{votes}", Council.reckoning())
+	if Kingdom.crowned():
+		text = _as_king(text)
 	return text.replace("{name}", Hero.hero_name).replace("{nick}", Hero.nick).replace("{father}", Hero.father).replace("{omen}", Rites.omen() if "{omen}" in text else "")
+
+
+## The same people, another word for the one on the seat.
+func _as_king(text: String) -> String:
+	for end: String in [".", ",", "!", "?"]:
+		text = text.replace(" reis" + end, " kralım" + end).replace(" reisim" + end, " kralım" + end)
+	return text.replace("Reis {name}", "Kral {name}")
 
 
 func meets(needs: Dictionary) -> bool:
@@ -256,9 +267,10 @@ func apply(e: Dictionary) -> void:
 			"health": Hero.health = maxf(Hero.health + v, 10.0)
 			"loot": Journey.add_loot(v)
 			"duel": get_tree().call_group.call_deferred("duel", "begin")
-			"speech", "answer", "ruling", "host", "steinar_fate": Hero.flags[key] = v
+			"speech", "answer", "ruling", "host", "steinar_fate", "king_fate": Hero.flags[key] = v
 			"summon": Hero.flags["summon_" + v] = GameClock.day
 			"plot": Uprising.settle(v)
+			"king": Kingdom.settle(v)
 			"council": get_tree().call_group.call_deferred("council", "convene")
 			"sail": Journey.set_sail.call_deferred()
 			_: Inventory.add(key, v)

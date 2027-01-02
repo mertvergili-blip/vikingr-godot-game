@@ -287,7 +287,8 @@ static func ship_room(z: float) -> float:
 
 
 ## The hull comes from the pictures; floor, mast, sail and rigging are added.
-static func longship() -> Node3D:
+## The sail is striped in two colours.
+static func longship(dark := Color(0.50, 0.12, 0.09), light := Color(0.88, 0.79, 0.62)) -> Node3D:
 	var root := Node3D.new()
 	var hull: Node3D = (load("res://assets/props/longship.glb") as PackedScene).instantiate()
 	var key := "longship_hull"
@@ -312,11 +313,11 @@ static func longship() -> Node3D:
 	kit.box(_dark(), Transform3D(Basis(), Vector3(0, 0.30, 0)), Vector3(0.55, 0.24, 1.1), 2)
 	kit.tube(_dark(), [Vector3(-3.05, 6.68, -0.16), Vector3(0, 6.74, -0.16), Vector3(3.05, 6.68, -0.16)], [0.05, 0.085, 0.05], 6)
 	# A striped sail with the wind behind it, reef lines hanging on its face.
-	var red := Mats.textured("cloth", Color(0.50, 0.12, 0.09), 1.0)
-	var cream := Mats.textured("cloth", Color(0.88, 0.79, 0.62), 1.0)
+	var red := Mats.textured("cloth", dark, 1.0)
+	var cream := Mats.textured("cloth", light, 1.0)
 	# Seen from the deck the light comes through the cloth.
-	var red_in := Mats.textured("cloth", Color(0.95, 0.20, 0.13), 1.0)
-	var cream_in := Mats.textured("cloth", Color(1.55, 1.25, 0.88), 1.0)
+	var red_in := Mats.textured("cloth", dark * Color(1.9, 1.67, 1.44), 1.0)
+	var cream_in := Mats.textured("cloth", light * Color(1.76, 1.58, 1.42), 1.0)
 	var cols := 18
 	var rows := 9
 	for c in cols:

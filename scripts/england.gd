@@ -210,6 +210,17 @@ func _people() -> void:
 		f.build = Vector3(0.88, 0.95, 0.9) if woman else Vector3(1.05, 1.03, 1.05)
 		f.died.connect(_on_crew_fell)
 		add_child(f)
+	# A king does not sail with his own village alone.
+	if Kingdom.crowned():
+		var d: Dictionary = Allies.LIST["Arnkel"]["look"]
+		var f := _fighter("Arnkel'in adamı", "norse", Vector2(5.5, _terrain.shore_z(3.0) - 4.5))
+		f.health = 110.0
+		f.weapon = "axe"
+		f.power = 14.0
+		f.speed = 5.2
+		f.outfit = {"tunic": d["tunic"], "trim": d["trim"], "hair": Color(0.42, 0.28, 0.15), "beard": 0.9, "helmet": true, "armor": 1}
+		f.died.connect(_on_crew_fell)
+		add_child(f)
 	_monk = Node3D.new()
 	_monk.set_meta("head", 1.0)
 	_monk.position = Vector3(1.7, _terrain.get_height(0, -21.5) + 0.13, -27.6)

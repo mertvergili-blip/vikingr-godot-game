@@ -206,6 +206,8 @@ func dress() -> void:
 	rig.wear_seax()
 	if Hero.has("arm_ring"):
 		rig.hold("lowerarm_r", CharacterRig.make_arm_ring())
+	if Kingdom.crowned():
+		rig.hold("Head", CharacterRig.make_crown(Hero.outfit().get("cast", "braids" if Hero.woman and Hero.cut == 1 else "")))
 	_show_weapon(armed)
 
 
